@@ -20,7 +20,7 @@ function Get-BuildSession([string]$SessionPath, [string]$TempRoot, [string]$Toke
     $root = [IO.Path]::GetFullPath($TempRoot).TrimEnd('\', '/')
     $full = [IO.Path]::GetFullPath($SessionPath).TrimEnd('\', '/')
     if ([IO.Path]::GetDirectoryName($full) -ine $root -or
-        [IO.Path]::GetFileName($full) -notmatch '^CameraFrameworkEditor-build-[a-f0-9]{32}$') { throw '拒绝清理：临时目录超出允许范围。' }
+        [IO.Path]::GetFileName($full) -notmatch '^IC-Editor-build-[a-f0-9]{32}$') { throw '拒绝清理：临时目录超出允许范围。' }
     if (!(Test-Path -LiteralPath $full)) { return $null }
     $item = Get-Item -LiteralPath $full -Force -ErrorAction Stop
     if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw '拒绝清理：临时目录不是普通目录。' }

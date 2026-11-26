@@ -4,7 +4,7 @@ const {fixture}=require('./framework-fixture.cjs');
  const project=await fixture();await fs.mkdir(project.storage,{recursive:true});await fs.writeFile(path.join(project.storage,'settings.json'),JSON.stringify({recent:[project.workspaceRoot]}));
  const env={...process.env,CAMERA_EDITOR_TEST_DATA:project.storage};delete env.ELECTRON_RUN_AS_NODE;
  const packaged=process.argv.includes('--packaged'),prefix=packaged?'packaged-':'';
- const app=await electron.launch(packaged?{executablePath:path.resolve('release/win-unpacked/相机框架编辑器.exe'),env}:{args:[path.resolve('.')],env}),main=await app.firstWindow(),errors=[];main.setDefaultTimeout(30000);main.on('pageerror',e=>errors.push(e.message));
+ const app=await electron.launch(packaged?{executablePath:path.resolve('release/win-unpacked/IC-Editor.exe'),env}:{args:[path.resolve('.')],env}),main=await app.firstWindow(),errors=[];main.setDefaultTimeout(30000);main.on('pageerror',e=>errors.push(e.message));
  const file='Assets/PostProcessingSystem/Base/MapName/Cave/Cave_1002.virtualInput',base='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Dash/';
  const state=()=>main.evaluate(()=>window.cameraEditor.sessionState());
  let editor=main;

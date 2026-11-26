@@ -5,9 +5,11 @@ const {Documents}=require('./documents.cjs');
 const {openTab,selectTab,removeTab,moveTabs}=require('./workbench.cjs');
 const Font=require('./fonts.cjs');
 const {graphView}=require('./view-settings.cjs');
-app.setName('CameraFrameworkEditor');
+const {productName}=require('../package.json');
+app.setName(productName);
 nativeTheme.themeSource='dark';
-if(process.env.CAMERA_EDITOR_TEST_DATA)app.setPath('userData',process.env.CAMERA_EDITOR_TEST_DATA);
+// Preserve settings, recovery copies and pending journal requests across the rename.
+app.setPath('userData',process.env.CAMERA_EDITOR_TEST_DATA||path.join(app.getPath('appData'),'CameraFrameworkEditor'));
 let main,opening=Promise.resolve(),project,documents,timer,forceClose=false,refreshing;
 let watchers=[];
 let menuItems=[],menuView=[];
@@ -68,7 +70,7 @@ async function flushEditors(except){
 }
 function windowMeta(meta){return {kind:meta.kind,file:meta.file||'',rig:meta.rig||'',processor:meta.processor||'',tabs:meta.tabs||[]};}
 function emitTabs(meta){send(meta.win,'window-meta',windowMeta(meta));publish(documents.state());}
-function publish(state){const dirty=state.docs.some(d=>d.dirty);for(const {win,kind,file}of windows.values()){const changed=kind==='asset'?state.docs.some(d=>d.path===file&&d.dirty):dirty;win.setDocumentEdited(changed);win.setTitle((changed?'● ':'')+(kind==='asset'?path.basename(file)+' · ':'')+ui('相机框架编辑器','Camera Framework Editor'));}broadcast('session',state);}
+function publish(state){const dirty=state.docs.some(d=>d.dirty);for(const {win,kind,file}of windows.values()){const changed=kind==='asset'?state.docs.some(d=>d.path===file&&d.dirty):dirty;win.setDocumentEdited(changed);win.setTitle((changed?'● ':'')+(kind==='asset'?path.basename(file)+' · ':'')+productName);}broadcast('session',state);}
 function publishPatch(snapshot,paths){const selected=new Set(paths);broadcast('project-patch',{assets:snapshot.assets.filter(a=>selected.has(a.path)),issues:snapshot.issues,snapshotRevision:snapshot.snapshotRevision});}
 function requestRefresh(){clearTimeout(timer);timer=setTimeout(()=>refresh().catch(e=>broadcast('error',e.message)),180);}
 async function refresh(force=false){

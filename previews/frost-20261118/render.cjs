@@ -54,7 +54,7 @@ input::placeholder,textarea::placeholder{color:var(--f-muted)!important;opacity:
  const project=await fixture();await fs.mkdir(project.storage,{recursive:true});
  await fs.writeFile(path.join(project.storage,'settings.json'),JSON.stringify({recent:[project.workspaceRoot]}));
  const env={...process.env,CAMERA_EDITOR_TEST_DATA:project.storage};delete env.ELECTRON_RUN_AS_NODE;
- const app=await electron.launch({executablePath:path.join(root,'release/win-unpacked/相机框架编辑器.exe'),env});
+ const app=await electron.launch({executablePath:path.join(root,'release/win-unpacked/IC-Editor.exe'),env});
  const page=await app.firstWindow(),errors=[];page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(30000);
  try{
   await page.locator('.recent button').click();await page.locator('.asset-workbench-body').waitFor();

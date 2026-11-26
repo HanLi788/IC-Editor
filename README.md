@@ -1,6 +1,6 @@
-# CameraFrameworkEditor · 相机框架编辑器 v0.10.0
+# IC-Editor · 输入与相机编辑器 v0.10.0
 
-独立 Windows 桌面编辑器，直接编辑所选 Lua 工作区中的相机资产。当前接入 `GameplayCameraSystem`、`PostProcessingSystem` 与 `Shared` 三份 Framework 入口，资产协议统一为版本 1。
+IC 代表 Input / Camera，面向 Lua 工作区的输入与相机资产编辑。当前已提供独立 Windows 桌面的相机资产编辑，接入 `GameplayCameraSystem`、`PostProcessingSystem` 与 `Shared` 三份 Framework 入口，资产协议统一为版本 1；输入系统资产编辑计划后续接入。
 
 ## 启动
 
@@ -12,7 +12,7 @@ npm.cmd run build
 npm.cmd start
 ```
 
-已有发布包时，运行 `release/win-unpacked/相机框架编辑器.exe`。免安装目录应整体复制；安装包位于 `release/CameraFrameworkEditor-0.10.0-Setup.exe`。发布包包含 Lua 与 Electron，使用者无需安装 Node.js 或 UE。
+已有发布包时，运行 `release/win-unpacked/IC-Editor.exe`。免安装目录应整体复制；安装包位于 `release/IC-Editor-0.10.0-Setup.exe`。发布包包含 Lua 与 Electron，使用者无需安装 Node.js 或 UE。
 
 启动后选择包含 `CameraFramework`、`Foundation`、`DatabaseSystem`、`InputSystem` 的 Lua 目录，也可直接选择其中的 `CameraFramework`。目录位置由用户选择，不依赖工具所在盘符。
 
@@ -113,7 +113,7 @@ node tests/rig-graph-ui.cjs --packaged
 
 ## 用户数据
 
-`%APPDATA%/CameraFrameworkEditor/settings.json` 保存最近项目与布局；`recovery/` 保存修改前副本。已有用户数据中的旧游戏存档不再被编辑器读取。
+更名后继续沿用 `%APPDATA%/CameraFrameworkEditor/` 用户数据目录和原安装升级标识，保留已有设置与升级兼容性。`settings.json` 保存最近项目与布局，`recovery/` 保存修改前副本，`editor-queue/` 保存待同步请求。已有用户数据中的旧游戏存档不再被编辑器读取。
 
 ## 构建编辑器
 
@@ -123,7 +123,7 @@ node tests/rig-graph-ui.cjs --packaged
 
 每次构建为工具的 TEMP/TMP 分配独立临时目录。按 Enter 退出时立即清理；直接关闭构建窗口时，由隐藏清理进程等待构建进程结束并重试清理。仅删除具有本次会话标记的专属目录，不遍历目录链接，不清理全局 TEMP。保留 node_modules、Electron/npm/打包工具的可复用下载缓存、dist 与 release；失败后原有发布文件可能仍在，因此以本次“构建成功”提示判断结果。同一项目目录同时只允许一个构建进程。
 
-输出为 `release/CameraFrameworkEditor-<版本>-Setup.exe`，安装向导支持选择安装目录、创建桌面快捷方式。安装程序包含应用和 Lua 运行时，使用者无需安装 Node.js；Lua 工作区仍由启动后自行选择。
+输出为 `release/IC-Editor-<版本>-Setup.exe`，安装向导支持选择安装目录、创建桌面快捷方式。安装程序包含应用和 Lua 运行时，使用者无需安装 Node.js；Lua 工作区仍由启动后自行选择。
 
 自动化调用可用 `构建编辑器.bat --no-pause`，成功返回 0，失败返回非 0。`npm run package` 保留免安装目录构建；`npm run package:installer` 仅打包当前 dist，需先执行 `npm run build`。
 

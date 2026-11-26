@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-title 相机框架编辑器 - 构建编辑器
+title IC-Editor - 构建编辑器
 if not exist "%~dp0scripts\build-editor.ps1" goto missing_script
 set "BUILD_NO_PAUSE="
 if /I "%~1"=="--no-pause" set "BUILD_NO_PAUSE=-NoPause"

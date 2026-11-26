@@ -6,7 +6,7 @@ const {fixture}=require(path.join(root,'tests/framework-fixture.cjs'));
  const project=await fixture();await fs.mkdir(project.storage,{recursive:true});await fs.writeFile(path.join(project.storage,'settings.json'),JSON.stringify({recent:[project.workspaceRoot]}));
  const env={...process.env,CAMERA_EDITOR_TEST_DATA:project.storage};delete env.ELECTRON_RUN_AS_NODE;
  const packaged=process.argv.includes('--packaged'),prefix=packaged?'packaged-':'';
- const app=await electron.launch(packaged?{executablePath:path.join(root,'release/win-unpacked/相机框架编辑器.exe'),env}:{args:[root],env});
+ const app=await electron.launch(packaged?{executablePath:path.join(root,'release/win-unpacked/IC-Editor.exe'),env}:{args:[root],env});
  const page=await app.firstWindow();page.setDefaultTimeout(30000);
  const shot=async name=>{await page.mouse.move(0,0);await page.screenshot({path:path.join(__dirname,prefix+name+'.png')});};
  const open=async file=>{await page.evaluate(file=>window.cameraEditor.openFile({path:file}),file);await page.getByRole('tabpanel',{name:file,exact:true}).waitFor();};

@@ -26,7 +26,7 @@ function put(p,v='fixture'){fs.mkdirSync(path.dirname(p),{recursive:true});fs.wr
 if(stage==='ci')for(const p of ['node_modules/.bin/vite.cmd','node_modules/.bin/tsc.cmd','node_modules/.bin/electron-builder.cmd','node_modules/electron/install.js'])put(p);
 if(stage==='electron:install')put('node_modules/electron/dist/electron.exe');
 if(stage==='build')put('dist/index.html');
-if(stage==='package:installer'){put('release/CameraFrameworkEditor-0.6.0-Setup.exe');put('release/win-unpacked/相机框架编辑器.exe');}
+if(stage==='package:installer'){put('release/IC-Editor-0.6.0-Setup.exe');put('release/win-unpacked/IC-Editor.exe');}
 console.log('tool complete: '+stage);
 `);
  return root;
@@ -40,7 +40,7 @@ function start(root,env={},pause=false){
 test('build helper completes all stages, preserves outputs/dependencies and cleans only session temp',windows,async()=>{
  const root=await fixture(),keep=path.join(root,'keep-cache');await fs.writeFile(keep,'keep');const p=start(root);
  assert.equal(await p.done,0,p.output());assert.match(p.output(),/构建成功/);assert.ok(p.session());assert.equal(await exists(p.session()),false);
- for(const f of ['release/CameraFrameworkEditor-0.6.0-Setup.exe','release/win-unpacked/相机框架编辑器.exe','dist/index.html','node_modules/electron/dist/electron.exe','logs/build-editor.log'])assert.ok(await exists(path.join(root,f)),f);
+ for(const f of ['release/IC-Editor-0.6.0-Setup.exe','release/win-unpacked/IC-Editor.exe','dist/index.html','node_modules/electron/dist/electron.exe','logs/build-editor.log'])assert.ok(await exists(path.join(root,f)),f);
  assert.equal(await fs.readFile(keep,'utf8'),'keep');assert.equal(await fs.readFile(path.join(root,'calls.txt'),'utf8'),'ci\nelectron:install\nbuild\npackage:installer\n');
 });
 test('download failure explains 504 in Chinese, records diagnostics and never reaches compilation',windows,async()=>{

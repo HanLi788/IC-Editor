@@ -481,7 +481,6 @@
   "说明": "Help",
   "曲线操作说明": "Curve controls",
   "共享曲线说明": "Shared curve help",
-  "相机框架编辑器": "Camera Framework Editor",
   "游戏开始时读取编辑器当前草稿；修改配置后，返回主菜单重新开始以应用。相机由工作区的 Lua 框架驱动，UE 运动、物理与渲染效果仍需在引擎中确认。": "The game loads current editor drafts when it starts. Return to the main menu and start again to apply changes. The workspace Lua framework drives the camera; UE movement, physics and rendering still need verification in the engine.",
   "输入遵循工作区绑定。默认：WASD 移动、Space 跳跃、Shift 冲刺、Q 奔跑、C 慢行；按住鼠标左键拖动观察。Esc 暂停／继续游戏，对话中按 Esc 或点击 × 退出。": "Input follows workspace bindings. Defaults: WASD to move, Space to jump, Shift to dash, Q to run, C to walk; hold the left mouse button and drag to look. Esc pauses or resumes; during dialogue, press Esc or click × to exit.",
   "低：关闭阴影；中：标准阴影；高：精细阴影。": "Low: no shadows. Medium: standard shadows. High: detailed shadows.",

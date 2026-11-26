@@ -31,7 +31,7 @@ try {
     $hash = [Security.Cryptography.SHA256]::Create()
     try { $key = [BitConverter]::ToString($hash.ComputeHash($utf8.GetBytes($projectRoot.ToLowerInvariant()))).Replace('-', '') }
     finally { $hash.Dispose() }
-    $mutex = [Threading.Mutex]::new($false, ('Local\CameraFrameworkEditor.Build.' + $key))
+    $mutex = [Threading.Mutex]::new($false, ('Local\IC-Editor.Build.' + $key))
     try { $locked = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $locked = $true }
     if (!$locked) { throw '此目录已有构建正在运行，请先结束该构建窗口。' }
     $logDirectory = Join-Path $projectRoot 'logs'
@@ -40,7 +40,7 @@ try {
     [IO.File]::WriteAllText($logPath, ('构建开始：' + (Get-Date -Format o) + [Environment]::NewLine), $utf8)
 
     $token = [Guid]::NewGuid().ToString('N')
-    $sessionPath = Join-Path $tempRoot ('CameraFrameworkEditor-build-' + $token)
+    $sessionPath = Join-Path $tempRoot ('IC-Editor-build-' + $token)
     [IO.Directory]::CreateDirectory($sessionPath) | Out-Null
     $ownerStarted = (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks.ToString()
     $marker = @{Token=$token;Directory=$sessionPath;Project=$projectRoot;OwnerId=$PID;OwnerStarted=$ownerStarted} | ConvertTo-Json
@@ -76,8 +76,8 @@ try {
     Invoke-BuildTool $npm.Source @('run','build')
     $stage = '生成发布文件'; Write-Host '[3/3] 生成 Windows x64 程序和安装包…'
     Invoke-BuildTool $npm.Source @('run','package:installer')
-    $installer = Join-Path $projectRoot ('release\CameraFrameworkEditor-' + $package.version + '-Setup.exe')
-    $program = Join-Path $projectRoot 'release\win-unpacked\相机框架编辑器.exe'
+    $installer = Join-Path $projectRoot ('release\IC-Editor-' + $package.version + '-Setup.exe')
+    $program = Join-Path $projectRoot 'release\win-unpacked\IC-Editor.exe'
     if (!(Test-Path -LiteralPath $installer) -or !(Test-Path -LiteralPath $program)) { throw '打包命令结束，但没有找到完整发布文件。' }
     $buildExit = 0
     Write-Host "`n构建成功。" -ForegroundColor Green

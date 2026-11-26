@@ -4,7 +4,7 @@ const {fixture}=require('./framework-fixture.cjs');
  const first=await fixture(),second=await fixture(),packaged=process.argv.includes('--packaged'),prefix=packaged?'packaged-':'';
  await fs.mkdir(first.storage,{recursive:true});await fs.writeFile(path.join(first.storage,'settings.json'),JSON.stringify({recent:[first.workspaceRoot]}));
  const env={...process.env,CAMERA_EDITOR_TEST_DATA:first.storage};delete env.ELECTRON_RUN_AS_NODE;
- const app=await electron.launch(packaged?{executablePath:path.resolve('release/win-unpacked/相机框架编辑器.exe'),env}:{args:[path.resolve('.')],env}),main=await app.firstWindow(),errors=[];
+ const app=await electron.launch(packaged?{executablePath:path.resolve('release/win-unpacked/IC-Editor.exe'),env}:{args:[path.resolve('.')],env}),main=await app.firstWindow(),errors=[];
  main.setDefaultTimeout(30000);main.on('pageerror',error=>errors.push(error.message));
  const loading=main.getByRole('status',{name:'正在加载工作区…',exact:true});
  const state=()=>main.evaluate(()=>window.cameraEditor.bootstrap());

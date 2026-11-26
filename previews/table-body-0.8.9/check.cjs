@@ -5,7 +5,7 @@ const {fixture}=require(path.join(root,'tests/framework-fixture.cjs'));
 (async()=>{
  const project=await fixture(),snapshot=await project.snapshot();await fs.mkdir(project.storage,{recursive:true});await fs.writeFile(path.join(project.storage,'settings.json'),JSON.stringify({recent:[project.workspaceRoot]}));
  const env={...process.env,CAMERA_EDITOR_TEST_DATA:project.storage};delete env.ELECTRON_RUN_AS_NODE;
- const app=await electron.launch({executablePath:path.join(root,'release/win-unpacked/相机框架编辑器.exe'),env}),main=await app.firstWindow(),errors=[];main.setDefaultTimeout(30000);main.on('pageerror',error=>errors.push(error.message));
+ const app=await electron.launch({executablePath:path.join(root,'release/win-unpacked/IC-Editor.exe'),env}),main=await app.firstWindow(),errors=[];main.setDefaultTimeout(30000);main.on('pageerror',error=>errors.push(error.message));
  const check=async(file,type,processor)=>{
   await main.evaluate(request=>window.cameraEditor.openFile(request),{path:file,...(processor!==undefined?{processor}:{})});const panel=main.getByRole('tabpanel',{name:file,exact:true});await panel.waitFor();
   const colors=await panel.locator('table tbody th,table tbody td,.pipeline-table .sortable-row,.pipeline-disabled-row').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).backgroundColor));
