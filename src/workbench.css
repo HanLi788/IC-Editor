@@ -31,3 +31,7 @@
 .asset-workbench .browser-controls>input{flex:1 1 130px;max-width:220px;min-width:110px}
 .asset-workbench .status-message{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:1050px){.asset-workbench .toolbar{padding-inline:8px;height:44px;background:var(--header-face)}.asset-workbench .statusbar{gap:8px;padding-inline:9px}}
+
+.toolbar-rigs,.toolbar-rigs label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.toolbar-rigs{margin:0 14px;gap:16px}.toolbar-rigs+.validate-button{margin-left:clamp(0px,14vw - 140px,180px)}.toolbar-rigs select{width:clamp(82px,8vw,150px)}
+.app-shell.standalone-editor{display:flex;flex-direction:column;height:100vh}.standalone-editor>.asset-document{flex:1;min-height:0}

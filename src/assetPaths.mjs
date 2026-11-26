@@ -23,3 +23,15 @@ export function collectAssetReferences(value,parts=[],refs=[],assets=[]){
  return refs;
 }
 export const assetExtensions={Rig:'.rig',Pipeline:'.pipeline',Input:'.userInput',TransitionInput:'.transitionInput',InputBlend:'.inputBlend',Value:'.transitionValue',Curve:'.curve',Effect:'.effect',Range:'.range',Smooth:'.smooth',Sensitivity:'.sensitivity',Occlusion:'.occlusion',VirtualInput:'.virtualInput',NumEffect:'.numEffect',BoolEffect:'.boolEffect',Filter:'.filter'};
+
+// Use the shortest parent suffix that distinguishes files with the same name.
+export function distinguishingDirectory(path,assets){
+ const parts=path.split('/'),name=parts.pop();
+ const peers=assets.filter(a=>a.path!==path&&a.path.split('/').at(-1)===name);
+ if(!peers.length)return '';
+ for(let length=1;length<=parts.length;length++){
+  const suffix=parts.slice(-length).join('/');
+  if(!peers.some(a=>a.path.split('/').slice(0,-1).slice(-length).join('/')===suffix))return suffix;
+ }
+ return parts.join('/');
+}

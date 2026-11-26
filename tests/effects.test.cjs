@@ -4,7 +4,7 @@ const {spawnSync}=require('node:child_process');
 const {Project,encode}=require('../electron/project.cjs');
 const {Documents}=require('../electron/documents.cjs');
 
-const source=process.env.CAMERA_FRAMEWORK_TEST_ROOT||'F:/cslua3/ue5cs/cslua/Content/Lua/CameraFramework';
+const source=process.env.CAMERA_FRAMEWORK_TEST_ROOT||'F:/MyWorks/Lua/CameraFramework';
 let project,sets;
 const effectPath='Assets/GameplayCameraSystem/EffectAssets/ViewpointVelocity/MovementSpeed.effect';
 before(async()=>{

@@ -46,6 +46,7 @@ const shapes:Record<string,string>={
   more:'M5 12h.1 M12 12h.1 M19 12h.1',
   grip:'M9 5h.1 M15 5h.1 M9 12h.1 M15 12h.1 M9 19h.1 M15 19h.1',
   open:'M14 3h7v7 M21 3l-11 11 M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
+  folderOpen:'M2 18V6a2 2 0 0 1 2-2h5l3 3h7v3 M2 19l3-9h17l-3 10H3Z',
   folder:'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
   locate:'M12 2v3 M12 19v3 M2 12h3 M19 12h3 M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   replace:'M4 7h16l-4-4 M20 17H4l4 4 M20 7l-4 4 M4 17l4-4',

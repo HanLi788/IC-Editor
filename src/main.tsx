@@ -6,3 +6,6 @@ createRoot(document.getElementById('root')!).render(<App/>);
 import './workbench.css';
 
 import './details.css';
+import './assetColors.css';
+import './rigGraph.css';
+import './windowChrome.css';

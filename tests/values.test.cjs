@@ -71,6 +71,27 @@ test('transition values have thirteen channels; value edits leave their mounting
  data.Channels.Distance.Value+=10;const saved=await project.save({...target,text:encode(data)});assert.equal((await project.read(input.path)).text,input.text);await project.save({...saved,text:target.text});
 });
 
+test('inverse value assets round-trip with world pose channels and enforce their authoring contract',async()=>{
+ const {changePoseMode}=await import('../src/valueChannels.mjs');
+ const doc=await readReference(project,JSON.parse((await project.read(focus)).text).ValueAssets[0]);
+ const original=JSON.parse(doc.text),inverse=changePoseMode(original,'Inverse');
+ const saved=await project.save({...doc,text:encode(inverse)});
+ assert.deepEqual(JSON.parse(saved.text),inverse);
+ assert.deepEqual((await project.validate()).issues,[]);
+ for(const edit of [
+  d=>d.PoseMode='Other',d=>delete d.Channels.CameraLoc,
+  d=>d.Channels.AnchorLocOffset=original.Channels.AnchorLocOffset,
+  d=>d.Channels.Distance=original.Channels.Distance,
+  d=>d.Channels.CameraLoc.Value=[1,2],d=>d.Channels.CameraLoc.Reference='CurrentViewpoint|default|Viewpoint',
+  d=>d.Channels.RotationRoll.Reference='IdleCurrent'
+ ]){
+  const candidate=structuredClone(inverse);edit(candidate);await saveInvalid(saved,candidate);
+ }
+ const forward=changePoseMode(inverse,'Forward');
+ assert.equal(forward.Channels.CameraLoc,undefined);
+ const back=await project.save({...saved,text:encode(forward)});
+ await project.save({...back,text:doc.text});
+});
 test('old switch asset suffixes are diagnosed rather than silently ignored',async()=>{
  for(const suffix of ['.switchViewpointInput','.switchViewpointValue']){
   const relative='Assets/GameplayCameraSystem/Old'+suffix,file=path.join(project.root,relative);await fs.writeFile(file,encode({SchemaVersion:1,Name:'Old'}));

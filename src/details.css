@@ -87,6 +87,7 @@
 
 .adaptive-field{display:block;width:200px;flex:none;min-width:0;max-width:none;font-size:11px}
 .select-input{width:180px}.number-single{width:100px}.number-range{width:232px}
+.value-table .select-input{max-width:100%}
 .adaptive-field input,.adaptive-field select,.adaptive-field textarea,.compound-numbers input{width:100%;min-width:0;max-width:100%;font:inherit;height:22px;border:1px solid var(--control-line);border-radius:2px;background:var(--control-face);color:inherit;padding:2px 4px;box-shadow:var(--inset-edge)}
 .numeric-input,.compound-numbers{font-variant-numeric:tabular-nums}
 .numeric-input input,.compound-numbers input{text-align:left;font-family:inherit}
@@ -157,3 +158,10 @@
 .asset-form .pipeline-header>span,.asset-form .pipeline-table [role=cell]{padding:4px 6px}.asset-form .pipeline-table select{width:200px;height:22px;padding:1px 4px}.asset-form .pipeline-space{gap:8px;margin-bottom:12px}.asset-form .pipeline-space select{width:180px}
 .asset-form .pipeline-table .sortable-row,.asset-form .pipeline-disabled-row{min-height:30px}.asset-form .pipeline-table .drag-handle{min-height:28px}
 .input-context{gap:8px}.curve-selection{display:flex;align-items:center;gap:8px}.curve-selection select{width:100px}
+
+.channel-switch-table th:first-child{position:sticky;left:0;z-index:1;box-shadow:inset -2px 0 var(--table-line)}
+.channel-switch-table thead th:first-child{z-index:2}
+.channel-switch-table .range-channel input{flex:none;margin:0 3px 0 1px}
+
+.transition-pose-mode{order:3;display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px}
+.transition-pose-mode .select-input{min-width:72px}

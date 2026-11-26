@@ -3,24 +3,72 @@ const fs=require('node:fs/promises'),watch=require('node:fs').watch,path=require
 const {Project}=require('./project.cjs');
 const {Documents}=require('./documents.cjs');
 const {openTab,selectTab,removeTab,moveTabs}=require('./workbench.cjs');
+const Font=require('./fonts.cjs');
+const {graphView}=require('./view-settings.cjs');
 app.setName('CameraFrameworkEditor');
 nativeTheme.themeSource='dark';
 if(process.env.CAMERA_EDITOR_TEST_DATA)app.setPath('userData',process.env.CAMERA_EDITOR_TEST_DATA);
 let main,opening=Promise.resolve(),project,documents,timer,forceClose=false,refreshing;
 let watchers=[];
+let menuItems=[],menuView=[];
+const roleKeys={quit:'Ctrl+Q',cut:'Ctrl+X',copy:'Ctrl+C',paste:'Ctrl+V',selectAll:'Ctrl+A',togglefullscreen:'F11',toggleDevTools:'Ctrl+Shift+I'};
+function describeMenu(items,prefix=''){
+ return items.map((item,index)=>{
+  const id=prefix+index;
+  return {id,label:item.label,type:item.type,checked:item.checked,enabled:item.enabled,role:item.role,
+   shortcut:item.accelerator?.replace('CmdOrCtrl','Ctrl')||roleKeys[item.role],
+   children:item.submenu&&describeMenu(item.submenu,id+'.')};
+ });
+}
 let workspaceLoading=false;
 const windows=new Map();
-let language='zh',rebuildMenu=()=>{};
+let showPipelineAssets=false,language='zh',rebuildMenu=()=>{};
+let fontSettings=Font.defaults(),fontInstalled=[],preferencesQueue=Promise.resolve();
 const ui=(zh,en)=>language==='en'?en:zh;
 const runtime=()=>path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),'runtime','lua54.exe');
 const settingsPath=()=>path.join(app.getPath('userData'),'settings.json');
 async function settings(){try{return JSON.parse(await fs.readFile(settingsPath(),'utf8'));}catch{return {recent:[]};}}
 async function writeSettings(value){await fs.mkdir(app.getPath('userData'),{recursive:true});await fs.writeFile(settingsPath(),JSON.stringify(value,null,2));}
+function preferences(patch,recent){
+ const job=preferencesQueue.catch(()=>{}).then(async()=>{
+  const s=await settings();
+  if(recent)s.recent=[recent.root,...(s.recent||[]).filter(p=>p!==recent.root&&p!==recent.legacy)].slice(0,8);
+  if(patch.layout)s.layout={...s.layout,...patch.layout};
+  if(patch.language==='zh'||patch.language==='en')s.language=patch.language;
+  if(patch.fonts)s.fonts=Font.patchFonts(fontSettings,patch.fonts,fontInstalled);
+  if(typeof patch.showPipelineAssets==='boolean')s.showPipelineAssets=patch.showPipelineAssets;
+  if(patch.graphView){const {key,view}=patch.graphView;if(typeof key!=='string'||key.length>2048)throw Error('关系图设置无效');s.graphViews={...s.graphViews,[key]:graphView(view)};const keys=Object.keys(s.graphViews);for(const old of keys.slice(0,Math.max(0,keys.length-64)))delete s.graphViews[old];}
+  await writeSettings(s);
+  if(typeof patch.showPipelineAssets==='boolean'&&showPipelineAssets!==s.showPipelineAssets){
+   showPipelineAssets=s.showPipelineAssets;rebuildMenu();broadcast('show-pipeline-assets',showPipelineAssets);
+  }
+  if(patch.fonts){fontSettings=s.fonts;rebuildMenu();broadcast('fonts',fontSettings);}
+  if(s.language&&s.language!==language){language=s.language;rebuildMenu();broadcast('language',language);if(documents)publish(documents.state());}
+  return s;
+ });preferencesQueue=job;return job;
+}
 function send(win,type,payload){if(win&&!win.isDestroyed())win.webContents.send('editor:event',{type,payload});}
 function broadcast(type,payload){for(const {win}of windows.values())send(win,type,payload);}
-function windowMeta(meta){return {file:meta.file||'',rig:meta.rig||'',processor:meta.processor||'',tabs:meta.tabs||[]};}
+let flushSequence=0;
+async function flushEditors(except){
+  await Promise.all([...windows.values()].filter(meta=>meta!==except&&meta.ready).map(meta=>new Promise((resolve,reject)=>{
+    const id=++flushSequence;
+    meta.flushRequests??=new Map();
+    const finish=error=>{
+      clearTimeout(timer);
+      meta.flushRequests.delete(id);
+      meta.win.removeListener('closed',closed);
+      if(error)reject(Error(error));else resolve();
+    };
+    const closed=()=>finish();
+    const timer=setTimeout(()=>finish('编辑窗口尚未提交字段，请重试'),10000);
+    meta.flushRequests.set(id,finish);meta.win.once('closed',closed);
+    send(meta.win,'flush-fields',id);
+  })));
+}
+function windowMeta(meta){return {kind:meta.kind,file:meta.file||'',rig:meta.rig||'',processor:meta.processor||'',tabs:meta.tabs||[]};}
 function emitTabs(meta){send(meta.win,'window-meta',windowMeta(meta));publish(documents.state());}
-function publish(state){const dirty=state.docs.some(d=>d.dirty);for(const {win}of windows.values()){win.setDocumentEdited(dirty);win.setTitle((dirty?'● ':'')+ui('相机框架编辑器','Camera Framework Editor'));}broadcast('session',state);}
+function publish(state){const dirty=state.docs.some(d=>d.dirty);for(const {win,kind,file}of windows.values()){const changed=kind==='asset'?state.docs.some(d=>d.path===file&&d.dirty):dirty;win.setDocumentEdited(changed);win.setTitle((changed?'● ':'')+(kind==='asset'?path.basename(file)+' · ':'')+ui('相机框架编辑器','Camera Framework Editor'));}broadcast('session',state);}
 function publishPatch(snapshot,paths){const selected=new Set(paths);broadcast('project-patch',{assets:snapshot.assets.filter(a=>selected.has(a.path)),issues:snapshot.issues,snapshotRevision:snapshot.snapshotRevision});}
 function requestRefresh(){clearTimeout(timer);timer=setTimeout(()=>refresh().catch(e=>broadcast('error',e.message)),180);}
 async function refresh(force=false){
@@ -47,13 +95,16 @@ function startWatching(current){
 function dirty(){return documents?.state().docs.some(d=>d.dirty);}
 async function openProject(root){
   if(workspaceLoading)throw Error('正在加载工作区，请稍后再试');
+  await flushEditors();
+  if(workspaceLoading)throw Error('正在加载工作区，请稍后再试');
   if(dirty()||documents?.busy)throw Error('请先完成保存或丢弃全部草稿，再切换框架');
   workspaceLoading=true;broadcast('workspace-loading',true);
   let next,nextWatchers=[],adopted=false;
   try{
     next=await Project.open(root,app.getPath('userData'),runtime());nextWatchers=startWatching(next);
     await next.warmup();const snapshot=await next.getSnapshot();
-    const prefs=await settings();prefs.recent=[next.workspaceRoot,...(prefs.recent||[]).filter(p=>p!==next.workspaceRoot&&p!==next.root)].slice(0,8);await writeSettings(prefs);
+    await preferences({},{root:next.workspaceRoot,legacy:next.root});
+    for(const editor of windows.values())if(editor.kind==='asset')editor.win.destroy();
     const mainMeta=windows.get(main.webContents.id);Object.assign(mainMeta,{tabs:[],file:'',rig:'',processor:'',processors:{}});send(main,'window-meta',windowMeta(mainMeta));
     stopWatching();documents?.close();project?.close();project=next;watchers=nextWatchers;documents=new Documents(project,publish);adopted=true;
     publish(documents.state());broadcast('project',snapshot);return snapshot;
@@ -63,13 +114,16 @@ async function openProject(root){
   }
 }
 function createWindow(meta={kind:'main',tabs:[],file:''}){
-  const win=new BrowserWindow({width:1540,height:980,minWidth:900,minHeight:680,backgroundColor:'#242628',show:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  const win=new BrowserWindow({width:1540,height:980,minWidth:900,minHeight:680,titleBarStyle:'hidden',titleBarOverlay:{color:'#20252a',symbolColor:'#e4e7ea',height:30},backgroundColor:'#242628',show:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  win.setMenu(null);
   const entry={win,...meta};windows.set(win.webContents.id,entry);
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.session.setPermissionRequestHandler((_w,_p,cb)=>cb(false));win.once('ready-to-show',()=>win.show());
   let confirming=false;
   entry.finishClose=async()=>{
     if(confirming)return;if(documents?.busy)throw Error('正在保存，请稍后关闭窗口');
+    if(entry.kind==='asset'){win.destroy();return;}
     confirming=true;try{
+      await flushEditors();
       if(dirty()){const r=await dialog.showMessageBox(win,{type:'question',title:ui('还有未保存的修改','Unsaved changes'),message:ui('退出将丢弃尚未保存的草稿。','Quitting will discard unsaved drafts.'),buttons:[ui('返回编辑','Return to editor'),ui('退出并丢弃草稿','Quit and discard drafts')],defaultId:0,cancelId:0});if(!r.response)return;}
       forceClose=true;win.destroy();app.quit();
     }finally{confirming=false;}
@@ -82,33 +136,52 @@ function openFile(request){
  const task=opening.then(async()=>{
   if(!project)throw Error('请先打开框架');
   const relative=request.path;if(!require('./asset-protocol.cjs').typeOf(relative))throw Error('\u4ec5\u652f\u6301\u6253\u5f00\u8d44\u4ea7\u6587\u4ef6');await project.resolve(relative);await documents.ensure(relative);
+  if(!relative.endsWith('.rig')){
+    const existing=[...windows.values()].find(item=>item.kind==='asset');
+    let editor=existing?.win;
+    if(existing){
+      if(existing.file!==relative){
+        await flushEditors(windows.get(main.webContents.id));
+        if(!existing.win.isDestroyed()){openTab(existing,{path:relative});emitTabs(existing);}
+      }
+    }
+    if(!editor||editor.isDestroyed())editor=createWindow({kind:'asset',file:relative,tabs:[{path:relative}]});
+    if(editor.isMinimized())editor.restore();
+    editor.show();editor.focus();publish(documents.state());return;
+  }
   const meta=windows.get(main.webContents.id);
-  openTab(meta,{path:relative,rig:relative.endsWith('.rig'),...(request.processor!==undefined?{processor:request.processor}:{})});
+  openTab(meta,{path:relative,rig:relative.endsWith('.rig')});
   emitTabs(meta);if(main.isMinimized())main.restore();main.show();main.focus();
  });opening=task.catch(()=>{});return task;
 }
 async function closeTab(meta,relative){
-  if(meta.kind!=='main'||documents.busy)return;const index=meta.tabs.findIndex(t=>t.path===relative);if(index<0)return;
+  if(documents.busy)return;const index=meta.tabs.findIndex(t=>t.path===relative);if(index<0)return;
   if(documents.state().docs.some(d=>d.path===relative&&d.dirty)){
     const result=await dialog.showMessageBox(meta.win,{type:'question',title:ui('未保存的资产','Unsaved asset'),message:ui('当前资产有未保存的修改。','This asset has unsaved changes.'),buttons:[ui('返回编辑','Return to editor'),ui('保留草稿并关闭','Keep draft and close'),ui('丢弃草稿并关闭','Discard draft and close')],defaultId:0,cancelId:0});
     if(!result.response||documents.busy)return;if(result.response===2)documents.discard(relative);
   }
-  removeTab(meta,relative);emitTabs(meta);
+  removeTab(meta,relative);
+  if(meta.kind==='asset'&&!meta.tabs.length){meta.win.close();return;}
+  emitTabs(meta);
 }
 function handle(name,fn){ipcMain.handle('editor:'+name,(event,...args)=>{const meta=windows.get(event.sender.id);if(!meta||event.senderFrame!==event.sender.mainFrame)throw Error('非法 IPC 来源');if(workspaceLoading&&!['bootstrap','session-state','settings','finish-close','external'].includes(name))throw Error('正在加载工作区，请稍后再试');return fn(meta,...args);});}
 app.whenReady().then(async()=>{
-  language=(await settings()).language==='en'?'en':'zh';
+  const [prefs,installed]=await Promise.all([settings(),Font.installedFonts()]);
+  showPipelineAssets=prefs.showPipelineAssets===true;
+  fontInstalled=installed;fontSettings=Font.normalizeFonts(prefs.fonts,installed);language=prefs.language==='en'?'en':'zh';
+  Menu.setApplicationMenu(null);
   main=createWindow();
-  handle('bootstrap',async meta=>({project:project?await project.getSnapshot():null,workspaceLoading,session:documents?.state()||{docs:[],busy:false},meta:windowMeta(meta),settings:await settings()}));
+  handle('bootstrap',async meta=>{meta.ready=true;return ({project:project?await project.getSnapshot():null,workspaceLoading,session:documents?.state()||{docs:[],busy:false},meta:windowMeta(meta),menu:meta.kind==='main'?menuView:[],settings:{...await settings(),showPipelineAssets,fonts:fontSettings,fontFamilies:Font.families,fontInstalled}});});
   handle('session-state',()=>documents?.state()||{docs:[],busy:false});
   handle('external',(_m,href)=>{const url=new URL(href);if(!['https:','http:'].includes(url.protocol))throw Error('不支持的链接');return shell.openExternal(url.href);});
   handle('finish-close',meta=>meta.finishClose());
   handle('settings',()=>settings());handle('open-project',(_m,root)=>openProject(root));
   handle('choose-project',async meta=>{const r=await dialog.showOpenDialog(meta.win,{title:ui('选择 Lua 工作区目录','Choose Lua workspace folder'),properties:['openDirectory']});return r.canceled?null:openProject(r.filePaths[0]);});
   handle('snapshot',()=>refresh(true));handle('read',(_m,relative)=>project.read(relative));
-  handle('ensure',async(_m,relative)=>{await documents.ensure(relative);return documents.state();});handle('open-file',(meta,request)=>openFile(request,meta));
-  handle('select-processor',async(meta,stage)=>{if(!meta.rig)throw Error('请先选择装置');return openFile({path:meta.rig,processor:stage});});
-  handle('select-tab',(meta,p)=>{selectTab(meta,p);emitTabs(meta);});handle('close-tab',closeTab);
+  handle('ensure',async(_m,relative)=>{await documents.ensure(relative);return documents.state();});handle('open-file',(_meta,request)=>openFile(request));
+  handle('flush-editors',meta=>flushEditors(meta));
+  handle('flushed',(meta,id,error)=>{const ack=meta.flushRequests?.get(id);if(ack)ack(error);});
+  handle('select-tab',(meta,p)=>{selectTab(meta,p);emitTabs(meta);});handle('close-tab',(meta,p)=>closeTab(meta,p));
   handle('edit-text',(_m,r)=>documents.editText(r));handle('edit-field',(_m,r)=>documents.editField(r));handle('history',(_m,p,redo)=>documents.history(p,redo));handle('reload',(_m,p)=>documents.reload(p));handle('discard',(_m,p)=>documents.discard(p));
   handle('save-session',async(_m,r)=>{const result=await documents.save(r);if(result.saved)publishPatch(await project.getSnapshot(),r.paths);requestRefresh();return result;});
   handle('mutate',async(_m,request)=>{
@@ -120,23 +193,36 @@ app.whenReady().then(async()=>{
       if(['move','delete'].includes(request.kind)) {
         const moves=result.moves||{[request.sourcePath]:result.path||null};
         for(const p of Object.keys(moves))documents.docs.delete(p);
-        for(const item of windows.values()){moveTabs(item,moves);for(const tab of item.tabs)await documents.ensure(tab.path);emitTabs(item);}
+        for(const item of windows.values()){moveTabs(item,moves);if(item.kind==='asset'&&!item.file){item.win.destroy();continue;}for(const tab of item.tabs)await documents.ensure(tab.path);emitTabs(item);}
 
       }
     }finally{documents.busy=false;publish(documents.state());}
     await refresh(true);return result;
   });
   handle('validate',async()=>{const drafts=Object.fromEntries(documents.state().docs.filter(d=>d.text!==d.saved).map(d=>[d.path,d.text]));return project.serial(async()=>{const result=await project.validate(drafts);broadcast('project',await project.getSnapshot());documents.scheduleValidation();return result;});});
-  handle('reveal',async(_m,relative)=>{if(!project)throw Error('请先打开框架');const full=await project.resolve(relative);if(!(await fs.stat(full)).isFile())throw Error('请选择文件');if(main.isMinimized())main.restore();main.show();send(main,'locate',relative);main.focus();});handle('recovery',()=>shell.openPath(path.join(app.getPath('userData'),'recovery')));handle('preferences',async(_m,patch)=>{const s=await settings();if(patch.layout)s.layout={...s.layout,...patch.layout};if(patch.language==='zh'||patch.language==='en')s.language=patch.language;await writeSettings(s);if(s.language&&s.language!==language){language=s.language;rebuildMenu();broadcast('language',language);if(documents)publish(documents.state());}});
-  const command=cmd=>()=>{const win=BrowserWindow.getFocusedWindow()||main;if(cmd==='open'){main.focus();send(main,'command',cmd);}else send(win,'command',cmd);};
-  rebuildMenu=()=>{Menu.setApplicationMenu(Menu.buildFromTemplate([
+  handle('reveal',async(_m,relative)=>{if(!project)throw Error('请先打开框架');const full=await project.resolve(relative);if(!(await fs.stat(full)).isFile())throw Error('请选择文件');if(main.isMinimized())main.restore();main.show();send(main,'locate',relative);main.focus();});handle('recovery',()=>shell.openPath(path.join(app.getPath('userData'),'recovery')));handle('preferences',(_m,patch)=>preferences(patch));
+  const command=cmd=>()=>{const win=BrowserWindow.getFocusedWindow()||main;if(['open','validate','toggle-browser','reset-layout'].includes(cmd)){main.focus();send(main,'command',cmd);}else send(win,'command',cmd);};
+  handle('menu-action',(meta,id)=>{
+    if(meta.kind!=='main'||typeof id!=='string'||!/^\d+(?:\.\d+){1,2}$/.test(id))return;
+    let items=menuItems,item;
+    for(const index of id.split('.')){item=items?.[Number(index)];items=item?.submenu;}
+    if(!item||item.enabled===false||item.submenu)return;
+    if(item.click)return item.click({checked:!item.checked});
+    const {win}=meta;
+    if(['cut','copy','paste','selectAll'].includes(item.role))win.webContents[item.role]();
+    if(item.role==='quit')win.close();
+    if(item.role==='togglefullscreen')win.setFullScreen(!win.isFullScreen());
+    if(item.role==='toggleDevTools')win.webContents.toggleDevTools();
+  });
+  rebuildMenu=()=>{menuItems=[
     {label:ui('文件','File'),submenu:[{label:ui('打开工作区…','Open workspace…'),accelerator:'CmdOrCtrl+O',click:command('open')},{label:ui('保存','Save'),accelerator:'CmdOrCtrl+S',click:command('save')},{label:ui('保存全部','Save all'),accelerator:'CmdOrCtrl+Shift+S',click:command('save-all')},{type:'separator'},{label:ui('查看恢复副本','Recovery copies'),click:()=>shell.openPath(path.join(app.getPath('userData'),'recovery'))},{label:ui('关闭当前标签','Close current tab'),accelerator:'CmdOrCtrl+W',click:command('close-tab')},{role:'quit',label:ui('退出','Exit')}]},
     {label:ui('编辑','Edit'),submenu:[{label:ui('撤销','Undo'),accelerator:'CmdOrCtrl+Z',click:command('undo')},{label:ui('重做','Redo'),accelerator:'CmdOrCtrl+Shift+Z',click:command('redo')},{type:'separator'},{role:'cut',label:ui('剪切','Cut')},{role:'copy',label:ui('复制','Copy')},{role:'paste',label:ui('粘贴','Paste')},{role:'selectAll',label:ui('全选','Select all')}]},
-    {label:ui('视图','View'),submenu:[{label:ui('主工作区','Main workspace'),click:()=>main.focus()},{label:ui('显示／隐藏目录','Toggle directory'),accelerator:'CmdOrCtrl+B',click:()=>send(main,'command','toggle-sidebar')},{label:ui('显示／隐藏内容浏览器','Toggle content browser'),accelerator:'CmdOrCtrl+J',click:command('toggle-browser')},{label:ui('显示／隐藏装置与处理器','Toggle rig and processors'),click:command('toggle-context')},{label:ui('重置布局','Reset layout'),click:command('reset-layout')},{role:'togglefullscreen',label:ui('全屏','Full screen')},{role:'toggleDevTools',label:ui('开发者工具','Developer tools')}]},
+    {label:ui('视图','View'),submenu:[{label:ui('主工作区','Main workspace'),click:()=>main.focus()},{label:ui('显示／隐藏目录','Toggle directory'),accelerator:'CmdOrCtrl+B',click:()=>send(main,'command','toggle-sidebar')},{label:ui('显示／隐藏内容浏览器','Toggle content browser'),accelerator:'CmdOrCtrl+J',click:command('toggle-browser')},{label:ui('显示管线资产','Show pipeline assets'),type:'checkbox',checked:showPipelineAssets,click:item=>preferences({showPipelineAssets:item.checked})},{label:ui('重置布局','Reset layout'),click:command('reset-layout')},{role:'togglefullscreen',label:ui('全屏','Full screen')},{role:'toggleDevTools',label:ui('开发者工具','Developer tools')}]},
+    {label:ui('字体','Fonts'),submenu:[...Object.entries(Font.families).map(([key,choices])=>({label:key==='chinese'?ui('中文字体','Chinese font'):ui('西文字体','Western font'),submenu:[...choices.map(family=>({label:key==='chinese'?ui(Font.chineseNames[family],family):family,type:'radio',checked:fontSettings[key].family===family,enabled:fontInstalled.includes(family),click:()=>preferences({fonts:{[key]:{family}}}).catch(error=>broadcast('error',error.message))})),{type:'separator'},{label:ui('斜体','Italic'),type:'checkbox',checked:fontSettings[key].italic,click:item=>preferences({fonts:{[key]:{italic:item.checked}}}).catch(error=>broadcast('error',error.message))}]})),{type:'separator'},{label:ui('恢复默认字体','Restore default fonts'),click:()=>preferences({fonts:Font.normalizeFonts(undefined,fontInstalled)}).catch(error=>broadcast('error',error.message))}]},
     {label:ui('工具','Tools'),submenu:[{label:ui('校验项目与草稿','Validate project and drafts'),accelerator:'F7',click:command('validate')}]},
     {label:ui('语言','Language'),submenu:[{label:'中文',type:'radio',checked:language==='zh',click:()=>changeLanguage('zh')},{label:'English',type:'radio',checked:language==='en',click:()=>changeLanguage('en')}]}
-  ]));};
-  async function changeLanguage(next){const s=await settings();s.language=next;await writeSettings(s);language=next;rebuildMenu();broadcast('language',language);if(documents)publish(documents.state());}
+  ];menuView=describeMenu(menuItems);send(main,'window-menu',menuView);};
+  async function changeLanguage(next){return preferences({language:next});}
   rebuildMenu();
 });
 app.on('window-all-closed',()=>{stopWatching();documents?.close();project?.close();app.quit();});

@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),{spawnSync}=require('node:child_process');
-function lua(script,cases){const result=spawnSync(path.resolve('runtime/lua54.exe'),['-e',script],{cwd:process.env.CAMERA_FRAMEWORK_TEST_ROOT?path.dirname(process.env.CAMERA_FRAMEWORK_TEST_ROOT):'F:/cslua3/ue5cs/cslua/Content/Lua',input:JSON.stringify(cases),encoding:'utf8',windowsHide:true});assert.equal(result.status,0,result.stderr);return result.stdout.trim().split(/\r?\n/).map(s=>s==='true');}
+function lua(script,cases){const result=spawnSync(path.resolve('runtime/lua54.exe'),['-e',script],{cwd:process.env.CAMERA_FRAMEWORK_TEST_ROOT?path.dirname(process.env.CAMERA_FRAMEWORK_TEST_ROOT):'F:/MyWorks/Lua',input:JSON.stringify(cases),encoding:'utf8',windowsHide:true});assert.equal(result.status,0,result.stderr);return result.stdout.trim().split(/\r?\n/).map(s=>s==='true');}
 test('value types, references and numeric limits agree with actual Lua channel validation',async()=>{
  const {rangeChannels}=await import('../src/rangeChannels.mjs'),{valueTypes,valueReferences,valueError,changeReference}=await import('../src/valueChannels.mjs');const cases=[],expected=[],catalog=require('./reference-catalog-fixture.cjs')();
  for(const [name] of rangeChannels)for(const kind of ['Scalar','Angle','Vector','Point','Displacement'])for(const reference of [...new Set([...valueReferences('Scalar',false,catalog),...valueReferences('Angle',false,catalog)])])for(const n of [-1,0,1,180]){
@@ -10,7 +10,7 @@ test('value types, references and numeric limits agree with actual Lua channel v
  assert.equal(answers.length,cases.length);cases.forEach((c,i)=>assert.equal(expected[i],answers[i],JSON.stringify(c)));
 });
 test('pipeline ordering and enable rules agree with Lua implementation requirements',async()=>{
- const {pipelineProblems,toggleStage,changePipelineSpace}=await import('../src/pipelineModel.mjs');const fs=require('node:fs');const root=process.env.CAMERA_FRAMEWORK_TEST_ROOT||'F:/cslua3/ue5cs/cslua/Content/Lua/CameraFramework';
+ const {pipelineProblems,toggleStage,changePipelineSpace}=await import('../src/pipelineModel.mjs');const fs=require('node:fs');const root=process.env.CAMERA_FRAMEWORK_TEST_ROOT||'F:/MyWorks/Lua/CameraFramework';
  const base=JSON.parse(fs.readFileSync(path.join(root,'Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Run/PipelineAssets/Run_Default.pipeline'),'utf8')),battle=JSON.parse(fs.readFileSync(path.join(root,'Assets/GameplayCameraSystem/CameraAssets/BattleCamera/LockTarget/PipelineAssets/LockTarget_Default.pipeline'),'utf8'));
  const permutations=a=>a.length?a.flatMap((x,i)=>permutations(a.filter((_,n)=>n!==i)).map(rest=>[x,...rest])):[[]];
  const cases=permutations(base.Flow).map(Flow=>({...base,Flow}));

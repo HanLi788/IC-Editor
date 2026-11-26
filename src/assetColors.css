@@ -1,0 +1,33 @@
+:root{--asset-Rig:#465c73;--asset-Pipeline:#425d74;--asset-Range:#455f45;--asset-Input:#796437;--asset-TransitionInput:#396962;--asset-InputBlend:#486680;--asset-Value:#71516e;--asset-Curve:#77613f;--asset-Smooth:#645378;--asset-Occlusion:#754f4f;--asset-Effect:#665576;--asset-Sensitivity:#626446;--asset-VirtualInput:#496954;--asset-NumEffect:#626a42;--asset-BoolEffect:#70603e;--asset-Filter:#635777}
+[data-asset-type=Rig],.type-Rig{--asset-color:var(--asset-Rig)}[data-asset-type=Pipeline],.type-Pipeline{--asset-color:var(--asset-Pipeline)}
+[data-asset-type=Range],.type-Range{--asset-color:var(--asset-Range)}[data-asset-type=Input],.type-Input{--asset-color:var(--asset-Input)}
+[data-asset-type=TransitionInput],.type-TransitionInput{--asset-color:var(--asset-TransitionInput)}[data-asset-type=InputBlend],.type-InputBlend{--asset-color:var(--asset-InputBlend)}
+[data-asset-type=Value],.type-Value{--asset-color:var(--asset-Value)}[data-asset-type=Curve],.type-Curve{--asset-color:var(--asset-Curve)}
+[data-asset-type=Smooth],.type-Smooth{--asset-color:var(--asset-Smooth)}[data-asset-type=Occlusion],.type-Occlusion{--asset-color:var(--asset-Occlusion)}
+[data-asset-type=Effect],.type-Effect{--asset-color:var(--asset-Effect)}[data-asset-type=Sensitivity],.type-Sensitivity{--asset-color:var(--asset-Sensitivity)}
+[data-asset-type=VirtualInput],.type-VirtualInput{--asset-color:var(--asset-VirtualInput)}[data-asset-type=NumEffect],.type-NumEffect{--asset-color:var(--asset-NumEffect)}
+[data-asset-type=BoolEffect],.type-BoolEffect{--asset-color:var(--asset-BoolEffect)}[data-asset-type=Filter],.type-Filter{--asset-color:var(--asset-Filter)}
+[data-asset-type=Camera],.type-Camera{--asset-color:#416370}[data-asset-type=Share],.type-Share{--asset-color:#59676e}[data-asset-type=PostProcessing],.type-PostProcessing{--asset-color:#456759}
+.asset-card,.browser-tile:not(.type-Folder){background:linear-gradient(180deg,color-mix(in srgb,var(--asset-color,var(--surface-raised)) 85%,#fff 15%),var(--asset-color,var(--surface)));border-color:color-mix(in srgb,var(--asset-color,var(--control-line)) 70%,#aaa 30%);color:var(--text)}
+.asset-card .asset-card-icon,.asset-card .asset-card-actions{color:var(--text)}
+.asset-card button:hover{background:#ffffff16}.browser-tile.selected{outline:1px solid var(--accent);outline-offset:-1px}
+.editor-fonts,.editor-fonts button,.editor-fonts input,.editor-fonts select,.editor-fonts textarea,.editor-fonts pre,.editor-fonts code,.editor-fonts .curve-readout,.editor-fonts .curve-editor>svg text{font-family:EditorWestern,EditorChinese,'Segoe UI','Microsoft YaHei UI',sans-serif;font-style:italic;font-synthesis:style}
+.editor-fonts .ui-icon{font-style:normal}
+.asset-form .effect-card{align-self:stretch;width:auto}.asset-form .effect-editor{width:100%}
+.range-table-scroll,.input-blend-scroll{width:100%;flex:0 0 100%}.range-table,.input-blend-table{width:100%}
+.asset-form [data-mount]{width:100%;flex:0 0 100%;min-width:0}.asset-form .field-group:has(.mount-table,.range-table){width:100%;flex-basis:100%}
+.asset-form .pipeline-table{width:100%;min-width:460px}.asset-form .pipeline-header,.asset-form .pipeline-table .sortable-row,.asset-form .pipeline-disabled-row,.asset-form .pipeline-drag{grid-template-columns:44px minmax(140px,1fr) minmax(220px,1.6fr) 56px}
+.range-table th,.range-table td,.mount-table th,.mount-table td,.input-blend-table th,.input-blend-table td{border-width:2px}
+.mount-table-heading{border-width:2px;border-bottom:0}
+.asset-form .pipeline-table{border:2px solid var(--table-line)}.asset-form .pipeline-header{border-bottom:2px solid var(--table-line)}
+.asset-form .pipeline-header>span,.asset-form .pipeline-table [role=cell]{border-right:2px solid var(--table-line)}.asset-form .pipeline-header>span:last-child,.asset-form .pipeline-table [role=cell]:last-child{border-right:0}
+.asset-form .pipeline-table .sortable-row,.asset-form .pipeline-disabled-row{border-bottom:2px solid var(--table-line)}
+
+.asset-card{grid-template-columns:minmax(0,1fr) auto}
+.asset-card-name{display:flex;align-items:center;gap:5px;height:100%;width:100%}
+.asset-card-name .ui-icon{flex:none}
+.asset-card-text,.asset-card-text small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asset-card-text{min-width:0;line-height:1.05}
+.asset-card-text small{font-size:10px;margin-top:1px;color:var(--text)}
+.folder-directory .icon-folder,.folder-directory .icon-folderOpen,.browser-thumbnail>.icon-folder{color:#D6BC80}
+.browser-thumbnail>.icon-folder{fill:#D6BC80;stroke:#c3a76f}
