@@ -26,7 +26,7 @@ class Project {
     if(!await isFramework(root))root=await fs.realpath(path.join(root,'CameraFramework')).catch(()=>{throw Error('请选择包含 CameraFramework、InputSystem、Foundation 的 Lua 工作区目录');});
     if(!await isFramework(root))throw Error('所选目录不支持当前路径资产协议，请先更新 Lua 相机框架');
     const p = new Project(root,storage,runtime);
-    for(const required of ['InputSystem/InputManager.lua','InputSystem/MyIMC/Definition/Definitions','Foundation/Math/Vector3D.lua','DatabaseSystem/Database.lua','CameraFramework/Assets/Documents.index.json']){
+    for(const required of ['InputSystem/InputManager.lua','InputSystem/Assets/Documents.index.json','Foundation/Math/Vector3D.lua','DatabaseSystem/Database.lua','CameraFramework/Assets/Documents.index.json']){
       if(!await fs.stat(path.join(p.workspaceRoot,required)).catch(()=>null))throw Error('Lua 工作区缺少依赖：'+required);
     }
     await p.snapshot();await p.editorJournal.load();return p;
@@ -81,7 +81,8 @@ class Project {
     if(!relative){this.fullRefresh=true;return;}
     relative=String(relative).replaceAll('\\','/');
     if(temporary(relative)||relative.startsWith('.editor/'))return;
-    if(relative==='Assets/Editor.wal'||relative==='Assets/Documents.wal'){this.journalChanged=true;return;}
+    if(domain==='InputSystem'&&relative==='Assets/Editor.wal')return;
+    if(domain==='CameraFramework'&&(relative==='Assets/Editor.wal'||relative==='Assets/Documents.wal')){this.journalChanged=true;return;}
     if(domain!=='CameraFramework'||relative.endsWith('.lua')||relative===indexPath){this.fullRefresh=true;return;}
     if(typeOf(relative))this.pendingChanges.add(relative);
     else if(!path.extname(relative)||this.base?.directories.includes(relative)){this.pendingDirectories??=new Set();this.pendingDirectories.add(relative);}

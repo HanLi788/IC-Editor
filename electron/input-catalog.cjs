@@ -1,12 +1,35 @@
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),{spawn}=require('node:child_process');
-const directory='InputSystem/MyIMC/Definition/Definitions';
+const directory='InputSystem/Assets';
 const literal=text=>{let delimiter='====';while(text.includes(']'+delimiter+']'))delimiter+='=';return '['+delimiter+'['+text+']'+delimiter+']';};
 async function collect(workspace){
  const modules={},files={},stamps=new Map();
  const read=async file=>{const text=await fs.readFile(file,'utf8'),stat=await fs.stat(file,{bigint:true});stamps.set(file,[stat.size,stat.mtimeNs,stat.ctimeNs,stat.ino].join(':'));return text;};
- async function walk(dir,prefix){if(prefix!=='CameraFramework.Assets'&&!prefix.startsWith('CameraFramework.Assets.')){const stat=await fs.stat(dir,{bigint:true});stamps.set(dir,[stat.size,stat.mtimeNs,stat.ctimeNs,stat.ino].join(':'));}for(const entry of (await fs.readdir(dir,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))){if(entry.isSymbolicLink())continue;if(entry.isDirectory()){if(entry.name!=='Test')await walk(path.join(dir,entry.name),prefix+'.'+entry.name);}else if(entry.name.endsWith('.lua'))modules[prefix+'.'+entry.name.slice(0,-4)]=await read(path.join(dir,entry.name));}}
- await walk(path.join(workspace,'Foundation'),'Foundation');await walk(path.join(workspace,'InputSystem'),'InputSystem');
- for(const entry of (await fs.readdir(path.join(workspace,directory),{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name)))if(entry.isFile()&&entry.name.endsWith('.json'))files[entry.name]=await read(path.join(workspace,directory,entry.name));
+ async function walkModules(folder,prefix){
+   const stat=await fs.stat(folder,{bigint:true});
+   stamps.set(folder,[stat.size,stat.mtimeNs,stat.ctimeNs,stat.ino].join(':'));
+   const entries=await fs.readdir(folder,{withFileTypes:true});
+   for(const entry of entries.sort((a,b)=>a.name.localeCompare(b.name))){
+     const file=path.join(folder,entry.name);
+     if(entry.isDirectory()&&entry.name!=='Test'&&entry.name!=='Assets')await walkModules(file,prefix+'.'+entry.name);
+     else if(entry.isFile()&&entry.name.endsWith('.lua'))modules[prefix+'.'+entry.name.slice(0,-4)]=await read(file);
+   }
+ }
+ for(const name of ['Foundation','InputSystem','DatabaseSystem'])await walkModules(path.join(workspace,name),name);
+ const assets=path.join(workspace,directory);
+ const indexName='Documents.index.json';
+ files[indexName]=await read(path.join(assets,indexName));
+ files['Documents.wal']=await read(path.join(assets,'Documents.wal'));
+ const index=JSON.parse(files[indexName].replace(/^\uFEFF/,''));
+ const root=await fs.realpath(assets);
+ for(const {Path:name} of index.Documents){
+   if(typeof name!=='string'||name.split('/').some(part=>!part||part==='..'||part==='.')||/[\\:]/.test(name))throw Error('非法输入文档路径：'+name);
+   let file;
+   try{file=await fs.realpath(path.join(root,name));}
+   catch(error){if(error.code==='ENOENT')continue;throw error;} // Official WAL may contain a recoverable image.
+   const relative=path.relative(root,file);
+   if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))throw Error('输入文档越界：'+name);
+   files[name]=await read(file);
+ }
  const result={modules,files};Object.defineProperty(result,'stamps',{value:stamps});return result;
 }
 function run(runtime,script){return new Promise(resolve=>{
