@@ -1,4 +1,5 @@
 import {assetFile,collectAssetReferences,documentId} from './assetPaths.mjs';
+import {rigSpace,rigTransitionRoles} from './pipelineViewModel.mjs';
 import {stageLabels} from './pipelineModel.mjs';
 
 export const sectionNames={Ranges:'范围',Pipelines:'管线',...stageLabels};
@@ -39,7 +40,7 @@ export function buildRigGraph(rig,assets,expanded={},placed=[],showPipelineAsset
 
   const common=section==='Ranges'||section==='Pipelines',parts=common?[section]:['Processors',section],config=readAt(data,parts);
   const bindings=refs(rig,config,parts,section).map(binding=>({...binding,role:section==='Input'?binding.parts[2]:undefined}));
-  if(section==='Input'&&config)for(const role of ((rig.documentId||rig.path).includes('RoamCamera/')?['Enter','Exit','Blend']:['Enter','Change','Exit','Blend']))if(!bindings.some(binding=>binding.role===role)){const target=[...parts,role];bindings.push({parts:target,field:target.join('.'),path:'',type:role==='Blend'?'InputBlend':'TransitionInput',owner:rig.path,ownerId:rig.documentId||rig.path,section,role,id:JSON.stringify([rig.documentId||rig.path,target])});}
+  if(section==='Input'&&config)for(const role of [...rigTransitionRoles(rigSpace(rig,pipeline)),'Blend'])if(!bindings.some(binding=>binding.role===role)){const target=[...parts,role];bindings.push({parts:target,field:target.join('.'),path:'',type:role==='Blend'?'InputBlend':'TransitionInput',owner:rig.path,ownerId:rig.documentId||rig.path,section,role,id:JSON.stringify([rig.documentId||rig.path,target])});}
   if(section==='Input'){
    const roles=['Assets','Enter','Change','Exit','Blend'];
    bindings.sort((a,b)=>roles.indexOf(a.role)-roles.indexOf(b.role));

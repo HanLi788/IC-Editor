@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {createContext,useContext,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {assetFile,assetReference,distinguishingDirectory} from './assetPaths.mjs';
 import {filename} from './types';
@@ -7,7 +7,9 @@ import AssetPicker from './AssetPicker';
 import CurveHoverPreview from './CurveHoverPreview';
 import Icon,{assetIcons} from './Icon';
 
+export const DoubleClickAssetNavigation=createContext(false);
 export default function AssetSlot({value,type,assets,onChange,onNavigate,label,choices:providedChoices,compact=false,caption,hoverPreview=false,onRemove,canRemove=true}:any){
+ const doubleClick=useContext(DoubleClickAssetNavigation);
  const file=assetFile(value,assets),asset=assets.find((a:any)=>a.path===file);
  const [picker,setPicker]=useState(false),[menu,setMenu]=useState<any>(null),[references,setReferences]=useState(false),[error,setError]=useState(''),[anchor,setAnchor]=useState<HTMLElement|null>(null);
  const choices=providedChoices||assets.filter((a:any)=>!type||type==='Asset'||a.type===type);
@@ -19,8 +21,8 @@ export default function AssetSlot({value,type,assets,onChange,onNavigate,label,c
  const users=assets.filter((a:any)=>a.refs?.some((ref:any)=>ref.path===file));
  return <div className="asset-field" data-field={label}>
   {!compact&&caption&&<span className="asset-field-label">{t(caption)}</span>}
-  <div className="asset-card" data-size={size} data-asset-type={asset?.type||type} data-asset-card onDragOver={e=>{if(onChange&&e.dataTransfer.types.includes('application/x-camera-asset')){e.preventDefault();e.dataTransfer.dropEffect='link';}}} onDrop={e=>{e.preventDefault();if(onChange)choose(e.dataTransfer.getData('application/x-camera-asset'));}}>
-   <button className="asset-card-name" aria-label={t('打开挂载资产 ')+label} title={file||t('未挂载资产')} disabled={!asset&&!onChange} onClick={()=>asset?onNavigate(file):setPicker(true)} onMouseEnter={e=>{if(hoverPreview&&asset?.type==='Curve')setAnchor(e.currentTarget);}} onMouseLeave={()=>setAnchor(null)} onFocus={e=>{if(hoverPreview&&asset?.type==='Curve')setAnchor(e.currentTarget);}} onBlur={()=>setAnchor(null)}><Icon name={assetIcons[asset?.type||type]||'file'} size={15}/><span className="asset-card-text">{displayName||t('未挂载资产')}{directory&&<small>{directory}</small>}</span></button>
+  <div className="asset-card" data-size={size} data-asset-type={asset?.type||type} data-asset-card onDragOver={e=>{if(onChange&&e.dataTransfer.types.includes('application/x-camera-asset')){e.preventDefault();e.dataTransfer.dropEffect='link';}}} onDrop={e=>{if(onChange&&e.dataTransfer.types.includes('application/x-camera-asset')){e.preventDefault();choose(e.dataTransfer.getData('application/x-camera-asset'));}}}>
+   <button className="asset-card-name" aria-label={t('打开挂载资产 ')+label} title={file||t('未挂载资产')} disabled={!asset&&!onChange} onClick={e=>{if(!asset)setPicker(true);else if(!doubleClick||e.detail===0)onNavigate(file);}} onDoubleClick={()=>{if(doubleClick&&asset)onNavigate(file);}} onMouseEnter={e=>{if(hoverPreview&&asset?.type==='Curve')setAnchor(e.currentTarget);}} onMouseLeave={()=>setAnchor(null)} onFocus={e=>{if(hoverPreview&&asset?.type==='Curve')setAnchor(e.currentTarget);}} onBlur={()=>setAnchor(null)}><Icon name={assetIcons[asset?.type||type]||'file'} size={15}/><span className="asset-card-text">{displayName||t('未挂载资产')}{directory&&<small>{directory}</small>}</span></button>
    <div className="asset-card-actions">{onChange&&size!=='cell'&&<button aria-label={t('替换 ')+label} title={t('替换')} onClick={()=>setPicker(true)}><Icon name="replace" size={14}/></button>}<button aria-label={t('更多操作 ')+label} title={t('更多操作')} aria-haspopup="menu" aria-expanded={!!menu} onClick={e=>openMenu(e.currentTarget)}><Icon name="more" size={14}/></button></div>
   </div>
   {error&&<small role="alert" className="range-error">{error}</small>}

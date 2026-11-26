@@ -1,4 +1,12 @@
 {
+  "装置视图": "Rig view",
+  "关系图": "Relationship graph",
+  "完整编辑": "Full editor",
+  "默认相机参数": "Default camera parameters",
+  "默认值": "Default value",
+  "高级配置": "Advanced settings",
+  "投影参数": "Projection parameters",
+  "名称不能为空": "Name cannot be empty",
   "机位模式": "Camera pose mode",
   "正推": "Forward",
   "逆推": "Inverse",

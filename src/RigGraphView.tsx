@@ -1,3 +1,4 @@
+import {createPortal} from 'react-dom';
 import {Fragment,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {buildRigGraph,graphBounds,graphWire,reconcilePositions,leftToRightView,readAt,sectionNames,roleNames} from './rigGraphModel.mjs';
 import {assetFile,assetReference,distinguishingDirectory} from './assetPaths.mjs';
@@ -11,7 +12,7 @@ import {appendSlot,acceptsAsset,routedSegments} from './rigConnections.mjs';
 import {trackDocumentEdit,queueDocumentEdit} from './documentEdits.mjs';
 
 const api=window.cameraEditor,clamp=(value:number)=>Math.max(.2,Math.min(2,value));
-export default function RigGraphView({value,path,assets,openEditor,onField,onTransform,active,workspace,session,showPipelineAssets}:any){
+export default function RigGraphView({value,path,assets,openEditor,onField,onTransform,active,workspace,session,showPipelineAssets,toolbarHost,space}:any){
  const rig=useMemo(()=>({...assets.find((a:any)=>a.path===path),path,data:value}),[path,value,assets]);
  const legacyKey=JSON.stringify([workspace,rig.documentId||path,'']);
  const storageKey=JSON.stringify([workspace,rig.documentId||path,'','blueprint']);
@@ -319,7 +320,7 @@ export default function RigGraphView({value,path,assets,openEditor,onField,onTra
    }
   }}>
   <div className="graph-background" style={{backgroundPosition:viewport.x+'px '+viewport.y+'px',backgroundSize:(24*viewport.zoom)+'px '+(24*viewport.zoom)+'px'}} onPointerDown={event=>{if(event.button!==0)return;setEdgeEdit('');const base=event.shiftKey?selected:[];setSelected(base);begin(event,'box',{base,start:world(event)});}}/>
-  <div className="graph-toolbar"><button onClick={()=>fit(true)}>{t('自动排布')}</button><button onClick={()=>fit()}>{t('适应视图')}</button><button aria-label={t('缩小关系图')} onClick={()=>zoom(viewport.zoom/1.2)}>−</button><select aria-label={t('关系图缩放')} value={Math.round(viewport.zoom*100)} onChange={event=>zoom(Number(event.target.value)/100)}>{[...new Set([20,25,50,75,100,125,150,200,Math.round(viewport.zoom*100)])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}%</option>)}</select><button aria-label={t('放大关系图')} onClick={()=>zoom(viewport.zoom*1.2)}>+</button></div>
+  {toolbarHost&&createPortal(<div className="graph-toolbar"><button onClick={()=>fit(true)}>{t('自动排布')}</button><button onClick={()=>fit()}>{t('适应视图')}</button><button aria-label={t('缩小关系图')} onClick={()=>zoom(viewport.zoom/1.2)}>−</button><select aria-label={t('关系图缩放')} value={Math.round(viewport.zoom*100)} onChange={event=>zoom(Number(event.target.value)/100)}>{[...new Set([20,25,50,75,100,125,150,200,Math.round(viewport.zoom*100)])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}%</option>)}</select><button aria-label={t('放大关系图')} onClick={()=>zoom(viewport.zoom*1.2)}>+</button></div>,toolbarHost)}
   {ready&&<div className="graph-world" style={{transform:`translate(${viewport.x}px,${viewport.y}px) scale(${viewport.zoom})`}}>
    {marquee&&<div className="graph-marquee" style={marquee}/>}
    <svg className="graph-wires" aria-label={t('资产引用连线')} style={{overflow:'visible'}}>
@@ -358,6 +359,6 @@ export default function RigGraphView({value,path,assets,openEditor,onField,onTra
   {selectedBinding&&<div className="graph-edge-editor"><span>{t(selectedBinding.role?roleNames[selectedBinding.role]||selectedBinding.role:sectionNames[selectedBinding.section]||'引用')}</span>{slot(selectedBinding)}{selectedBinding.owner!==path?<button onClick={()=>openEditor(selectedBinding.owner)}>{t('编辑引用方')}</button>:Array.isArray(readAt(value,selectedBinding.parts.slice(0,-1)))&&[-1,1].map(direction=><button key={direction} aria-label={t(direction<0?'上移 ':'下移 ')+selectedBinding.field} disabled={Number(selectedBinding.parts.at(-1))+direction<0||Number(selectedBinding.parts.at(-1))+direction>=readAt(value,selectedBinding.parts.slice(0,-1)).length} onClick={()=>reorder(selectedBinding,direction)}>{direction<0?'↑':'↓'}</button>)}<button aria-label={t('关闭引用操作')} onClick={()=>setEdgeEdit('')}>×</button></div>}
   {error&&<div className="graph-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
   {adding&&<AssetPicker type={adding.type} choices={assets.filter((a:any)=>acceptsAsset(a,adding,assets))} onChoose={(file:string)=>{connect(adding,assets.find((a:any)=>a.path===file));setAdding(null);}} onClose={()=>setAdding(null)}/>}
-  {parameters&&<div className="modal-overlay"><div className="modal graph-parameters" role="dialog" aria-label={t('配置 ')+parameters.section}><h2>{t(sectionNames[parameters.section]||parameters.section)}</h2><Fields value={value.Processors?.[parameters.section]} path={'Processors.'+parameters.section} parts={['Processors',parameters.section]} assetType="Rig" assets={assets} onNavigate={openEditor} onField={onField} onTransform={onTransform}/><div className="modal-actions"><button onClick={()=>setParameters(null)}>{t('关闭')}</button></div></div></div>}
+  {parameters&&<div className="modal-overlay"><div className="modal graph-parameters" role="dialog" aria-label={t('配置 ')+parameters.section}><h2>{t(sectionNames[parameters.section]||parameters.section)}</h2><Fields rigSpace={space} value={value.Processors?.[parameters.section]} path={'Processors.'+parameters.section} parts={['Processors',parameters.section]} assetType="Rig" assets={assets} onNavigate={openEditor} onField={onField} onTransform={onTransform}/><div className="modal-actions"><button onClick={()=>setParameters(null)}>{t('关闭')}</button></div></div></div>}
  </div>;
 }

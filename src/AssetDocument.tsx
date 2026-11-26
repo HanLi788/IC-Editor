@@ -4,7 +4,7 @@ import {trackDocumentEdit,queueDocumentEdit} from './documentEdits.mjs';
 import {flushRangeEdits} from './rangeDrafts';
 import {t} from './i18n';
 import {format,parse} from './types';
-import RigGraph from './RigGraphView';
+import RigDocument from './RigOverview';
 import InputBlendEditor from './InputBlendEditor';
 import TransitionInputEditor from './TransitionInputEditor';
 import TransitionValueEditor from './TransitionValueEditor';
@@ -14,11 +14,13 @@ import PipelineTable from './PipelineTable';
 import Fields from './Fields';
 import CurveEditor from './CurveEditor';
 import CurveParameters from './CurveParameters';
+import Icon from './Icon';
 import AssetRenderBoundary from './AssetRenderBoundary';
 const api=window.cameraEditor;
 
 export default function AssetDocument({effectCatalog,inputCatalog,tab,active,doc,assets,open,report,session,navigation,workspace,showPipelineAssets}:any){
  const [reload,setReload]=useState(false),[curveNode,setCurveNode]=useState(0),[effectPresets,setEffectPresets]=useState<Record<string,any>>({});
+ const [showCurveParameters,setShowCurveParameters]=useState(true);
  const asset=assets.find((a:any)=>a.path===tab.path),value=useMemo(()=>doc?parse(doc.text):null,[doc?.text]);
  const send=(job:Promise<any>)=>job.catch(report);
  const editField=(parts:any[],next:any,baseValue:any)=>send(trackDocumentEdit(tab.path,api.editField({path:tab.path,parts,value:next,baseValue})));
@@ -26,8 +28,12 @@ export default function AssetDocument({effectCatalog,inputCatalog,tab,active,doc
  const props={value,assets,onNavigate:open,onField:editField,onTransform:transform,path:tab.path,inputCatalog};
  let body;
  if(!value||!asset)body=<p role="alert" className="notice">{t('资产数据无效，请修复文件后重新载入。')}</p>;
- else if(asset.type==='Rig')body=<RigGraph {...props} showPipelineAssets={showPipelineAssets} workspace={workspace} active={active} session={session} openEditor={(file:string)=>send(api.openFile({path:file}))}/>;
- else if(asset.type==='Curve')body=<div className="curve-window"><div className="document-scroll"><CurveEditor data={value} selected={curveNode} onSelect={setCurveNode} onChange={(next:any)=>transform(()=>next)}/></div><div className="curve-window-parameters"><CurveParameters data={value} selected={curveNode} onSelect={setCurveNode} onChange={(next:any)=>transform(()=>next)}/></div></div>;
+ else if(asset.type==='Rig')body=<RigDocument {...props} report={report} showPipelineAssets={showPipelineAssets} workspace={workspace} active={active} session={session} openEditor={(file:string)=>send(api.openFile({path:file}))}/>;
+ else if(asset.type==='Curve')body=<div className="curve-window" data-inspector={showCurveParameters}>
+  <CurveEditor fill data={value} selected={curveNode} onSelect={setCurveNode} onChange={(next:any)=>transform(()=>next)}
+   toolbarEnd={<button className="curve-inspector-toggle" aria-expanded={showCurveParameters} onClick={()=>setShowCurveParameters(!showCurveParameters)}><Icon name="sidebarRight"/>{t('曲线参数')}</button>}/>
+  <aside className="curve-window-parameters" hidden={!showCurveParameters} aria-label={t('曲线参数')}><CurveParameters data={value} selected={curveNode} onSelect={setCurveNode} onChange={(next:any)=>transform(()=>next)}/></aside>
+ </div>;
  else if(asset.type==='InputBlend')body=<InputBlendEditor {...props}/>;
  else if(asset.type==='TransitionInput')body=<TransitionInputEditor {...props}/>;
  else if(asset.type==='Value')body=<TransitionValueEditor {...props} catalog={effectCatalog}/>;

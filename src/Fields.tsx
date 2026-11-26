@@ -26,7 +26,7 @@ const labels:Record<string,string>={RotationPitch:'俯仰角',RotationYaw:'水�
 const hints:Record<string,string>={Source:'对象使用预声明的直接槽位，例如 Viewpoint、CurrentTarget；接口填写已注册的方法名，运行时对象需提供对应实现。','Source.Params':'按顺序传入参数；支持数字、字符串和布尔值。成员调用会自动传入 self。'};
 function expectedType(key:string){if(['Enter','Change','Exit'].includes(key))return 'TransitionInput';if(key==='Blend')return 'InputBlend';if(/Curve$/.test(key))return 'Curve';if(key==='RangeAsset')return 'Range';return null;}
 function Scalar({value,onChange,numeric=false,label}:any){return numeric?<NumericInput single name={label} value={{Value:value}} validate={(_name:string,n:number)=>Number.isFinite(n)?'':'\u8bf7\u8f93\u5165\u5b8c\u6574\u7684\u6709\u9650\u6570\u503c'} onChange={(next:any)=>onChange(next.Value)}/>:<MetadataInput name={label} value={String(value??'')} onChange={onChange}/>;}
-export default function Fields({inputCatalog,value,onChange,assets,onNavigate,path='',depth=0,parts=[],onField,onTransform,assetType,effectDomain}:any){
+export default function Fields({inputCatalog,value,onChange,assets,onNavigate,path='',depth=0,parts=[],onField,onTransform,assetType,effectDomain,rigSpace}:any){
   const [outputName,setOutputName]=useState('');
   if(value===null||typeof value!=='object')return <span>{t("不支持的配置值")}</span>;
   const array=Array.isArray(value);
@@ -38,7 +38,7 @@ export default function Fields({inputCatalog,value,onChange,assets,onNavigate,pa
     if(!item && /Flow|Disabled/.test(path))item='';
     if(item!==null)emit([...value,item]);
   }
-  if(assetType==='Rig'&&path==='Processors.Input')return <RigInputEditor value={value} assets={assets} onNavigate={onNavigate} onField={onField} onTransform={onTransform}/>;
+  if(assetType==='Rig'&&path==='Processors.Input')return <RigInputEditor space={rigSpace} value={value} assets={assets} onNavigate={onNavigate} onField={onField} onTransform={onTransform}/>;
   if(assetType==='Sensitivity'&&!path)return <SensitivityTable value={value} onField={onField} assets={assets} onNavigate={onNavigate}/>;
   if(assetType==='Input'&&!path&&value.IMCName!==undefined)return <UserInputTable value={value} onField={onField} inputCatalog={inputCatalog} assets={assets} onNavigate={onNavigate}/>;
   if(assetType==='Effect'&&parts.length===2&&parts[0]==='Outputs')return <EffectOutput value={value} onChange={emit} onRange={(v:any)=>update('Range',v)} domain={effectDomain} path={path} assets={assets} onNavigate={onNavigate}/>;

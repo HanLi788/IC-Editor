@@ -3,13 +3,17 @@ import {stageLabels} from './pipelineModel.mjs';
 export const commonRigSections=[{key:'Ranges',label:'范围资产',icon:'range'},{key:'Pipelines',label:'管线资产',icon:'pipeline'}];
 export const rigSectionLabel=section=>commonRigSections.find(item=>item.key===section)?.label||stageLabels[section]||section;
 const spaceOrder=['Action','Battle','Idle','Interactive','Preview','Roam'];
+export function rigSpace(rig,pipeline){
+ const declared=pipeline?.type==='Pipeline'?pipeline.data?.SpaceType:undefined;
+ const directory=/\/CameraAssets\/(Action|Battle|Idle|Interactive|Preview|Roam)Camera\//.exec(rig?.path||'')?.[1];
+ return spaceOrder.includes(declared)?declared:directory||'Unassigned';
+}
+export const rigTransitionRoles=space=>space==='Idle'?[]:space==='Roam'?['Enter','Exit']:['Enter','Change','Exit'];
 export function rigChoicesBySpace(assets){
  const index=new Map(assets.map(a=>[a.path,a])),groups=new Map();
  for(const rig of assets.filter(a=>a.type==='Rig')){
   const pipeline=index.get(assetFile(rig.data?.Pipelines?.[0]||'',assets));
-  const declared=pipeline?.type==='Pipeline'?pipeline.data?.SpaceType:undefined;
-  const directory=/^Assets\/GameplayCameraSystem\/CameraAssets\/(Action|Battle|Idle|Interactive|Preview|Roam)Camera\//.exec(rig.path)?.[1];
-  const space=spaceOrder.includes(declared)?declared:directory||'Unassigned';
+  const space=rigSpace(rig,pipeline);
   const name=typeof rig.data?.Name==='string'&&rig.data.Name.trim()?rig.data.Name:rig.path.split('/').at(-1).replace(/\.rig$/,'');
   if(!groups.has(space))groups.set(space,[]);
   groups.get(space).push({path:rig.path,name});
