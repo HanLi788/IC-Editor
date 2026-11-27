@@ -21,6 +21,8 @@ const errorText=(e:any)=>String(e?.message||e).replace(/^Error invoking remote m
 export default function App(){
  useLanguage();
  const [project,setProject]=useState<Snapshot|null>(null),[session,setSession]=useState<any>({docs:[],busy:false}),[meta,setMeta]=useState<any>({file:'',tabs:[],rig:'',processor:''});
+ const [home,setHome]=useState(false),[module,setModule]=useState<'camera'|'input'>('camera');
+ const inputMode=project?.module==='input';
  const [loaded,setLoaded]=useState(false),[recent,setRecent]=useState<string[]>([]),[dir,setDir]=useState('Assets'),[locate,setLocate]=useState<any>(null);
  const [showPipelineAssets,setShowPipelineAssets]=useState(false);
  const [windowMenu,setWindowMenu]=useState<MenuEntry[]>([]);
@@ -52,14 +54,33 @@ export default function App(){
  const assetView=useRef(draftAssetView());
  const assets=useMemo(()=>assetView.current(project?.assets||[],session.docs),[project?.assets,session.docs]);
  const pipeline=useMemo(()=>processorPipeline(assets,meta.rig),[assets,meta.rig]);
- const scope=meta.file===meta.rig?pipeline.rig?.refs?.map((ref:any)=>ref.path):null;
+ const scope=inputMode?assets.find(a=>a.path===meta.file)?.refs.map(r=>r.path):meta.file===meta.rig?pipeline.rig?.refs?.map((ref:any)=>ref.path):null;
  const doc=session.docs.find((d:any)=>d.path===meta.file),asset=assets.find(a=>a.path===meta.file),dirtyCount=session.docs.filter((d:any)=>d.dirty).length,disabled=busy||session.busy;
  const open=(path:string)=>send((async()=>{requireClosedField();await flushRangeEdits(meta.file||undefined);await flushDocumentEdits(meta.file||undefined);await api.openFile({path});})());
  const selectTab=(path:string)=>send((async()=>{requireClosedField();await flushRangeEdits(meta.file);await flushDocumentEdits(meta.file);await api.selectTab(path);})());
  const closeTab=(path:string)=>send((async()=>{requireClosedField();await flushRangeEdits(path);await flushDocumentEdits(path);await api.closeTab(path);})());
- async function save(all=false){requireClosedField();if(all)await api.flushEditors();const path=latest.current.meta.file;await flushRangeEdits(all?undefined:path);await flushDocumentEdits(all?undefined:path);const current=await api.sessionState();const docs=current.docs.filter((d:any)=>(d.dirty||d.sync?.canRetry)&&(all||d.path===path));if(!docs.length)return;const result=await api.saveSession({paths:docs.map((d:any)=>d.path),versions:Object.fromEntries(docs.map((d:any)=>[d.path,d.version]))});setMessage(result.sync?.failed?'JSON 已保存，日志待重试':result.sync?.queued?'保存完成，待游戏导入':'保存完成');}
+ async function save(all=false){requireClosedField();if(all)await api.flushEditors();const path=latest.current.meta.file;await flushRangeEdits(all?undefined:path);await flushDocumentEdits(all?undefined:path);const current=await api.sessionState();const docs=current.docs.filter((d:any)=>(d.dirty||d.sync?.canRetry)&&(all||d.path===path||d.editOrigins?.includes(path)));if(!docs.length)return;const result=await api.saveSession({paths:docs.map((d:any)=>d.path),versions:Object.fromEntries(docs.map((d:any)=>[d.path,d.version]))});setMessage(project?.inputLive?'已提交输入修改，在游戏中按左 Ctrl+I 导入':result.sync?.failed?'JSON 已保存，日志待重试':result.sync?.queued?'保存完成，待游戏导入':'保存完成');}
+ async function switchInputSaveMode(enabled:boolean){
+  requireClosedField();
+  await flushRangeEdits();
+  await flushDocumentEdits();
+  setProject(await api.setInputLive(enabled));
+  setMessage(enabled?'游戏会话已连接，可编辑 Mapping 参数':'已切换到离线保存');
+ }
  async function validate(){await api.flushEditors();await flushRangeEdits();await flushDocumentEdits();const r=await api.validate();setIssues(r.issues);setShowIssues(true);setMessage(tt`Lua 校验完成 · ${r.checked} 个资产通过 · ${r.issues.filter((i:any)=>i.severity==='error').length} 个错误`);}
- async function chooseProject(root?:string){requireClosedField();await flushRangeEdits();await flushDocumentEdits();const p=root?await api.openProject(root):await api.chooseProject();if(p){setProject(p);setDir('Assets');setLocate(null);setMessage('工作区已打开');}}
+ async function chooseProject(preferredWorkspace?:string){
+  requireClosedField();
+  await flushRangeEdits();
+  await flushDocumentEdits();
+  const p=await api.chooseProject(module,preferredWorkspace);
+  if(!p)return;
+  setHome(false);
+  setRecent(previous=>[p.workspaceRoot,...previous.filter(item=>item!==p.workspaceRoot)].slice(0,8));
+  setProject(p);
+  setDir('Assets');
+  setLocate(null);
+  setMessage('工作区已打开');
+ }
  const toggle=(field:'sidebarHidden'|'browserHidden')=>{const hidden=field==='sidebarHidden'?latest.current.directoryVisible:!latest.current[field];if(field==='sidebarHidden'){setSidebarHidden(hidden);setCompactDirectoryOpen(!hidden&&innerWidth<1200);}else setBrowserHidden(hidden);send(api.preferences({layout:{[field]:hidden}}));};
  commands.current={quit:()=>perform(async()=>{requireClosedField();window.dispatchEvent(new Event('flush-graph-views'));await flushRangeEdits();await flushDocumentEdits();await api.finishClose();}),open:()=>perform(()=>chooseProject()),save:()=>perform(()=>save()),'save-all':()=>perform(()=>save(true)),undo:()=>!disabled&&meta.file&&send(api.history(meta.file,false)),redo:()=>!disabled&&meta.file&&send(api.history(meta.file,true)),validate:()=>perform(validate),'toggle-sidebar':()=>toggle('sidebarHidden'),'toggle-browser':()=>toggle('browserHidden'),'reset-layout':()=>{setLeft(230);setBottom(240);setSidebarHidden(false);setBrowserHidden(false);setCompactDirectoryOpen(false);send(api.preferences({layout:{left:230,bottom:240,sidebarHidden:false,browserHidden:false}}));},'close-tab':()=>meta.file&&closeTab(meta.file)};
  useEffect(()=>{
@@ -73,6 +94,7 @@ export default function App(){
   window.addEventListener('keydown',shortcut);
   return()=>window.removeEventListener('keydown',shortcut);
  },[meta.kind]);
+ if(home)for(const key of ['save','save-all','undo','redo','validate','close-tab'])delete commands.current[key];
  const clampSize=(axis:'left'|'bottom',size:number)=>axis==='bottom'?Math.max(150,Math.min(innerHeight-300,size)):Math.max(170,Math.min(440,innerWidth-490,size));
  const setSize=(axis:'left'|'bottom',size:number)=>(axis==='left'?setLeft:setBottom)(size);
  const resize=(e:any,axis:'left'|'bottom')=>{e.preventDefault();const start=axis==='bottom'?e.clientY:e.clientX,size=latest.current[axis];let current=size;const move=(ev:PointerEvent)=>{const delta=axis==='bottom'?start-ev.clientY:ev.clientX-start;current=clampSize(axis,size+delta);setSize(axis,current);};const end=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('blur',end);send(api.preferences({layout:{[axis]:current}}));};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);window.addEventListener('blur',end);};
@@ -81,10 +103,11 @@ export default function App(){
  const dirtyMarker=(meta.kind==='asset'?doc?.dirty:dirtyCount>0)?'● ':'';
  const windowTitle=dirtyMarker+(meta.kind==='asset'?filename(meta.file)+' · ':'')+packageInfo.productName;
  useEffect(()=>{document.title=windowTitle;},[windowTitle]);
- const chrome=<WindowChrome title={windowTitle} menu={windowMenu} disabled={workspaceLoading} onError={report}/>;
+ const goHome=()=>perform(async()=>{const prefs=await api.home();setRecent(prefs.recent||[]);setHome(true);setShowIssues(false);setReferences('');setTabMenu(null);});
+ const chrome=<WindowChrome onHome={project&&!home&&meta.kind==='main'?goHome:undefined} title={windowTitle} menu={windowMenu} disabled={workspaceLoading} onError={report}/>;
  if(!loaded)return <>{chrome}{!error&&<WorkspaceLoading/>}{errors}</>;
- const fileTabs=<div className="file-tabs" role="tablist" aria-label={t('文件标签页')}>{meta.tabs.map((tab:any)=>{const d=session.docs.find((d:any)=>d.path===tab.path),a=assets.find(a=>a.path===tab.path);return <div key={tab.path} className={'file-tab '+(meta.file===tab.path?'active':'')}><button role="tab" aria-selected={meta.file===tab.path} aria-label={tab.path} title={tab.path} onClick={()=>selectTab(tab.path)} onContextMenu={e=>{if(meta.kind==='asset')return;e.preventDefault();setTabMenu({path:tab.path,left:Math.max(8,Math.min(innerWidth-180,e.clientX)),top:Math.max(8,Math.min(innerHeight-180,e.clientY))});}}><Icon name={assetIcons[a?.type]||'file'} className={'type-'+a?.type}/>{filename(tab.path)} {distinguishingDirectory(tab.path,meta.tabs)}{d?.dirty&&<span className="dirty-dot" title={t('未保存')}>●</span>}{d?.conflict&&<Icon name="warning" size={12}/>}{d?.sync?.canRetry&&<span title={d.sync.error||t('保存失败')}><Icon name="warning" size={12}/></span>}</button><IconButton className="file-tab-close" icon="close" label={t('关闭标签 ')+tab.path} onClick={()=>closeTab(tab.path)}/></div>;})}</div>;
- const documentPanels=project&&<div className="document-panels">{meta.tabs.map((tab:any)=><AssetDocument showPipelineAssets={showPipelineAssets} key={tab.path} tab={tab} navigation={meta} active={meta.file===tab.path} doc={session.docs.find((d:any)=>d.path===tab.path)} assets={assets} effectCatalog={project.effectCatalog} inputCatalog={project.inputCatalog} open={open} report={report} session={session} workspace={project.workspaceRoot}/>)}</div>;
+ const fileTabs=<div className="file-tabs" role="tablist" aria-label={t('文件标签页')}>{meta.tabs.map((tab:any)=>{const d=session.docs.find((d:any)=>d.path===tab.path),a=assets.find(a=>a.path===tab.path);return <div key={tab.path} className={'file-tab '+(tab.pinned?'pinned ':'')+(meta.file===tab.path?'active':'')}><button role="tab" aria-selected={meta.file===tab.path} aria-label={tab.path} title={tab.path} onClick={()=>selectTab(tab.path)} onContextMenu={e=>{if(meta.kind==='asset')return;e.preventDefault();setTabMenu({path:tab.path,left:Math.max(8,Math.min(innerWidth-180,e.clientX)),top:Math.max(8,Math.min(innerHeight-180,e.clientY))});}}><Icon name={assetIcons[a?.type]||'file'} className={'type-'+a?.type}/>{filename(tab.path)} {distinguishingDirectory(tab.path,meta.tabs)}{d?.dirty&&<span className="dirty-dot" title={t('未保存')}>●</span>}{d?.conflict&&<Icon name="warning" size={12}/>}{d?.sync?.canRetry&&<span title={d.sync.error||t('保存失败')}><Icon name="warning" size={12}/></span>}</button>{tab.pinned?<span className="pinned-tab" title={t('固定标签')}><Icon name="pin" size={13}/></span>:<IconButton className="file-tab-close" icon="close" label={t('关闭标签 ')+tab.path} onClick={()=>closeTab(tab.path)}/>}</div>;})}</div>;
+ const documentPanels=project&&<div className="document-panels">{meta.tabs.map((tab:any)=><AssetDocument showPipelineAssets={showPipelineAssets} key={tab.path} tab={tab} navigation={meta} active={meta.file===tab.path} doc={session.docs.find((d:any)=>d.path===tab.path)} assets={assets} effectCatalog={project.effectCatalog} inputCatalog={project.inputCatalog} inputLive={project.inputLive} open={open} report={report} session={session} workspace={project.workspaceRoot}/>)}</div>;
  if(project&&meta.kind==='asset')return <>{chrome}<div className="app-shell asset-workbench standalone-editor">
   <header className="toolbar"><Icon name={assetIcons[asset?.type]||'file'}/><strong title={meta.file}>{filename(meta.file)}</strong>
   <button disabled={disabled||!doc} onClick={()=>perform(()=>save())}>{t('保存')}</button>
@@ -92,12 +115,50 @@ export default function App(){
   <IconButton icon="redo" label={t('重做')} disabled={disabled||!doc?.canRedo} onClick={commands.current.redo}/>
   <div className="spacer"/>{doc?.dirty?t('未保存'):t('全部已保存')}</header>
   {fileTabs}{documentPanels}<footer className="statusbar" role="status">{t(message)}</footer>{errors}</div></>;
- if(!project)return <>{chrome}<div className="welcome" inert={workspaceLoading} aria-hidden={workspaceLoading||undefined}><div className="welcome-grid"/><div className="welcome-content"><div className="brand-icon"><Icon name="camera" size={40}/></div><h1>{packageInfo.productName}</h1><button className="primary large" onClick={()=>perform(()=>chooseProject())}>{t('选择 Lua 工作区目录')}</button><div className="recent"><h3>{t('最近打开')}</h3>{recent.map(root=><button key={root} onClick={()=>perform(()=>chooseProject(root))}><span><Icon name="folder"/>Lua</span><small>{root.replaceAll('\\','/').split('/').slice(-2,-1)[0]}</small></button>)}</div></div>{errors}</div>{workspaceLoading&&<WorkspaceLoading/>}</>;
+ if(!project||home){
+  const workspace=recent[0];
+  const enterLabel=t(module==='input'?'进入输入编辑':'进入相机编辑');
+  return <>{chrome}<main className="welcome" inert={workspaceLoading} aria-hidden={workspaceLoading||undefined}>
+   <div className="welcome-grid"/>
+   <div className="welcome-content">
+    <div className="brand-icon"><Icon name="camera" size={40}/></div>
+    <h1>{packageInfo.productName}</h1>
+    <div className="welcome-entry">
+     <label className="module-select">{t('编辑模块')}
+      <select value={module} disabled={disabled} onChange={e=>setModule(e.target.value as 'camera'|'input')}>
+       <option value="camera">{t('相机框架')}</option>
+       <option value="input">{t('输入系统')}</option>
+      </select>
+     </label>
+     <button className="primary welcome-enter" disabled={disabled} onClick={()=>perform(()=>chooseProject(workspace))}>
+      {enterLabel}<Icon name="chevron"/>
+     </button>
+     {workspace&&<div className="welcome-workspace">
+      <Icon name="folder"/>
+      <span className="welcome-workspace-path" title={workspace}>{workspace}</span>
+      <button disabled={disabled} onClick={()=>perform(()=>chooseProject())}>{t('更换工作区')}</button>
+     </div>}
+    </div>
+    {recent.length>0&&<div className="recent">
+     <h3>{t('最近打开')}</h3>
+     {recent.map(root=><button key={root} title={root} disabled={disabled} onClick={()=>perform(()=>chooseProject(root))}>
+      <span><Icon name="folder"/><span className="recent-name">{filename(root.replaceAll('\\','/'))}</span></span>
+      <small>{root}</small>
+     </button>)}
+    </div>}
+   </div>
+   {errors}
+  </main>{workspaceLoading&&<WorkspaceLoading/>}</>;
+ }
  return <>{chrome}<div className="app-shell asset-workbench" inert={workspaceLoading} aria-hidden={workspaceLoading||undefined}>
-  <header className="toolbar"><IconButton icon="sidebar" label={t(directoryVisible?'隐藏目录':'显示目录')} onClick={()=>toggle('sidebarHidden')}/><div className="app-brand"><Icon name="camera" size={23}/><b>{packageInfo.productName}</b></div><button onClick={()=>perform(()=>chooseProject())}><Icon name="folder"/>{t('打开工作区')}</button><div className="toolbar-divider"/><button disabled={disabled||!doc} onClick={()=>perform(()=>save())}><Icon name="save"/>{t('保存')}</button><button disabled={disabled||!session.docs.length} onClick={()=>perform(()=>save(true))}><Icon name="saveAll"/>{t('全部保存')}</button><IconButton icon="undo" label={t('撤销')} disabled={disabled||!doc?.canUndo} onClick={()=>send(api.history(meta.file,false))}/><IconButton icon="redo" label={t('重做')} disabled={disabled||!doc?.canRedo} onClick={()=>send(api.history(meta.file,true))}/><div className="spacer"/><RigSelector assets={assets} rig={pipeline.rig} onRig={open}/><button className="validate-button" onClick={()=>perform(validate)} disabled={disabled}><Icon name="check"/>{t('校验项目')} <kbd>F7</kbd></button></header>
+  <header className="toolbar"><IconButton icon="sidebar" label={t(directoryVisible?'隐藏目录':'显示目录')} onClick={()=>toggle('sidebarHidden')}/><div className="app-brand"><Icon name="camera" size={23}/><b>{packageInfo.productName}{inputMode?' / '+t('输入系统'):''}</b></div><button onClick={()=>perform(()=>chooseProject())}><Icon name="folder"/>{t('打开工作区')}</button><div className="toolbar-divider"/><button disabled={disabled||!doc} onClick={()=>perform(()=>save())}><Icon name="save"/>{t('保存')}</button><button disabled={disabled||!session.docs.length} onClick={()=>perform(()=>save(true))}><Icon name="saveAll"/>{t('全部保存')}</button><IconButton icon="undo" label={t('撤销')} disabled={disabled||!doc?.canUndo} onClick={()=>send(api.history(meta.file,false))}/><IconButton icon="redo" label={t('重做')} disabled={disabled||!doc?.canRedo} onClick={()=>send(api.history(meta.file,true))}/><div className="spacer"/>
+   {inputMode?<select aria-label={t('输入保存模式')} disabled={disabled} value={project.inputLive?'game':'offline'} onChange={e=>{const enabled=e.target.value==='game';void perform(()=>switchInputSaveMode(enabled));}}>
+    <option value="offline">{t('离线保存')}</option><option value="game">{t('游戏会话')}</option>
+   </select>:<RigSelector assets={assets} rig={pipeline.rig} onRig={open}/>}
+   <button className="validate-button" onClick={()=>perform(validate)} disabled={disabled}><Icon name="check"/>{t('校验项目')} <kbd>F7</kbd></button></header>
   <div className="asset-workbench-body" style={{gridTemplateColumns:`${directoryVisible?left:0}px ${directoryVisible?5:0}px minmax(0,1fr)`}}><div className="folder-host" hidden={!directoryVisible}><DirectoryTree project={project} dir={dir} locate={locate} onSelect={setDir}/></div><div hidden={!directoryVisible} className="resize-handle vertical directory-resize" role="separator" aria-label={t('调整目录宽度')} aria-orientation="vertical" aria-valuenow={left} tabIndex={0} onKeyDown={e=>resizeKey(e,'left')} onPointerDown={e=>resize(e,'left')}/><main className="asset-workbench-main" style={{gridTemplateRows:`minmax(200px,1fr) ${browserHidden?'0px 0px':`5px ${Math.max(150,Math.min(bottom,viewport.height-300))}px`}`}}>
    <section className="document-workspace" aria-label={t('资产详情')}>{fileTabs}
-    {meta.file?documentPanels:<div className="workbench-start"><Icon name="camera" size={48}/></div>}
+    {meta.file?documentPanels:<div className="workbench-start"><Icon name={inputMode?"input":"camera"} size={48}/></div>}
    </section>
    <div hidden={browserHidden} className="resize-handle horizontal browser-resize" role="separator" aria-label={t('调整内容浏览器高度')} aria-orientation="horizontal" aria-valuenow={bottom} tabIndex={0} onKeyDown={e=>resizeKey(e,'bottom')} onPointerDown={e=>resize(e,'bottom')}/><div className="browser-host" hidden={browserHidden}><ContentBrowser project={{...project,assets}} dir={project.directories.includes(dir)?dir:'Assets'} onSelect={setDir} onOpen={open} locate={locate} docs={session.docs} scope={scope} onReferences={setReferences}/></div>
   </main></div>
@@ -107,7 +168,7 @@ export default function App(){
    <button role="menuitem" onClick={()=>{setReferences(tabMenu.path);setTabMenu(null);}}>{t('\u67e5\u770b\u5f15\u7528')}</button>
    <button role="menuitem" onClick={()=>{send(api.reveal(tabMenu.path));setTabMenu(null);}}>{t('\u5728\u76ee\u5f55\u4e2d\u5b9a\u4f4d')}</button>
    <button role="menuitem" onClick={()=>{send(api.discard(tabMenu.path));setTabMenu(null);}}>{t('\u8fd8\u539f\u8349\u7a3f')}</button>
-   <button role="menuitem" onClick={()=>{closeTab(tabMenu.path);setTabMenu(null);}}>{t('\u5173\u95ed\u6807\u7b7e')}</button>
+   <button role="menuitem" disabled={meta.tabs.some((tab:any)=>tab.path===tabMenu.path&&tab.pinned)} onClick={()=>{closeTab(tabMenu.path);setTabMenu(null);}}>{t('\u5173\u95ed\u6807\u7b7e')}</button>
   </div></div>}
   {references&&<div className="modal-overlay"><div className="modal reference-dialog" role="dialog" aria-label={t('资产引用')}><h2>{t('资产引用')}</h2><h3>{t('直接引用方')}</h3><div className="reference-results">{assets.filter(a=>a.refs.some(r=>r.path===references)).map(a=><button key={a.path} onClick={()=>{open(a.path);setReferences('');}}><Icon name={assetIcons[a.type]||'file'}/>{filename(a.path)} {distinguishingDirectory(a.path,assets)}</button>)}{!assets.some(a=>a.refs.some(r=>r.path===references))&&<small>{t('没有引用方')}</small>}</div><h3>{t('引用的资产')}</h3><div className="reference-results">{assets.find(a=>a.path===references)?.refs.map((r,i)=><button key={i} onClick={()=>{open(r.path);setReferences('');}}><Icon name="link"/>{r.field} → {filename(r.path)} {distinguishingDirectory(r.path,assets)}</button>)}</div><div className="modal-actions"><button onClick={()=>setReferences('')}>{t('关闭')}</button></div></div></div>}{errors}
  </div>{workspaceLoading&&<WorkspaceLoading/>}</>;

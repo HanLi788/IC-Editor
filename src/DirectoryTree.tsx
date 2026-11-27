@@ -5,7 +5,7 @@ const parent=(p:string)=>p.split('/').slice(0,-1).join('/');
 export default function DirectoryTree({project,dir,onSelect,locate}:any){
  const [expanded,setExpanded]=useState<Set<string>>(new Set()),[search,setSearch]=useState('');
  const treeRef=useRef<HTMLDivElement>(null);
- useEffect(()=>{setExpanded(new Set());setSearch('');},[project.root]);
+ useEffect(()=>{setExpanded(new Set<string>(project.module==='input'?['Assets']:[]));setSearch('');},[project.root]);
  useEffect(()=>{if(!locate)return;setSearch('');const path=parent(locate.path);setExpanded(old=>{const next=new Set(old);path.split('/').forEach((_:string,i:number,parts:string[])=>next.add(parts.slice(0,i+1).join('/')));return next;});},[locate]);
  useEffect(()=>{treeRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'});},[locate]);
  const toggle=(p:string)=>setExpanded(old=>{const next=new Set(old);next.has(p)?next.delete(p):next.add(p);return next;});

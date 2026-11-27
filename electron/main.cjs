@@ -88,30 +88,92 @@ async function refresh(force=false){
 function stopWatching(){clearTimeout(timer);for(const watcher of watchers)watcher.close();watchers=[];}
 function startWatching(current){
   let covered=true;const created=[];
-  for(const domain of ['CameraFramework','InputSystem','Foundation','DatabaseSystem'])try{
+  const domains=['InputSystem','Foundation','DatabaseSystem'];
+  if(moduleOf(current)==='camera')domains.push('CameraFramework');
+  for(const domain of domains)try{
     const watcher=watch(path.join(current.workspaceRoot,domain),{recursive:true},(_event,file)=>{current.noteChange(file,domain);if(current===project)requestRefresh();});
     watcher.on('error',e=>{current.watchCoverage=false;current.fullRefresh=true;broadcast('error',e.message);});created.push(watcher);
   }catch(e){covered=false;broadcast('error',e.message);}
   current.watchCoverage=covered;return created;
 }
 function dirty(){return documents?.state().docs.some(d=>d.dirty);}
-async function openProject(root){
+const parked = new Map();
+function moduleOf(p){return p?.module || 'camera';}
+function pinInputRoot(meta,file){
+  meta.tabs=[{path:file,pinned:true},...meta.tabs.filter(tab=>tab.path!==file&&!tab.pinned)];
+  selectTab(meta,file);
+}
+function hasDrafts(docs){return docs?.state().docs.some(doc=>doc.dirty);}
+async function findRecentWorkspace(root,module){
+  if(typeof root!=='string'||!root)return null;
+  try{
+    const selected=await fs.realpath(root);
+    const base=['cameraframework','inputsystem'].includes(path.basename(selected).toLowerCase())?path.dirname(selected):selected;
+    const marker=module==='input'?'InputSystem/Assets/Documents.index.json':'CameraFramework/Editor/Workspace.lua';
+    return (await fs.stat(path.join(base,marker))).isFile()?base:null;
+  }catch(error){
+    if(['ENOENT','ENOTDIR','EACCES','EPERM'].includes(error.code))return null;
+    throw error;
+  }
+}
+async function openProject(root, module='camera'){
+  if(!['input','camera'].includes(module))throw Error('未知编辑模块');
   if(workspaceLoading)throw Error('正在加载工作区，请稍后再试');
   await flushEditors();
   if(workspaceLoading)throw Error('正在加载工作区，请稍后再试');
-  if(dirty()||documents?.busy)throw Error('请先完成保存或丢弃全部草稿，再切换框架');
+  if(documents?.busy)throw Error('请等待保存完成');
   workspaceLoading=true;broadcast('workspace-loading',true);
   let next,nextWatchers=[],adopted=false;
   try{
-    next=await Project.open(root,app.getPath('userData'),runtime());nextWatchers=startWatching(next);
+    await opening;
+    if(refreshing)await refreshing;
+    const selected=await fs.realpath(root);
+    const sameWorkspace=project && [project.workspaceRoot,project.root,path.join(project.workspaceRoot,'CameraFramework'),path.join(project.workspaceRoot,'InputSystem')].some(p=>p.toLowerCase()===selected.toLowerCase());
+    if(!sameWorkspace && (dirty()||[...parked.values()].some(s=>hasDrafts(s.docs))))throw Error('请先保存当前工作区各模块的草稿');
+    if(sameWorkspace && moduleOf(project)===module){
+      if(module==='input'){
+        const meta=windows.get(main.webContents.id);
+        const file=project.current.assets.find(asset=>asset.documentId==='System.Input')?.path;
+        if(!file)throw Error('缺少 System.Input');
+        await documents.ensure(file);pinInputRoot(meta,file);emitTabs(meta);
+      }
+      for(const entry of windows.values())if(entry.kind==='asset')entry.win.showInactive();
+      return project.getSnapshot();
+    }
+    const saved=sameWorkspace && parked.get(module);
+    const ProjectClass=module==='input'?require('./input-project.cjs').InputProject:Project;
+    next=saved?saved.project:await ProjectClass.open(sameWorkspace?project.workspaceRoot:path.basename(selected)==='InputSystem'?path.dirname(selected):selected,app.getPath('userData'),runtime());
+    nextWatchers=startWatching(next);
     await next.warmup();const snapshot=await next.getSnapshot();
+    const nextDocs=saved?saved.docs:new Documents(next,state=>{if(project===next)publish(state);});
+    const rootFile=module==='input'?snapshot.assets.find(asset=>asset.documentId==='System.Input')?.path:undefined;
+    if(module==='input'){
+      if(!rootFile)throw Error('缺少 System.Input');
+      await nextDocs.ensure(rootFile);
+    }
     await preferences({},{root:next.workspaceRoot,legacy:next.root});
-    for(const editor of windows.values())if(editor.kind==='asset')editor.win.destroy();
-    const mainMeta=windows.get(main.webContents.id);Object.assign(mainMeta,{tabs:[],file:'',rig:'',processor:'',processors:{}});send(main,'window-meta',windowMeta(mainMeta));
-    stopWatching();documents?.close();project?.close();project=next;watchers=nextWatchers;documents=new Documents(project,publish);adopted=true;
+    const mainMeta=windows.get(main.webContents.id);
+    const secondary=[...windows.values()].find(entry=>entry.kind==='asset');
+    stopWatching();
+    if(sameWorkspace){
+      parked.delete(module);
+      parked.set(moduleOf(project),{project,docs:documents,meta:{...windowMeta(mainMeta),processors:mainMeta.processors},detail:secondary&&windowMeta(secondary)});
+    }else{
+      documents?.close();project?.close();
+      for(const session of parked.values()){session.docs.close();session.project.close();}
+      parked.clear();
+    }
+    if(secondary)secondary.win.destroy();
+    project=next;watchers=nextWatchers;documents=nextDocs;
+    Object.assign(mainMeta,{tabs:[],file:'',rig:'',processor:'',processors:{}},saved?.meta);
+    if(rootFile)pinInputRoot(mainMeta,rootFile);
+    adopted=true;
+    if(saved)await documents.refresh();
+    send(main,'window-meta',windowMeta(mainMeta));
+    if(saved?.detail)createWindow(saved.detail);
     publish(documents.state());broadcast('project',snapshot);return snapshot;
   }finally{
-    if(!adopted){for(const watcher of nextWatchers)watcher.close();next?.close();}
+    if(!adopted){for(const watcher of nextWatchers)watcher.close();if(![...parked.values()].some(s=>s.project===next))next?.close();}
     workspaceLoading=false;broadcast('workspace-loading',false);
   }
 }
@@ -126,7 +188,7 @@ function createWindow(meta={kind:'main',tabs:[],file:''}){
     if(entry.kind==='asset'){win.destroy();return;}
     confirming=true;try{
       await flushEditors();
-      if(dirty()){const r=await dialog.showMessageBox(win,{type:'question',title:ui('还有未保存的修改','Unsaved changes'),message:ui('退出将丢弃尚未保存的草稿。','Quitting will discard unsaved drafts.'),buttons:[ui('返回编辑','Return to editor'),ui('退出并丢弃草稿','Quit and discard drafts')],defaultId:0,cancelId:0});if(!r.response)return;}
+      if(dirty()||[...parked.values()].some(s=>hasDrafts(s.docs))){const r=await dialog.showMessageBox(win,{type:'question',title:ui('还有未保存的修改','Unsaved changes'),message:ui('退出将丢弃尚未保存的草稿。','Quitting will discard unsaved drafts.'),buttons:[ui('返回编辑','Return to editor'),ui('退出并丢弃草稿','Quit and discard drafts')],defaultId:0,cancelId:0});if(!r.response)return;}
       forceClose=true;win.destroy();app.quit();
     }finally{confirming=false;}
   };
@@ -137,8 +199,8 @@ function createWindow(meta={kind:'main',tabs:[],file:''}){
 function openFile(request){
  const task=opening.then(async()=>{
   if(!project)throw Error('请先打开框架');
-  const relative=request.path;if(!require('./asset-protocol.cjs').typeOf(relative))throw Error('\u4ec5\u652f\u6301\u6253\u5f00\u8d44\u4ea7\u6587\u4ef6');await project.resolve(relative);await documents.ensure(relative);
-  if(!relative.endsWith('.rig')){
+  const relative=request.path;if(!(project.module==='input'?project.current.assets.some(a=>a.path===relative):require('./asset-protocol.cjs').typeOf(relative)))throw Error('\u4ec5\u652f\u6301\u6253\u5f00\u8d44\u4ea7\u6587\u4ef6');await project.resolve(relative);await documents.ensure(relative);
+  if(project.module!=='input'&&!relative.endsWith('.rig')){
     const existing=[...windows.values()].find(item=>item.kind==='asset');
     let editor=existing?.win;
     if(existing){
@@ -157,7 +219,7 @@ function openFile(request){
  });opening=task.catch(()=>{});return task;
 }
 async function closeTab(meta,relative){
-  if(documents.busy)return;const index=meta.tabs.findIndex(t=>t.path===relative);if(index<0)return;
+  if(documents.busy)return;const index=meta.tabs.findIndex(t=>t.path===relative);if(index<0||meta.tabs[index].pinned)return;
   if(documents.state().docs.some(d=>d.path===relative&&d.dirty)){
     const result=await dialog.showMessageBox(meta.win,{type:'question',title:ui('未保存的资产','Unsaved asset'),message:ui('当前资产有未保存的修改。','This asset has unsaved changes.'),buttons:[ui('返回编辑','Return to editor'),ui('保留草稿并关闭','Keep draft and close'),ui('丢弃草稿并关闭','Discard draft and close')],defaultId:0,cancelId:0});
     if(!result.response||documents.busy)return;if(result.response===2)documents.discard(relative);
@@ -177,8 +239,14 @@ app.whenReady().then(async()=>{
   handle('session-state',()=>documents?.state()||{docs:[],busy:false});
   handle('external',(_m,href)=>{const url=new URL(href);if(!['https:','http:'].includes(url.protocol))throw Error('不支持的链接');return shell.openExternal(url.href);});
   handle('finish-close',meta=>meta.finishClose());
-  handle('settings',()=>settings());handle('open-project',(_m,root)=>openProject(root));
-  handle('choose-project',async meta=>{const r=await dialog.showOpenDialog(meta.win,{title:ui('选择 Lua 工作区目录','Choose Lua workspace folder'),properties:['openDirectory']});return r.canceled?null:openProject(r.filePaths[0]);});
+  handle('settings',()=>settings());handle('open-project',(_m,root,module)=>openProject(root,module));
+  handle('home',async meta=>{if(meta.kind!=='main')return;await flushEditors();for(const entry of windows.values())if(entry.kind==='asset')entry.win.hide();return settings();});
+  handle('choose-project',async (meta,module='camera',recentRoot)=>{
+    const available=await findRecentWorkspace(recentRoot,module);
+    if(available)return openProject(available,module);
+    const result=await dialog.showOpenDialog(meta.win,{title:ui('选择 Lua 工作区目录','Choose Lua workspace folder'),properties:['openDirectory']});
+    return result.canceled?null:openProject(result.filePaths[0],module);
+  });
   handle('snapshot',()=>refresh(true));handle('read',(_m,relative)=>project.read(relative));
   handle('ensure',async(_m,relative)=>{await documents.ensure(relative);return documents.state();});handle('open-file',(_meta,request)=>openFile(request));
   handle('flush-editors',meta=>flushEditors(meta));
@@ -186,6 +254,35 @@ app.whenReady().then(async()=>{
   handle('select-tab',(meta,p)=>{selectTab(meta,p);emitTabs(meta);});handle('close-tab',(meta,p)=>closeTab(meta,p));
   handle('edit-text',(_m,r)=>documents.editText(r));handle('edit-field',(_m,r)=>documents.editField(r));handle('history',(_m,p,redo)=>documents.history(p,redo));handle('reload',(_m,p)=>documents.reload(p));handle('discard',(_m,p)=>documents.discard(p));
   handle('save-session',async(_m,r)=>{const result=await documents.save(r);if(result.saved)publishPatch(await project.getSnapshot(),r.paths);requestRefresh();return result;});
+  handle('duplicate-mapping',async(_m,{path,name,sourcePath})=>{
+    if(moduleOf(project)!=='input')throw Error('请选择 IMC 中已挂载的映射。');
+    const current=project,docs=documents;
+    docs.guard();
+    const owner=docs.docs.get(path),source=docs.docs.get(sourcePath);
+    if(!owner)throw Error('文档未打开');
+    const baseText=owner.text;
+    docs.busy=true;docs.emit();
+    let result;
+    try{
+      result=await current.duplicateMapping({owner,name,sourcePath,source});
+      broadcast('project',await current.getSnapshot());
+    }finally{docs.busy=false;docs.emit();}
+    docs.editText({path,text:result.text,baseText});
+    return {path:result.path,name:result.name};
+  });
+  handle('set-input-live',async(_m,enabled)=>{
+    if(moduleOf(project)!=='input'||typeof enabled!=='boolean')throw Error('无法切换输入保存模式');
+    const current=project,docs=documents;
+    docs.guard();
+    if(hasDrafts(docs))throw Error('请先保存或丢弃草稿，再切换输入保存模式。');
+    docs.busy=true;docs.emit();
+    let snapshot;
+    try{snapshot=await current.serial(()=>current.setLive(enabled));}
+    finally{docs.busy=false;docs.emit();}
+    await docs.refresh();
+    broadcast('project',snapshot);
+    return snapshot;
+  });
   handle('mutate',async(_m,request)=>{
     if(documents.busy||(dirty()&&!['copy','create-curve','create-directory','create-asset'].includes(request.kind)))throw Error('请先保存或丢弃全部草稿，再移动或删除资产');
     await project.snapshot();
@@ -227,5 +324,5 @@ app.whenReady().then(async()=>{
   async function changeLanguage(next){return preferences({language:next});}
   rebuildMenu();
 });
-app.on('window-all-closed',()=>{stopWatching();documents?.close();project?.close();app.quit();});
+app.on('window-all-closed',()=>{stopWatching();documents?.close();project?.close();for(const s of parked.values()){s.docs.close();s.project.close();}app.quit();});
 app.on('before-quit',event=>{if(!forceClose&&main&&!main.isDestroyed()){event.preventDefault();main.close();}});

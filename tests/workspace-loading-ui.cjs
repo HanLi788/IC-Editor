@@ -2,7 +2,8 @@ const {_electron:electron}=require('playwright'),fs=require('node:fs/promises'),
 const {fixture}=require('./framework-fixture.cjs');
 (async()=>{
  const first=await fixture(),second=await fixture(),packaged=process.argv.includes('--packaged'),prefix=packaged?'packaged-':'';
- await fs.mkdir(first.storage,{recursive:true});await fs.writeFile(path.join(first.storage,'settings.json'),JSON.stringify({recent:[first.workspaceRoot]}));
+ const settings=path.join(first.storage,'settings.json');
+ await fs.mkdir(first.storage,{recursive:true});await fs.writeFile(settings,JSON.stringify({recent:[]}));
  const env={...process.env,CAMERA_EDITOR_TEST_DATA:first.storage};delete env.ELECTRON_RUN_AS_NODE;
  const app=await electron.launch(packaged?{executablePath:path.resolve('release/win-unpacked/IC-Editor.exe'),env}:{args:[path.resolve('.')],env}),main=await app.firstWindow(),errors=[];
  main.setDefaultTimeout(30000);main.on('pageerror',error=>errors.push(error.message));
@@ -13,14 +14,48 @@ const {fixture}=require('./framework-fixture.cjs');
  const shot=async name=>{await fs.mkdir('test-results',{recursive:true});await main.screenshot({path:'test-results/'+prefix+name+'.png'});};
  const rig='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Dash/Dash.rig';
  try{
-  await main.locator('.recent button').click();await loading.waitFor();
+  const enter=main.getByRole('button',{name:'进入相机编辑',exact:true});
+  await app.evaluate(({dialog},root)=>{
+   globalThis.welcomePickerCalls=0;
+   dialog.showOpenDialog=async()=>++globalThis.welcomePickerCalls===1
+    ?{canceled:true,filePaths:[]}
+    :{canceled:false,filePaths:[root]};
+  },first.workspaceRoot);
+  await enter.waitFor();
+  assert.equal(await main.locator('.recent button').count(),0);
+  await enter.click();
+  await main.waitForFunction(()=>!document.querySelector('.welcome-enter')?.disabled);
+  assert.equal(await app.evaluate(()=>globalThis.welcomePickerCalls),1);
+  assert.equal(await loading.count(),0);
+  assert.equal((await state()).project,null);
+
+  const missing=path.join(first.workspaceRoot,'MissingWorkspace');
+  await fs.writeFile(settings,JSON.stringify({recent:[missing]}));
+  await main.reload();
+  await main.locator('.welcome-workspace-path').waitFor();
+  assert.equal(await main.locator('.welcome-workspace-path').getAttribute('title'),missing);
+  await enter.click();await loading.waitFor();
+  assert.equal(await app.evaluate(()=>globalThis.welcomePickerCalls),2);
   assert.equal((await state()).workspaceLoading,true);await loading.getByRole('progressbar',{name:'加载进度'}).waitFor();
   assert.equal(await main.locator('.welcome').evaluate(node=>node.inert),true);
   assert.equal(await loading.locator('h1').innerText(),'正在加载工作区…');assert.equal((await loading.innerText()).includes(first.workspaceRoot),false);
   await shot('workspace-loading-first');await loading.waitFor({state:'detached'});await main.locator('.asset-workbench-body').waitFor();
   assert.equal((await state()).project.workspaceRoot,first.workspaceRoot);
+  await main.getByRole('button',{name:'返回首页',exact:true}).click();
+  await main.locator('.welcome-workspace-path').waitFor();
+  assert.equal(await main.locator('.welcome-workspace-path').getAttribute('title'),first.workspaceRoot);
+  await shot('workspace-welcome-entry');
+  await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>{
+    globalThis.welcomePickerCalls++;
+    return {canceled:true,filePaths:[]};
+  };});
+  await main.getByRole('button',{name:'更换工作区',exact:true}).click();
+  await main.waitForFunction(()=>!document.querySelector('.welcome-enter')?.disabled);
+  assert.equal(await app.evaluate(()=>globalThis.welcomePickerCalls),3);
+  await enter.click();await main.locator('.asset-workbench-body').waitFor();
+  assert.equal(await app.evaluate(()=>globalThis.welcomePickerCalls),3);
   await main.evaluate(file=>window.cameraEditor.openFile({path:file}),rig);await main.getByRole('tabpanel',{name:rig,exact:true}).waitFor();
-  console.log('PASS first entry displays a graphite loading screen until initialization completes');
+  console.log('PASS welcome entry, missing workspace fallback, folder cancellation and loading screen');
 
   // A failed switch must preserve the existing workspace, tabs and usable validator.
   await app.evaluate(({app})=>{

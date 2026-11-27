@@ -3,7 +3,7 @@
   "productName": "IC-Editor",
   "version": "0.10.0",
   "private": true,
-  "description": "Input and camera editor for Lua projects; camera asset editing is currently available",
+  "description": "Input system and camera framework asset editor for Lua projects",
   "main": "electron/main.cjs",
   "scripts": {
     "build": "tsc --noEmit && vite build",

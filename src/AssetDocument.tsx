@@ -1,9 +1,10 @@
 import {useMemo,useState} from 'react';
 import {ReferenceCatalog} from './ReferenceCatalog';
-import {trackDocumentEdit,queueDocumentEdit} from './documentEdits.mjs';
+import {flushDocumentEdits,trackDocumentEdit,queueDocumentEdit} from './documentEdits.mjs';
 import {flushRangeEdits} from './rangeDrafts';
 import {t} from './i18n';
 import {format,parse} from './types';
+import InputSystemDocument from './InputSystemDocument';
 import RigDocument from './RigOverview';
 import InputBlendEditor from './InputBlendEditor';
 import TransitionInputEditor from './TransitionInputEditor';
@@ -18,16 +19,28 @@ import Icon from './Icon';
 import AssetRenderBoundary from './AssetRenderBoundary';
 const api=window.cameraEditor;
 
-export default function AssetDocument({effectCatalog,inputCatalog,tab,active,doc,assets,open,report,session,navigation,workspace,showPipelineAssets}:any){
+export default function AssetDocument({effectCatalog,inputCatalog,inputLive,tab,active,doc,assets,open,report,session,navigation,workspace,showPipelineAssets}:any){
  const [reload,setReload]=useState(false),[curveNode,setCurveNode]=useState(0),[effectPresets,setEffectPresets]=useState<Record<string,any>>({});
  const [showCurveParameters,setShowCurveParameters]=useState(true);
  const asset=assets.find((a:any)=>a.path===tab.path),value=useMemo(()=>doc?parse(doc.text):null,[doc?.text]);
  const send=(job:Promise<any>)=>job.catch(report);
  const editField=(parts:any[],next:any,baseValue:any)=>send(trackDocumentEdit(tab.path,api.editField({path:tab.path,parts,value:next,baseValue})));
+ const editLinkedField=(path:string,parts:string[],next:any,baseValue:any)=>send(trackDocumentEdit(tab.path,queueDocumentEdit(path,async()=>{
+  await api.ensure(path);
+  return api.editField({path,parts,value:next,baseValue,origin:tab.path});
+ })));
+ const duplicateMapping=(name:string,sourcePath:string)=>send((async()=>{
+  await flushRangeEdits(tab.path);
+  await flushRangeEdits(sourcePath);
+  await flushDocumentEdits(tab.path);
+  await flushDocumentEdits(sourcePath);
+  return trackDocumentEdit(tab.path,api.duplicateMapping({path:tab.path,name,sourcePath}));
+ })());
  const transform=(update:any)=>send(trackDocumentEdit(tab.path,(async()=>{await flushRangeEdits(tab.path);return queueDocumentEdit(tab.path,async()=>{const current=(await api.ensure(tab.path)).docs.find((item:any)=>item.path===tab.path);if(!current)throw Error(t('文档未打开'));const next=update(parse(current.text));return next?api.editText({path:tab.path,text:format(next),baseText:current.text}):false;});})()));
  const props={value,assets,onNavigate:open,onField:editField,onTransform:transform,path:tab.path,inputCatalog};
  let body;
  if(!value||!asset)body=<p role="alert" className="notice">{t('资产数据无效，请修复文件后重新载入。')}</p>;
+ else if(['IMC','Mapping','InputSystem'].includes(asset.type))body=<InputSystemDocument {...props} inputLive={inputLive} onLinkedField={editLinkedField} onDuplicateMapping={duplicateMapping} onLocate={(path:string)=>send(api.reveal(path))} assetType={asset.type}/>;
  else if(asset.type==='Rig')body=<RigDocument {...props} report={report} showPipelineAssets={showPipelineAssets} workspace={workspace} active={active} session={session} openEditor={(file:string)=>send(api.openFile({path:file}))}/>;
  else if(asset.type==='Curve')body=<div className="curve-window" data-inspector={showCurveParameters}>
   <CurveEditor fill data={value} selected={curveNode} onSelect={setCurveNode} onChange={(next:any)=>transform(()=>next)}

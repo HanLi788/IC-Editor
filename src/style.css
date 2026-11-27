@@ -125,4 +125,19 @@ button{align-items:center;gap:6px;border-radius:2px;padding:3px 7px}button:not(.
 
 .post-asset-filter{display:flex;align-items:center;gap:16px;margin:16px 0}.post-asset-filter label{display:flex;align-items:center;gap:8px}.post-asset-filter input{flex:1}
 
+.welcome-content{width:min(650px,100%);max-height:100%;overflow-y:auto;padding-block:clamp(24px,7vh,64px)}
+.welcome-entry{display:grid;gap:10px;width:min(100%,440px);margin-top:14px}
+.welcome-entry .module-select,.welcome-workspace{display:flex;align-items:center;gap:10px;min-width:0}
+.welcome-entry .module-select select{flex:1;min-height:30px;padding-inline:8px}
+.welcome-enter{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:10px 14px;font-size:14px;background:var(--selection)}
+.welcome-enter:hover{background:var(--hover);border-color:var(--accent)}
+.welcome-workspace{padding-left:2px;color:var(--text-muted);font-size:12px}
+.welcome-workspace>.ui-icon,.welcome-workspace>button{flex:none}
+.welcome-workspace-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.welcome-workspace>button{color:var(--text)}
+.welcome .recent{margin-top:25px}
+.welcome .recent>button{grid-template-columns:minmax(0,115px) minmax(0,1fr);padding-block:9px}
+.welcome .recent button>span>.ui-icon{flex:none}
+.recent-name{overflow:hidden;text-overflow:ellipsis}
+
 .value-reference{flex-wrap:wrap}.value-reference select{min-width:115px}input[type=checkbox]{accent-color:var(--accent);width:13px;height:13px}::selection{background:var(--selection);color:var(--selection-text)}.pipeline-drag{background:var(--table-body)}

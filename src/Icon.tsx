@@ -1,5 +1,7 @@
 import type {ButtonHTMLAttributes} from 'react';
 const shapes:Record<string,string>={
+  pin:'M8 3h8l-1 6 4 4v2H5v-2l4-4z M12 15v7',
+  imc:'M3 8h15v13H3z M7 4h15v13 M6 12h9 M6 16h6',
   edit:'M15 4l5 5 M4 20l5-1L21 7a2 2 0 0 0-5-5L4 15Z',
   'scene-npc':'M8 2h8v7H8Z M5 11h14v8h-4v3h-3v-7h-1v7H8v-3H5Z',
   'post-focus':'M3 8V3h5 M16 3h5v5 M21 16v5h-5 M8 21H3v-5 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
@@ -51,6 +53,7 @@ const shapes:Record<string,string>={
   locate:'M12 2v3 M12 19v3 M2 12h3 M19 12h3 M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   replace:'M4 7h16l-4-4 M20 17H4l4 4 M20 7l-4 4 M4 17l4-4',
   link:'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2 M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
+  unlink:'M9 15l-2 2a3 3 0 1 1-4-4l4-4 M15 9l2-2a3 3 0 1 1 4 4l-4 4 M4 4l16 16',
   close:'M6 6l12 12 M18 6L6 18',plus:'M12 4v16 M4 12h16',
   save:'M5 3h12l4 4v14H3V3Z M7 3v6h10V3 M7 21v-8h10v8',
   saveAll:'M6 3h11l4 4v11H6Z M3 7v14h14 M10 3v6h7V3 M10 18v-5h7v5',
@@ -80,6 +83,6 @@ const shapes:Record<string,string>={
   image:'M3 3h18v18H3Z M3 17l6-6 4 4 3-3 5 5 M16 7h.01',
   search:'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0 M15 15l6 6'
 };
-export const assetIcons:Record<string,string>={TransitionInput:'input',InputBlend:'sliders',Camera:'camera',Share:'link',VirtualInput:'input',NumEffect:'effect',BoolEffect:'effect',Filter:'outputs',Value:'value',Rig:'camera',Input:'input',Range:'range',Sensitivity:'sliders',Smooth:'smooth',Effect:'effect',PostProcessing:'outputs',Occlusion:'occlusion',Curve:'curve',Pipeline:'pipeline'};
+export const assetIcons:Record<string,string>={IMC:'imc',Mapping:'input',InputSystem:'imc',TransitionInput:'input',InputBlend:'sliders',Camera:'camera',Share:'link',VirtualInput:'input',NumEffect:'effect',BoolEffect:'effect',Filter:'outputs',Value:'value',Rig:'camera',Input:'input',Range:'range',Sensitivity:'sliders',Smooth:'smooth',Effect:'effect',PostProcessing:'outputs',Occlusion:'occlusion',Curve:'curve',Pipeline:'pipeline'};
 export default function Icon({name,size=16,className=''}:{name:string;size?:number;className?:string}){return <svg className={'ui-icon icon-'+name+' '+className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={shapes[name]||shapes.file}/></svg>;}
 export function IconButton({icon,label,children,...props}:ButtonHTMLAttributes<HTMLButtonElement>&{icon:string;label:string}){return <button {...props} aria-label={props['aria-label']||label} title={props.title||label}><Icon name={icon}/>{children}</button>;}
