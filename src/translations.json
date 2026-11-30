@@ -81,6 +81,7 @@
   "高级配置": "Advanced settings",
   "投影参数": "Projection parameters",
   "名称不能为空": "Name cannot be empty",
+  "描述不能为空": "Description cannot be empty",
   "机位模式": "Camera pose mode",
   "正推": "Forward",
   "逆推": "Inverse",

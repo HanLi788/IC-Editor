@@ -36,6 +36,8 @@
 .row-mount-actions button{display:grid;place-items:center;width:25px;height:24px;padding:0;color:var(--text-muted)}
 .row-mount-actions button:hover{color:var(--text)}
 .channel-table .number-fields,.channel-table .adaptive-field,.channel-table .number-box,.channel-table .asset-card,.channel-table select{width:100%;max-width:100%;min-width:0}
+.inline-metadata .metadata-preview{display:block;width:100%;text-align:left;padding:3px 4px;overflow:hidden;text-overflow:ellipsis;cursor:text}
+.inline-metadata textarea{display:block;min-height:40px;resize:vertical}
 .input-mount-table th{vertical-align:middle}.input-mount-table .asset-card-name{min-width:0}
 dialog.key-sequence-dialog{width:min(850px,94vw);max-width:94vw;max-height:90vh;overflow:auto;padding:18px;color:var(--text);background:#282c30;border:1px solid #59616a;border-radius:5px}
 dialog.key-sequence-dialog::backdrop{background:#0009}

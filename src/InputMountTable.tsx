@@ -5,7 +5,8 @@ import CheckboxInput from './CheckboxInput';
 import FieldDialog from './FieldDialog';
 import FixedTable from './FixedTable';
 import {IconButton} from './Icon';
-import KeySequencePicker,{bindingUnits,formatKeySequence,splitBinding,type SequenceSide} from './KeySequencePicker';
+import KeySequencePicker,{formatKeySequence,splitBinding,type SequenceSide} from './KeySequencePicker';
+import MetadataInput from './MetadataInput';
 import NumericInput from './NumericInput';
 import {assetReference,documentId} from './assetPaths.mjs';
 import {t} from './i18n';
@@ -59,9 +60,9 @@ export default function InputMountTable({assetType,value,assets,onNavigate,onFie
   </div>;
  };
  return <section className="input-grid" ref={table}><div className="input-grid-heading"><h3>{t(root?'输入上下文':'映射通道')}</h3>{!inputLive&&<button disabled={copying} onClick={()=>setPicker(true)}>{t(root?'＋ 挂载上下文':'＋ 挂载映射')}</button>}</div>
-  <div className="range-table-scroll"><FixedTable columns={root?[228,115,145]:[200,335,138,98,inputLive?60:96]} className={'range-table input-mount-table '+(root?'context-table':'channel-table')}>
+  <div className="range-table-scroll"><FixedTable columns={root?[228,115,145]:[200,335,228,98,inputLive?60:96]} className={'range-table input-mount-table '+(root?'context-table':'channel-table')}>
    <thead><tr>{root?<><th>{t('IMC 资产')}</th><th aria-sort="descending">{t('优先级')} ↓</th><th>{t('清除时保持激活')}</th></>:
-    ['映射资产','按键绑定','单位','优先级','操作'].map(label=><th key={label}>{t(label)}</th>)}</tr></thead>
+    ['映射资产','按键绑定','描述','优先级','操作'].map(label=><th key={label}>{t(label)}</th>)}</tr></thead>
    <tbody>{rows.map(({name,ref,asset})=>{
     const base=asset?.path.split('/').pop().replace(/\.[^.]+$/,'');
     const mount=<AssetSlot compact hideExtension type={type} label={'Rows.'+name} value={ref} assets={assets} choices={asset?[asset,...available]:available}
@@ -70,7 +71,10 @@ export default function InputMountTable({assetType,value,assets,onNavigate,onFie
        onChange:(next:any)=>update(entries.map(([k,v])=>[k,k===name?next:v]))}}/>;
     return <tr key={name} data-mount-name={name}><td>{mount}</td>
      {!asset?.data?<td colSpan={root?2:3}>{t('资产数据无效，请修复文件后重新载入。')}</td>:root?<><td>{inputLive?asset.data.IMCPriority:number(asset,name,'IMCPriority',true)}</td><td>{inputLive?<input type="checkbox" checked={asset.data.bKeepActiveOnClear} disabled/>:check(asset,name,'bKeepActiveOnClear')}</td></>:<>
-      <td>{sequence(asset,name)}</td><td>{bindingUnits(asset.data.KeyName,inputCatalog.signalInfo)}</td>
+      <td>{sequence(asset,name)}</td>
+      <td><MetadataInput inline name={name+' '+t('描述')} value={asset.data.Description}
+       validate={(text:string)=>text.trim()?'':'描述不能为空'}
+       onChange={(text:string)=>write(asset,'Description',text)}/></td>
       <td>{number(asset,name,'MappingPriority',true)}</td></>}
      {!root&&<td><div className="row-mount-actions">
       {!inputLive&&<IconButton label={t('复制到下一行')+' '+name} title={t('复制到下一行')} icon="copy" disabled={copying||!asset?.data} onClick={()=>duplicate(name,asset.path)}/>}
