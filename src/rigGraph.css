@@ -49,7 +49,8 @@
 .graph-wires .graph-knot{fill:#263744;stroke:#b4c9d8;stroke-width:2;pointer-events:all;cursor:move}
 .graph-wires .graph-knot.selected{stroke:#ffce75}
 .graph-wires .graph-preview{stroke:#aedcba;stroke-width:3;pointer-events:none}
-.graph-context{position:absolute;z-index:6}
+.rig-graph .graph-context{position:absolute;z-index:6;max-width:100%;max-height:100%;overflow:auto}
+.graph-context button{white-space:normal;text-align:left;overflow-wrap:anywhere}
 .graph-edge-editor{max-width:calc(100% - 24px)}
 
 .graph-marquee{position:absolute;z-index:4;pointer-events:none;box-sizing:border-box;border:1px solid #8cc6ed;background:#6aa4cd29}
@@ -79,6 +80,7 @@
 .rig-property .adaptive-field,.rig-property input{min-width:0;max-width:100%}
 .rig-defaults-table{width:100%}
 .rig-default-label{width:clamp(100px,20cqw,180px)}
+.rig-default-reference{width:328px}
 .rig-defaults-table th[scope=row]{font-weight:normal}
 .rig-projection{margin:0;border:0}
 @container (max-width:760px){.rig-property-grid{grid-template-columns:1fr}}

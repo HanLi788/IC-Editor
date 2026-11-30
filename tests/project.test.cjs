@@ -73,8 +73,28 @@ test('reference discovery reads document identities and ignores Params and prose
  const refs=references({Description:'Shared/fake.curve',Source:{Params:['Shared/fake.curve']},Ranges:[documentReference('Camera/a.range')],Enter:documentReference('Camera/a.transitionInput'),ValueAssets:[documentReference('Camera/a.transitionValue')],PerformanceType:{BaseName:'PERFORMANCE_NPC',CodeName:'Shared/fake.curve'},CurrentAssetKey:documentReference('PostProcessingSystem/Filter/A.filter')});
  assert.deepEqual(refs.map(r=>r.type),['Range','TransitionInput','Value','Filter']);assert.ok(refs.every(r=>r.path.startsWith('Assets/')));
 });
-test('new rig copies are registered for execution and can be removed when unused',async()=>{
- const a=(await project.snapshot()).assets.find(a=>a.path.endsWith('/Dash/Dash.rig')),destination='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/NewScene/NewScene.rig';
- await mutate({kind:'copy',sourcePath:a.path,path:destination});assert.ok(JSON.parse((await project.read('Assets/GameplayCameraSystem/Framework.camera')).text).Rigs.some(r=>r.Name==='NewScene'));
- await mutate({kind:'delete',sourcePath:destination,sourceRevision:(await project.read(destination)).revision});
+test('creating, copying and moving a rig reserves its pipeline and effect directories',async()=>{
+ const template=(await project.getSnapshot()).assets.find(asset=>asset.path.endsWith('/Dash/Dash.rig'));
+ const parent='Assets/GameplayCameraSystem/CameraAssets/ActionCamera';
+ const created=parent+'/NewScene/NewScene.rig';
+ const copied=parent+'/CopyScene/CopyScene.rig';
+ const moved=parent+'/MovedScene/CopyScene.rig';
+ async function verifyDirectories(file){
+  const snapshot=await project.getSnapshot();
+  for(const folder of ['PipelineAssets','EffectAssets']){
+   assert.ok(snapshot.directories.includes(path.posix.join(path.posix.dirname(file),folder)));
+  }
+ }
+ await mutate({kind:'create-asset',type:'Rig',sourcePath:template.path,path:created});
+ await verifyDirectories(created);
+ await mutate({kind:'copy',sourcePath:created,path:copied});
+ await verifyDirectories(copied);
+ await mutate({kind:'move',sourcePath:copied,path:moved,sourceRevision:(await project.read(copied)).revision});
+ await verifyDirectories(moved);
+ const manifest=JSON.parse((await project.read('Assets/GameplayCameraSystem/Framework.camera')).text);
+ assert.ok(manifest.Rigs.some(r=>r.Name==='CopyScene'));
+ for(const file of [created,moved]){
+  assert.deepEqual(JSON.parse((await project.read(file)).text).Processors.Effects,template.data.Processors.Effects);
+  await mutate({kind:'delete',sourcePath:file,sourceRevision:(await project.read(file)).revision});
+ }
 });

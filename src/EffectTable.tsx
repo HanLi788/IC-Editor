@@ -22,28 +22,44 @@ function ParamsDialog({source,spec,onChange,onClose}:any){
    </label>;
   })}{params.length>spec.Params.length&&<p role="alert">{t('参数数量与注册表不符')}</p>}</div></dialog>;
 }
-export default function EffectTable({value,catalog,onTransform,assets,onNavigate,presets,setPresets,path,propertiesOnly=false,post=false,numericPost=false}:any){
+export default function EffectTable({value,catalog,onField,onTransform,assets,onNavigate,presets,setPresets,path,propertiesOnly=false,post=false,numericPost=false}:any){
  const [paramsOpen,setParamsOpen]=useState(false),[refreshError,setRefreshError]=useState('');
  const objects=catalog?.objects||[],source=value.Source||{},object=objects.find((o:any)=>o.name===source.Object),interfaces=object?.interfaces||[],entry=interfaces.find((i:any)=>i.name===source.Interface),spec=entry?.definition,boolean=spec?.ReturnType==='boolean';
  const paramsValid=spec&&Array.isArray(source.Params)&&source.Params.length<=spec.Params.length&&spec.Params.every((p:any,i:number)=>{const v=source.Params[i];return v===undefined?p.Optional===true:typeof v===p.Type&&(!p.Enum||p.Enum.includes(v))&&(p.Type!=='number'||Number.isFinite(v)&&(p.Min===undefined||v>=p.Min)&&(p.Max===undefined||v<=p.Max));});
  const outputs=value.Outputs&&typeof value.Outputs==='object'&&!Array.isArray(value.Outputs)?value.Outputs:null;
  const unknown=Object.keys(value).filter(k=>!['SchemaVersion','Name','Description','Source','Domain','Outputs',...(post?['Reachability','SmoothTime']:[])].includes(k));
  const sourceUnknown=Object.keys(source).filter(k=>!['Object','Interface','Params'].includes(k));
- const field=(key:string,next:any)=>onTransform((current:any)=>({...current,[key]:next}));
+ const field=(key:string,next:any)=>onField([key],next,value[key]);
  const selectSource=(objectName:string,interfaceName:string)=>{const item=objects.find((o:any)=>o.name===objectName)?.interfaces.find((i:any)=>i.name===interfaceName);onTransform((current:any)=>({...current,Source:{Object:objectName,Interface:interfaceName,Params:item?.definition.Params.map(defaultParam)||[]},Domain:item?.definition.ReturnType==='boolean'?booleanDomain:current.Domain}));setParamsOpen(false);};
  const descriptors=catalog?.outputs||[],basicNames=descriptors.map((output:any)=>output.name);
- const template=(name:string)=>({...effectOutputTemplate(value.Domain,assets),Type:descriptors.find((output:any)=>output.name===name)?.type||'Scalar'});
+ const template=(name:string)=>({...effectOutputTemplate(value.Domain,assets,name),Type:descriptors.find((output:any)=>output.name===name)?.type||'Scalar'});
  const preset=(name:string)=>Object.hasOwn(presets,name)?presets[name]:template(name);
- const output=(name:string,update:any)=>{
-  if(outputs&&Object.hasOwn(outputs,name))return onTransform((current:any)=>Object.hasOwn(current.Outputs,name)?{...current,Outputs:{...current.Outputs,[name]:update(current.Outputs[name])}}:current);
-  setPresets((previous:any)=>({...previous,[name]:update(Object.hasOwn(previous,name)?previous[name]:template(name))}));
- };
+ const outputRange=(name:string,range:string)=>onField(['Outputs',name,'Range'],range,outputs[name].Range);
+ const output=(name:string,update:any)=>onTransform((current:any)=>{
+  if(!Object.hasOwn(current.Outputs,name))return current;
+  return {...current,Outputs:{...current.Outputs,[name]:update(current.Outputs[name])}};
+ });
  const writeOutput=(name:string,enabled:boolean)=>{
   const next=structuredClone(preset(name));
+  if(enabled&&descriptors.some((item:any)=>item.name===name&&item.component))next.Reference??='World';
   onTransform((current:any)=>{const result={...current.Outputs};if(enabled){if(!Object.hasOwn(result,name))result[name]=next;}else{if(Object.hasOwn(result,name)){const previousValue=structuredClone(result[name]);setPresets((previous:any)=>({...previous,[name]:previousValue}));}delete result[name];}return {...current,Outputs:result};});
  };
  const heading=(label:string,hint?:string)=><span className="field-label">{t(label)}{hint&&<HelpTip label={t(label)+' '+t('说明')}>{t(hint)}</HelpTip>}</span>;
- const table=(names:string[],title:string)=><EffectChannelTable title={t(title)} domain={value.Domain} assets={assets} onNavigate={onNavigate} onOutput={output} onWrite={writeOutput} rows={names.map(name=>{const descriptor=descriptors.find((output:any)=>output.name===name),channel=rangeChannels.find(([n])=>n===descriptor?.channel),written=!!outputs&&Object.hasOwn(outputs,name);return {name,label:channel?t(channel[1])+(descriptor.component?' '+descriptor.component:''):name,icon:descriptor?.component?'channel-axis'+descriptor.component:channel?'channel-'+channel[2]:'effect',written,value:written?outputs[name]:preset(name),unknown:!descriptor};})}/>;
+ const outputReference=(name:string,reference:string)=>onField(['Outputs',name],{...outputs[name],Reference:reference},outputs[name]);
+ const row=(name:string)=>{
+  const descriptor=descriptors.find((item:any)=>item.name===name),component=descriptor?.component;
+  const channel=rangeChannels.find(([key])=>key===descriptor?.channel);
+  const written=!!outputs&&Object.hasOwn(outputs,name);
+  let label=name;
+  if(channel){
+   const [key,title]=channel;
+   label=t(key==='FOV'?'FOV':key==='RotationYaw'?'偏航角':title)+t('增量')+(component?' '+component:'');
+  }
+  return {name,component,label,icon:component?'channel-axis'+component:channel?'channel-'+channel[2]:'effect',
+   written,value:written?outputs[name]:preset(name),unknown:!descriptor};
+ };
+ const table=(names:string[],title:string)=><EffectChannelTable title={t(title)} domain={value.Domain} assets={assets}
+  onNavigate={onNavigate} onOutput={output} onRange={outputRange} onReference={outputReference} onWrite={writeOutput} rows={names.map(row)}/>;
  return <div className="effect-editor">
   <section className="effect-card" aria-label={t(post?'后处理属性':'效果属性')}>
   <header className="effect-table-heading"><h3><Icon name="sliders" size={18}/>{t(post?'后处理属性':'效果属性')}</h3><IconButton icon="reset" label={t('刷新效果接口')} onClick={()=>{setRefreshError('');window.cameraEditor.snapshot().catch(e=>setRefreshError(String(e)));}}/></header>

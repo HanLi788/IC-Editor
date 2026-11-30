@@ -13,11 +13,12 @@ import NumericInput from './NumericInput';
 import {RatioInput,VectorInput} from './StructuredNumbers';
 import {DoubleClickAssetNavigation} from './AssetSlot';
 import RigGraph from './RigGraphView';
+import ValueReferenceInput from './ValueReferenceInput';
 
 const defaultLabels=new Map(rangeChannels.map(([key,label])=>[key,label] as const));
 const primary=['Distance','FOV','AspectRatio','AnchorLocOffset','RotationPitch','RotationYaw','RotationRoll'];
 
-function RigDefaults({value,onField}:any){
+function RigDefaults({value,references,onField,onTransform}:any){
  const control=(key:string)=>{
   if(!Object.hasOwn(value,key))return null;
   const current=value[key],name='Defaults.'+key;
@@ -32,10 +33,16 @@ function RigDefaults({value,onField}:any){
     key==='AspectRatio'?<RatioInput name={name} value={current} onChange={update}/>:
     <NumericInput single name={name} value={{Value:current}} validate={validate} onChange={(v:any)=>update(v.Value)}/>;
  };
- const field=(key:string)=>Object.hasOwn(value,key)&&<tr key={key}><th scope="row">{t(defaultLabels.get(key)||key)}</th><td>{control(key)}</td></tr>;
+ const setReference=(key:string,reference:string)=>onTransform((rig:any)=>({...rig,
+  DefaultReferences:{...rig.DefaultReferences,[key]:reference}
+ }));
+ const field=(key:string)=>Object.hasOwn(value,key)&&<tr key={key}><th scope="row">{t(defaultLabels.get(key)||key)}</th>
+  <td>{['AnchorLocOffset','RotationPitch','RotationYaw','RotationRoll'].includes(key)?
+   <ValueReferenceInput name={'Defaults.'+key} kind={key==='AnchorLocOffset'?'IdleAnchorDefaults':'IdleDefaults'} value={references?.[key]??'World'} onChange={(ref:string)=>setReference(key,ref)}/>: '——'}</td>
+  <td>{control(key)}</td></tr>;
  const table=(label:string,rows:React.ReactNode)=><table className="rig-defaults-table mount-table" aria-label={t(label)}>
-  <colgroup><col className="rig-default-label"/><col/></colgroup>
-  <thead><tr><th scope="col">{t('参数')}</th><th scope="col">{t('默认值')}</th></tr></thead><tbody>{rows}</tbody>
+  <colgroup><col className="rig-default-label"/><col className="rig-default-reference"/><col/></colgroup>
+  <thead><tr><th scope="col">{t('参数')}</th><th scope="col">{t('参考系')}</th><th scope="col">{t('默认值')}</th></tr></thead><tbody>{rows}</tbody>
  </table>;
  const projection=Object.keys(value).filter(key=>!primary.includes(key));
  return <details open className="rig-sheet-group"><summary>{t('默认相机参数')}</summary>
@@ -47,12 +54,12 @@ function RigDefaults({value,onField}:any){
 function RigForm({value,assets,onNavigate,onField,onTransform,inputCatalog,space,pipeline}:any){
  const flow=pipeline?.data?.Flow,disabled=pipeline?.data?.Disabled;
  const stages=[...new Set<string>([...(Array.isArray(flow)?flow:[]),...(Array.isArray(disabled)?disabled:[]),...Object.keys(value.Processors||{})])].filter(k=>Object.hasOwn(value.Processors||{},k));
- const other=Object.fromEntries(Object.entries(value).filter(([k])=>!['Name','Description','Defaults','Ranges','Processors','Pipelines','SchemaVersion'].includes(k)));
+ const other=Object.fromEntries(Object.entries(value).filter(([k])=>!['Name','Description','Defaults','DefaultReferences','Ranges','Processors','Pipelines','SchemaVersion'].includes(k)));
  const controls={assets,onNavigate,onField,onTransform,inputCatalog,assetType:'Rig',rigSpace:space};
  const metadata=(key:'Name'|'Description')=><div className="rig-property"><span>{t(key==='Name'?'名称':'描述')}</span><MetadataInput name={key} value={value[key]} validate={(text:string)=>key==='Name'&&!text.trim()?'名称不能为空':''} onChange={(text:string)=>onField([key],text,value[key])}/></div>;
  return <DoubleClickAssetNavigation.Provider value={true}><div className="asset-form-scroll rig-sheet-scroll"><div className="rig-sheet">
   <div className="rig-property-grid">{metadata('Name')}{metadata('Description')}</div>
-  {value.Defaults&&<RigDefaults value={value.Defaults} onField={onField}/>}
+  {value.Defaults&&<RigDefaults value={value.Defaults} references={value.DefaultReferences} onField={onField} onTransform={onTransform}/>}
   {!!Object.keys(other).length&&<div className="rig-sheet-group"><Fields {...controls} value={other}/></div>}
   <details open className="rig-sheet-group"><summary>{t('资产引用')}</summary>
    <MountSlots path="Ranges" type="Range" title="范围" value={value.Ranges||[]} assets={assets} onNavigate={onNavigate} onChange={(next:any)=>onField(['Ranges'],next,value.Ranges)}/>

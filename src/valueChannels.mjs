@@ -1,7 +1,7 @@
 import {rangeChannels,rangeError} from './rangeChannels.mjs';
 export const valueLabels={Scalar:'标量',Angle:'角度',Vector:'向量',OnlyAtStart:'仅开始时',EveryFrame:'每帧'};
 export const valueTypes=name=>(name==='AnchorLocOffset'||name==='CameraLoc')?['Vector']:['RotationYaw','RotationPitch','RotationRoll'].includes(name)?['Angle']:['Scalar'];
-export const valueReferences=(kind,_sequence=false,catalog)=>catalog?.[kind]||[];
+export const valueReferences=(kind,_sequence=false,catalog)=>catalog?.[kind]??(kind==='IdleAnchorDefaults'?catalog?.IdleDefaults:undefined)??[];
 export function valueError(name,reference,value){return rangeError(reference==='Absolute'?name:'',value,value);}
 export function changeReference(channel,reference){
   const next={...channel,Reference:reference};

@@ -159,7 +159,11 @@
 .asset-form .effect-editor{align-items:flex-start;gap:20px}.asset-form .effect-card{flex:none;width:max-content}
 .asset-form .range-table .effect-set-field .field-label{display:none}.effect-set-field .field{min-height:22px}
 .effect-properties .select-input{width:168px}.effect-properties td:nth-child(2) .select-input{width:224px}
-.effect-channels .effect-write{width:auto}.asset-form .effect-output{width:max-content;max-width:100%}
+.effect-channels .effect-write{width:auto}
+.effect-channels input:disabled,.effect-channels .inactive-effect-curve{color:var(--text-muted)}.asset-form .effect-output{width:max-content;max-width:100%}
+.asset-form .effect-channels .effect-output{display:flex;align-items:center;gap:4px;padding:0;width:100%}
+.effect-channels .effect-curve-empty,.effect-channels .effect-remove-curve{padding:0;margin:0}
+.effect-channels .effect-reference{color:var(--text-muted)}
 .post-asset-editor>.fields{margin-bottom:12px}.post-asset-filter{gap:20px}.post-asset-filter>input{width:200px;flex:none}.post-asset-filter select{width:180px}
 .post-value-table .post-slider{appearance:none;-webkit-appearance:none;display:block;width:240px;min-width:240px;max-width:none;height:22px;padding:0;border:0;box-shadow:none;background:transparent;cursor:pointer}
 .post-slider::-webkit-slider-runnable-track{height:4px;background:var(--surface-inset);border:1px solid var(--control-edge);border-radius:1px}

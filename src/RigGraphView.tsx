@@ -1,6 +1,6 @@
 import {createPortal} from 'react-dom';
 import {Fragment,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {buildRigGraph,graphBounds,graphWire,reconcilePositions,leftToRightView,readAt,sectionNames,roleNames} from './rigGraphModel.mjs';
+import {buildRigGraph,graphAssetBindings,graphBounds,graphWire,reconcilePositions,leftToRightView,readAt,sectionNames,roleNames} from './rigGraphModel.mjs';
 import {assetFile,assetReference,distinguishingDirectory} from './assetPaths.mjs';
 import {filename,format} from './types';
 import {t} from './i18n';
@@ -12,13 +12,13 @@ import {appendSlot,acceptsAsset,routedSegments} from './rigConnections.mjs';
 import {trackDocumentEdit,queueDocumentEdit} from './documentEdits.mjs';
 
 const api=window.cameraEditor,clamp=(value:number)=>Math.max(.2,Math.min(2,value));
-export default function RigGraphView({value,path,assets,openEditor,onField,onTransform,active,workspace,session,showPipelineAssets,toolbarHost,space}:any){
+export default function RigGraphView({value,path,assets,openEditor,onReferences,onField,onTransform,active,workspace,session,showPipelineAssets,toolbarHost,space}:any){
  const rig=useMemo(()=>({...assets.find((a:any)=>a.path===path),path,data:value}),[path,value,assets]);
  const legacyKey=JSON.stringify([workspace,rig.documentId||path,'']);
  const storageKey=JSON.stringify([workspace,rig.documentId||path,'','blueprint']);
  const [views,setViews]=useState<any>({}),[ready,setReady]=useState(false),[size,setSize]=useState({width:0,height:0}),[error,setError]=useState(''),[adding,setAdding]=useState<any>(null),[parameters,setParameters]=useState<any>(null),[edgeEdit,setEdgeEdit]=useState('');
  const [selected,setSelected]=useState<string[]>([]),[marquee,setMarquee]=useState<any>(null);
- const setSelection=(id:string)=>setSelected(id?[id]:[]);
+ const setSelection=(id:string)=>{setSelected(id?[id]:[]);setEdgeEdit('');};
  const knotId=(key:string,index:number)=>JSON.stringify([key,index]);
  const host=useRef<HTMLDivElement>(null),latest=useRef<any>({}),gesture=useRef<any>(null),saveTimer=useRef<any>(null),pendingSave=useRef<any>(null);
  const savedView=views[storageKey],legacyExpanded=views[legacyKey]?.expanded;
@@ -91,6 +91,23 @@ export default function RigGraphView({value,path,assets,openEditor,onField,onTra
  };
  const zoom=(next:number,point?:{x:number;y:number})=>{const current=latest.current.viewport,p=point||{x:size.width/2,y:size.height/2},scale=clamp(next);changeView({viewport:{zoom:scale,x:p.x-(p.x-current.x)*scale/current.zoom,y:p.y-(p.y-current.y)*scale/current.zoom}});};
  const [wire,setWire]=useState<any>(null),[menu,setMenu]=useState<any>(null),[lastOwner,setLastOwner]=useState('');
+ const menuRef=useRef<HTMLDivElement>(null);
+ const menuNode=nodeMap.get(menu?.nodeId);
+ const menuAsset=menuNode?.kind==='asset'?menuNode.asset:null;
+ const menuBindings=useMemo(()=>menuAsset?graphAssetBindings(rig,assets,menuNode):[],[rig,assets,model,menuAsset]);
+ useLayoutEffect(()=>{
+  const el=menuRef.current;
+  if(!menu||!el)return;
+  el.style.left=Math.max(0,Math.min(menu.x,size.width-el.offsetWidth))+'px';
+  el.style.top=Math.max(0,Math.min(menu.y,size.height-el.offsetHeight))+'px';
+  el.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({preventScroll:true});
+ },[menu,size,menuBindings]);
+ useEffect(()=>{
+  if(!menu)return;
+  const dismiss=(event:PointerEvent)=>{if(!menuRef.current?.contains(event.target as Node))setMenu(null);};
+  window.addEventListener('pointerdown',dismiss);
+  return()=>window.removeEventListener('pointerdown',dismiss);
+ },[menu]);
  const suppressWireClick=useRef(false);
  const ownerDoc=session.docs.find((doc:any)=>doc.path===lastOwner);
  const world=(event:any)=>{
@@ -200,7 +217,8 @@ export default function RigGraphView({value,path,assets,openEditor,onField,onTra
   }else if(g.moved)changeView({});
   else if(!cancel&&g.kind==='pan'){
    const box=host.current!.getBoundingClientRect();
-   setMenu({x:Math.max(0,Math.min(event.clientX-box.left,box.width-160)),y:Math.max(0,Math.min(event.clientY-box.top,box.height-100)),node:g.node});
+   if(g.node){setSelection(g.node.id);setEdgeEdit('');}
+   setMenu({x:event.clientX-box.left,y:event.clientY-box.top,nodeId:g.node?.id});
   }
  };
  useEffect(()=>{
@@ -233,15 +251,20 @@ export default function RigGraphView({value,path,assets,openEditor,onField,onTra
   changeView({placed:view.placed.filter((id:string)=>id!==node.asset.documentId),positions});
   setSelection('');
  };
- const removable=(binding:any)=>{
-  if(!binding)return false;
+ const removalBlock=(binding:any)=>{
+  if(!binding)return t('此引用不可解除');
   const owner=assets.find((a:any)=>a.path===binding.owner),parts=binding.parts;
   const parent=readAt(owner?.data,parts.slice(0,-1));
-  if(!readAt(owner?.data,parts))return false;
-  if(owner?.type==='Rig')return Array.isArray(parent)?parent.length>(parts[0]==='Pipelines'?1:0):['Enter','Change','Exit'].includes(parts.at(-1));
-  if(owner?.type==='TransitionInput'&&parts[0]==='ValueAssets')return Array.isArray(parent)&&parent.length>1;
-  return owner?.type==='Input'&&parts[0]==='SensitivityAssets'&&Array.isArray(parent);
+  if(!readAt(owner?.data,parts))return t('此引用不可解除');
+  if(owner?.type==='Rig'){
+   if(Array.isArray(parent))return parts[0]==='Pipelines'&&parent.length<=1?t('至少保留一条管线'):'';
+   if(['Enter','Change','Exit'].includes(parts.at(-1)))return '';
+  }
+  if(owner?.type==='TransitionInput'&&parts[0]==='ValueAssets'&&Array.isArray(parent))return parent.length>1?'':t('至少保留一个目标值');
+  if(owner?.type==='Input'&&parts[0]==='SensitivityAssets'&&Array.isArray(parent))return '';
+  return t('此引用不可解除');
  };
+ const removable=(binding:any)=>!removalBlock(binding);
  const remove=(binding:any)=>{
   if(!removable(binding))return;
   const owner=assets.find((a:any)=>a.path===binding.owner),parts=binding.parts,parentParts=parts.slice(0,-1);
@@ -257,8 +280,25 @@ export default function RigGraphView({value,path,assets,openEditor,onField,onTra
   });
   void trackDocumentEdit(owner.path,job).catch((reason:any)=>setError(reason.message));
  };
+ const detachNode=(node:any,bindings:any[])=>{
+  if(bindings.length===1){
+   const reason=removalBlock(bindings[0]);
+   if(reason)setError(reason);else remove(bindings[0]);
+   setMenu(null);
+  }else{
+   const v=latest.current.viewport;
+   setMenu({nodeId:node.id,choose:true,x:menu?.x??v.x+(node.x+node.width)*v.zoom,y:menu?.y??v.y+node.y*v.zoom});
+  }
+ };
  const deleteSelection=()=>{
   if(selectedBinding){remove(selectedBinding);return;}
+  if(selected.length===1){
+   const node=nodeMap.get(selected[0]);
+   if(node?.kind==='asset'&&node.asset){
+    const bindings=graphAssetBindings(rig,assets,node);
+    if(bindings.length){detachNode(node,bindings);return;}
+   }
+  }
   const loose=nodes.filter(n=>selected.includes(n.id)&&!n.incoming?.length&&view.placed?.includes(n.asset?.documentId));
   const knots=visibleKnots.filter(p=>selected.includes(p.id));
   if(!loose.length&&!knots.length)return;
@@ -308,7 +348,8 @@ export default function RigGraphView({value,path,assets,openEditor,onField,onTra
   onContextMenu={event=>event.preventDefault()} onPointerMove={move} onPointerUp={event=>finish(event)} onPointerCancel={event=>finish(event,true)} onLostPointerCapture={event=>finish(event,true)}
   onDragOver={event=>{if(event.dataTransfer.types.includes('application/x-camera-asset')){event.preventDefault();event.dataTransfer.dropEffect='link';}}} onDrop={stage}
   onKeyDown={event=>{
-   if((event.target as Element).closest('.modal-overlay,.graph-edge-editor,input,select,textarea'))return;
+   if(menu){if(event.key==='Escape'){event.preventDefault();setMenu(null);host.current?.focus();}return;}
+   if((event.target as Element).closest('.modal-overlay,.graph-edge-editor,input,select,textarea,[contenteditable=true]'))return;
    if(event.key==='Escape'){const g=gesture.current;gesture.current=null;if(g?.kind==='wire'&&g.moved)suppressWireClick.current=true;if(g?.kind==='group'&&g.moved)changeView({positions:g.positions,routes:g.routes});setMarquee(null);setWire(null);setMenu(null);setEdgeEdit('');setSelected(g?.kind==='box'?g.base:[]);}
    if(event.key==='Home'){event.preventDefault();fit();}
    const delta=({ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]} as any)[event.key];
@@ -354,7 +395,20 @@ export default function RigGraphView({value,path,assets,openEditor,onField,onTra
       {node.references.length>0&&<button className="graph-expand" onClick={()=>toggle(node)}>{t(node.expanded?'折叠引用':'展开引用')} <span>{node.references.length}</span></button>}</>}
    </div>)}
   </div>}
-  {menu&&<div className="context-menu graph-context" role="menu" style={{left:menu.x,top:menu.y}}><button onClick={()=>{fit();setMenu(null);}}>{t('适应视图')}</button><button onClick={()=>{fit(true);setMenu(null);}}>{t('自动排布')}</button>{menu.node?.asset&&view.placed?.includes(menu.node.asset.documentId)&&!menu.node.incoming?.length&&<button onClick={()=>{unstage(menu.node);setMenu(null);}}>{t('从画板移除')}</button>}</div>}
+  {menu&&<div ref={menuRef} className="context-menu graph-context" role="menu" style={{left:menu.x,top:menu.y}}>
+   {menuAsset?menu.choose?<>{menuBindings.map((binding:any)=>{
+    const reason=removalBlock(binding);
+    return <button key={JSON.stringify([binding.owner,binding.parts])} disabled={!!reason} title={binding.owner+(reason?' · '+reason:'')}
+      onClick={()=>{setMenu(null);remove(binding);}}>{filename(binding.owner)} · {binding.field}{reason?' · '+reason:''}</button>;
+   })}<button onClick={()=>setMenu(null)}>{t('取消')}</button></>:<>
+    <button onClick={()=>{setMenu(null);openEditor(menuAsset.path);}}>{t('打开资产')}</button>
+    <button onClick={()=>{setMenu(null);api.reveal(menuAsset.path).catch((e:any)=>setError(e.message));}}>{t('在目录中定位')}</button>
+    <button onClick={()=>{setMenu(null);onReferences(menuAsset.path);}}>{t('查看引用')}</button>
+    {menuBindings.length>0&&<button disabled={menuBindings.length===1&&!removable(menuBindings[0])}
+     onClick={()=>detachNode(menuNode,menuBindings)}>{t('取消挂载')}{menuBindings.length>1?'…':removalBlock(menuBindings[0])?' · '+removalBlock(menuBindings[0]):''}</button>}
+    {!menuBindings.length&&view.placed?.includes(menuAsset.documentId)&&<button onClick={()=>{unstage(menuNode);setMenu(null);}}>{t('从画板移除')}</button>}
+   </>:<><button onClick={()=>{fit();setMenu(null);}}>{t('适应视图')}</button><button onClick={()=>{fit(true);setMenu(null);}}>{t('自动排布')}</button></>}
+  </div>}
   {ownerDoc&&!selectedBinding&&<div className="graph-edge-editor" role="status"><button title={lastOwner} onClick={()=>openEditor(lastOwner)}>{filename(lastOwner)} · {t(ownerDoc.dirty?'未保存':'已保存')}</button>{['撤销','重做'].map((label,i)=><button key={label} disabled={i?!ownerDoc.canRedo:!ownerDoc.canUndo} onClick={()=>api.history(lastOwner,!!i).catch((e:any)=>setError(e.message))}>{t(label)}</button>)}<button disabled={!ownerDoc.dirty} onClick={()=>api.saveSession({paths:[lastOwner],versions:{[lastOwner]:ownerDoc.version}}).catch((e:any)=>setError(e.message))}>{t('保存')}</button><button onClick={()=>setLastOwner('')}>×</button></div>}
   {selectedBinding&&<div className="graph-edge-editor"><span>{t(selectedBinding.role?roleNames[selectedBinding.role]||selectedBinding.role:sectionNames[selectedBinding.section]||'引用')}</span>{slot(selectedBinding)}{selectedBinding.owner!==path?<button onClick={()=>openEditor(selectedBinding.owner)}>{t('编辑引用方')}</button>:Array.isArray(readAt(value,selectedBinding.parts.slice(0,-1)))&&[-1,1].map(direction=><button key={direction} aria-label={t(direction<0?'上移 ':'下移 ')+selectedBinding.field} disabled={Number(selectedBinding.parts.at(-1))+direction<0||Number(selectedBinding.parts.at(-1))+direction>=readAt(value,selectedBinding.parts.slice(0,-1)).length} onClick={()=>reorder(selectedBinding,direction)}>{direction<0?'↑':'↓'}</button>)}<button aria-label={t('关闭引用操作')} onClick={()=>setEdgeEdit('')}>×</button></div>}
   {error&&<div className="graph-error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}

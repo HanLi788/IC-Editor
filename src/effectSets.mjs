@@ -43,7 +43,9 @@ export function parseEffectSet(text, output = false) {
 export function constantEffectSet(text, output = false) {
   try { const set = parseEffectSet(text, output); return set.min === set.max; } catch { return false; }
 }
-export function effectOutputTemplate(domain, assets) {
+export function effectOutputTemplate(domain, assets, name) {
   const curve = assets.find(a => a.type === 'Curve' && a.path === 'Assets/Shared/CurveAssets/Bezier/Linear.curve') || assets.find(a => a.type === 'Curve');
-  return constantEffectSet(domain) || !curve ? {Type:'Scalar',Range:'{0}'} : {Type:'Scalar',Range:'[0,1]', Curve:assetReference(curve.path,assets)};
+  const mapping = constantEffectSet(domain) || !curve ? {Type:'Scalar',Range:'{0}'} : {Type:'Scalar',Range:'[0,1]', Curve:assetReference(curve.path,assets)};
+  if (/^AnchorLocOffset\.[XYZ]$/.test(name)) mapping.Reference='World';
+  return mapping;
 }

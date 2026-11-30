@@ -229,6 +229,12 @@ class Project {
       const data=creating?{SchemaVersion:1,ParentType:request.parentType,...(request.parentType==='Bezier'?{P1:{X:0,Y:0},P2:{X:1/3,Y:1/3},P3:{X:2/3,Y:2/3},P4:{X:1,Y:1}}:{Points:[{X:0,Y:0,Tangent:0},{X:1,Y:1,Tangent:0}]})}:builtInBoolean?{SchemaVersion:1,Name:'NewEffect',Description:'',Reachability:'Always',BlendIn:{Duration:.2,Curve:'Shared/CurveAssets/Bezier/EaseInOut.curve'},BlendOut:{Duration:.2,Curve:'Shared/CurveAssets/Bezier/EaseInOut.curve'},Outputs:{}}:structuredClone(source.data);
       if(builtInBoolean){const curve=snap.assets.find(a=>a.type==='Curve'&&a.documentId==='Shared/CurveAssets/Bezier/EaseInOut.curve')||snap.assets.find(a=>a.type==='Curve');if(!curve)throw Error('创建布尔效果需要共享曲线');for(const blend of [data.BlendIn,data.BlendOut])blend.Curve=require('./asset-protocol.cjs').documentReference(curve.documentId);}
       if(request.kind==='create-asset'&&type==='Value')data.bEnabled=true;
+      if(request.kind==='create-asset'&&type==='Effect'){
+        for(const axis of ['X','Y','Z']){
+          const mapping=data.Outputs?.['AnchorLocOffset.'+axis];
+          if(mapping && mapping.Reference===undefined)mapping.Reference='World';
+        }
+      }
       if(request.kind==='create-asset'&&Object.hasOwn(data,'Name'))data.Name=path.posix.basename(destination,path.posix.extname(destination));
       entries.push([destination,encode(data)]);
     } else if(request.kind==='move'||request.kind==='delete') {
@@ -247,7 +253,7 @@ class Project {
       }
       entries.push([source.path,null]);
     } else throw Error('未知资产操作');
-    if(destination?.endsWith('.rig'))for(const folder of ['PipelineAssets']) {
+    if(destination?.endsWith('.rig'))for(const folder of ['PipelineAssets','EffectAssets']) {
       const rel=path.posix.join(path.posix.dirname(destination),folder,'.gitkeep');
       if(!await fs.stat(await this.resolve(rel,true)).catch(()=>null))entries.push([rel,'']);
     }

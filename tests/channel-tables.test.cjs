@@ -2,7 +2,8 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),path=requ
 function lua(script,cases){const result=spawnSync(path.resolve('runtime/lua54.exe'),['-e',script],{cwd:process.env.CAMERA_FRAMEWORK_TEST_ROOT?path.dirname(process.env.CAMERA_FRAMEWORK_TEST_ROOT):'F:/MyWorks/Lua',input:JSON.stringify(cases),encoding:'utf8',windowsHide:true});assert.equal(result.status,0,result.stderr);return result.stdout.trim().split(/\r?\n/).map(s=>s==='true');}
 test('value types, references and numeric limits agree with actual Lua channel validation',async()=>{
  const {rangeChannels}=await import('../src/rangeChannels.mjs'),{valueTypes,valueReferences,valueError,changeReference}=await import('../src/valueChannels.mjs');const cases=[],expected=[],catalog=require('./reference-catalog-fixture.cjs')();
- for(const [name] of rangeChannels)for(const kind of ['Scalar','Angle','Vector','Point','Displacement'])for(const reference of [...new Set([...valueReferences('Scalar',false,catalog),...valueReferences('Angle',false,catalog)])])for(const n of [-1,0,1,180]){
+ const references=new Set(['Scalar','Angle','Vector'].flatMap(kind=>valueReferences(kind,false,catalog)));
+ for(const [name] of rangeChannels)for(const kind of ['Scalar','Angle','Vector','Point','Displacement'])for(const reference of references)for(const n of [-1,0,1,180]){
   const channel=changeReference({ValueType:kind,Value:['Vector','Point','Displacement'].includes(kind)?[n,2,3]:n,Sample:'EveryFrame',Curve:'Curve',bEnabled:true},reference);
   cases.push({name,channel});expected.push(valueTypes(name).includes(kind)&&valueReferences(kind,false,catalog).includes(reference)&&(!['Scalar','Angle'].includes(kind)||!valueError(name,reference,n)));
  }

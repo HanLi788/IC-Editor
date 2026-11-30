@@ -1,18 +1,18 @@
 const {test,before}=require('node:test');
-const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
-const {Project,encode}=require('../electron/project.cjs');
+const {encode}=require('../electron/project.cjs');
+const {fixture,source}=require('./framework-fixture.cjs');
 const {Documents}=require('../electron/documents.cjs');
 
-const source=process.env.CAMERA_FRAMEWORK_TEST_ROOT||'F:/MyWorks/Lua/CameraFramework';
-let project,sets;
-const effectPath='Assets/GameplayCameraSystem/EffectAssets/ViewpointVelocity/MovementSpeed.effect';
+const speedEffectId='Camera/EffectAssets/ViewpointVelocity/MovementSpeed.effect';
+let project,sets,effectPath;
 before(async()=>{
   sets=await import('../src/effectSets.mjs');
-  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'camera-effect-editor-'));
-  for(const name of ['CameraFramework','Foundation','DatabaseSystem','InputSystem','EventBus'])await fs.cp(path.join(path.dirname(source),name),path.join(temp,name),{recursive:true});
-  for(const name of ['PlayerEvents','MovementValues'])await fs.cp(path.join(path.dirname(source),'Actor/Player',name+'.lua'),path.join(temp,'Actor/Player',name+'.lua'));
-  project=await Project.open(temp,path.join(temp,'data'),path.resolve('runtime/lua54.exe'));
+  project=await fixture();
+  const effect=(await project.getSnapshot()).assets.find(asset=>asset.documentId===speedEffectId);
+  assert.ok(effect,'Missing speed effect: '+speedEffectId);
+  effectPath=effect.path;
 });
 test('form set parsing agrees with Lua on boundaries, unions, constants and invalid expressions',async()=>{
   const inputs=['[0,300] or [600,999) or {500}','[0,300]or[600,999)or{500}','[0,300] or [600,999) ∪ {500}','{0} or {1}','[0,1] or [1,2]',
@@ -49,7 +49,9 @@ test('version one effects save constant outputs and copy as valid typed assets',
   assert.deepEqual(JSON.parse(saved.text),data);
   const dest='Assets/GameplayCameraSystem/Custom/Constant.effect',snap=await project.snapshot();
   await project.mutate({kind:'create-asset',type:'Effect',sourcePath:effectPath,path:dest,snapshotRevision:snap.snapshotRevision});
-  assert.deepEqual(JSON.parse((await project.read(dest)).text).Outputs,data.Outputs);
+  assert.deepEqual(JSON.parse((await project.read(dest)).text).Outputs,{
+    FOV:data.Outputs.FOV,'AnchorLocOffset.X':{...data.Outputs['AnchorLocOffset.X'],Reference:'World'}
+  });
   assert.deepEqual((await project.validate()).issues,[]);
   await project.save({...saved,text:original.text});
 });
@@ -58,6 +60,7 @@ test('real Lua validation rejects old fields, invalid sets and ambiguous mapping
   for(const change of [v=>v.SchemaVersion=6,v=>v.Weight=1,v=>delete v.Domain,v=>v.Domain='[0,1)∪',
     v=>v.Outputs.FOV.DeadZone={Min:0,Max:1},v=>v.Outputs.FOV.Weight=1,v=>v.Outputs.FOV.Range='{0,1}',
     v=>v.Outputs.FOV.Range='(0,20]',v=>delete v.Outputs.FOV.Curve,v=>v.Domain='{1}',
+    v=>v.Outputs.FOV.Reference='World',v=>v.Outputs={'AnchorLocOffset.X':{Type:'Scalar',Range:'{1}',Reference:'Absolute'}},
     v=>v.Outputs={AnchorLocOffset:{Type:'Vector',Range:['{0}','{0}','{0}']}},v=>v.Outputs={'AnchorLocOffset.X':{Type:'Vector',Range:'{0}'}},v=>v.Outputs={'AnchorLocOffset.W':{Type:'Scalar',Range:'{0}'}}]){
     const data=JSON.parse(original.text);change(data);
     await assert.rejects(()=>project.save({...original,text:encode(data)}));

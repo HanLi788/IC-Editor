@@ -5,6 +5,26 @@ import {stageLabels} from './pipelineModel.mjs';
 export const sectionNames={Ranges:'范围',Pipelines:'管线',...stageLabels};
 export const roleNames={Assets:'用户输入',Enter:'进入',Change:'变化',Exit:'退出',Blend:'混合'};
 export const readAt=(value,parts)=>parts.reduce((item,key)=>item?.[key],value);
+// Collapsing a branch hides wires, but must not change which mount a shortcut edits.
+export function graphAssetBindings(rig,assets,node){
+ const byPath=new Map(assets.map(asset=>[asset.path,asset]));
+ const pending=[rig],seen=new Set();
+ const bindings=new Map(node.incoming.map(binding=>[binding.id,binding]));
+ while(pending.length){
+  const owner=pending.pop();
+  if(seen.has(owner.path))continue;
+  seen.add(owner.path);
+  for(const ref of owner.refs||[]){
+   if(ref.path===node.asset.path){
+    const id=JSON.stringify([owner.documentId||owner.path,ref.parts]);
+    bindings.set(id,{...ref,id,owner:owner.path});
+   }
+   const child=byPath.get(ref.path);
+   if(child&&!seen.has(child.path))pending.push(child);
+  }
+ }
+ return [...bindings.values()];
+}
 export function withoutReferences(value){
  if(documentId(value))return undefined;
  if(Array.isArray(value))return value.some(documentId)?undefined:value;

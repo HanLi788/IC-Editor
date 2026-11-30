@@ -19,7 +19,7 @@ import Icon from './Icon';
 import AssetRenderBoundary from './AssetRenderBoundary';
 const api=window.cameraEditor;
 
-export default function AssetDocument({effectCatalog,inputCatalog,inputLive,tab,active,doc,assets,open,report,session,navigation,workspace,showPipelineAssets}:any){
+export default function AssetDocument({onReferences,effectCatalog,inputCatalog,inputLive,tab,active,doc,assets,open,report,session,navigation,workspace,showPipelineAssets}:any){
  const [reload,setReload]=useState(false),[curveNode,setCurveNode]=useState(0),[effectPresets,setEffectPresets]=useState<Record<string,any>>({});
  const [showCurveParameters,setShowCurveParameters]=useState(true);
  const asset=assets.find((a:any)=>a.path===tab.path),value=useMemo(()=>doc?parse(doc.text):null,[doc?.text]);
@@ -41,7 +41,7 @@ export default function AssetDocument({effectCatalog,inputCatalog,inputLive,tab,
  let body;
  if(!value||!asset)body=<p role="alert" className="notice">{t('资产数据无效，请修复文件后重新载入。')}</p>;
  else if(['IMC','Mapping','InputSystem'].includes(asset.type))body=<InputSystemDocument {...props} inputLive={inputLive} onLinkedField={editLinkedField} onDuplicateMapping={duplicateMapping} onLocate={(path:string)=>send(api.reveal(path))} assetType={asset.type}/>;
- else if(asset.type==='Rig')body=<RigDocument {...props} report={report} showPipelineAssets={showPipelineAssets} workspace={workspace} active={active} session={session} openEditor={(file:string)=>send(api.openFile({path:file}))}/>;
+ else if(asset.type==='Rig')body=<RigDocument {...props} onReferences={onReferences} report={report} showPipelineAssets={showPipelineAssets} workspace={workspace} active={active} session={session} openEditor={(file:string)=>send(api.openFile({path:file}))}/>;
  else if(asset.type==='Curve')body=<div className="curve-window" data-inspector={showCurveParameters}>
   <CurveEditor fill data={value} selected={curveNode} onSelect={setCurveNode} onChange={(next:any)=>transform(()=>next)}
    toolbarEnd={<button className="curve-inspector-toggle" aria-expanded={showCurveParameters} onClick={()=>setShowCurveParameters(!showCurveParameters)}><Icon name="sidebarRight"/>{t('曲线参数')}</button>}/>
