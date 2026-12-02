@@ -219,15 +219,17 @@ class Project {
     let destination;
     if(['copy','create-curve','create-asset'].includes(request.kind)) {
       const creating=request.kind==='create-curve',type=creating?'Curve':source?.type||request.type;
-      const builtInBoolean=request.kind==='create-asset'&&!source&&type==='BoolEffect';
-      if(!creating&&!source?.data&&!builtInBoolean)throw Error('请选择有效模板资产');
+      const builtInPost=request.kind==='create-asset'&&!source&&['MapInput','AreaInput','BoolEffect'].includes(type);
+      if(!creating&&!source?.data&&!builtInPost)throw Error('请选择有效模板资产');
       if(request.kind==='create-asset'&&source&&source.type!==request.type)throw Error('模板类型不匹配');
       if(creating&&!['Bezier','CubicHermiteSpline'].includes(request.parentType))throw Error('不支持的曲线父类型');
       destination=cleanRelative(request.path);
       if(path.extname(destination)!==extensions[type])throw Error('新资产必须保留类型后缀');
       if(await fs.stat(await this.resolve(destination,true)).catch(()=>null))throw Error('目标文件已存在');
-      const data=creating?{SchemaVersion:1,ParentType:request.parentType,...(request.parentType==='Bezier'?{P1:{X:0,Y:0},P2:{X:1/3,Y:1/3},P3:{X:2/3,Y:2/3},P4:{X:1,Y:1}}:{Points:[{X:0,Y:0,Tangent:0},{X:1,Y:1,Tangent:0}]})}:builtInBoolean?{SchemaVersion:1,Name:'NewEffect',Description:'',Reachability:'Always',BlendIn:{Duration:.2,Curve:'Shared/CurveAssets/Bezier/EaseInOut.curve'},BlendOut:{Duration:.2,Curve:'Shared/CurveAssets/Bezier/EaseInOut.curve'},Outputs:{}}:structuredClone(source.data);
-      if(builtInBoolean){const curve=snap.assets.find(a=>a.type==='Curve'&&a.documentId==='Shared/CurveAssets/Bezier/EaseInOut.curve')||snap.assets.find(a=>a.type==='Curve');if(!curve)throw Error('创建布尔效果需要共享曲线');for(const blend of [data.BlendIn,data.BlendOut])blend.Curve=require('./asset-protocol.cjs').documentReference(curve.documentId);}
+      const data=creating?{SchemaVersion:1,ParentType:request.parentType,...(request.parentType==='Bezier'?{P1:{X:0,Y:0},P2:{X:1/3,Y:1/3},P3:{X:2/3,Y:2/3},P4:{X:1,Y:1}}:{Points:[{X:0,Y:0,Tangent:0},{X:1,Y:1,Tangent:0}]})}:builtInPost?{SchemaVersion:1,Name:'NewEffect',Description:'',Reachability:'Always',BlendIn:{Duration:.2,Curve:'Shared/CurveAssets/Bezier/EaseInOut.curve'},BlendOut:{Duration:.2,Curve:'Shared/CurveAssets/Bezier/EaseInOut.curve'},Outputs:{}}:structuredClone(source.data);
+      if(builtInPost&&type==='MapInput')Object.assign(data,{MapId:1,AreaInputs:[],Priority:0});
+      if(builtInPost&&type==='AreaInput')Object.assign(data,{AreaId:1,Priority:0});
+      if(builtInPost){const curve=snap.assets.find(a=>a.type==='Curve'&&a.documentId==='Shared/CurveAssets/Bezier/EaseInOut.curve')||snap.assets.find(a=>a.type==='Curve');if(!curve)throw Error('创建后处理资产需要共享曲线');for(const blend of [data.BlendIn,data.BlendOut])blend.Curve=require('./asset-protocol.cjs').documentReference(curve.documentId);}
       if(request.kind==='create-asset'&&type==='Value')data.bEnabled=true;
       if(request.kind==='create-asset'&&type==='Effect'){
         for(const axis of ['X','Y','Z']){

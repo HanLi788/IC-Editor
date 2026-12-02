@@ -117,7 +117,7 @@ local function validate(request)
    for id in pairs(affected)do
     if entries[id]then
      check(id,function()
-      if id:match('%.share$') or id:match('%.camera$') or id:match('%.postProcessing$')then
+      if id:match('%.share$') or id:match('%.camera$')then
        workspace:OnPath(id);workspace:OnSource(id,assert(documents[id]).Data);touched[id]=true
       else workspace.Loader:Load(id) end
      end)

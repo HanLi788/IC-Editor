@@ -55,7 +55,7 @@ IMC 映射表操作列的定位图标会在内容浏览器中选中实际挂载�
 | 输入混合 | `.inputBlend` |
 | 聚焦与解除聚焦目标值 | `.transitionValue` |
 | 相机参数 | `.range`、`.sensitivity`、`.smooth`、`.occlusion`、`.effect`、`.curve` |
-| 后处理环境、数值效果、布尔效果、滤镜 | `.virtualInput`、`.numEffect`、`.boolEffect`、`.filter` |
+| 后处理环境、数值效果、布尔效果、滤镜 | `.mapInput`、`.areaInput`、`.numEffect`、`.boolEffect`、`.filter` |
 
 三个入口分别为 `Assets/Shared/Framework.share`、`Assets/GameplayCameraSystem/Framework.camera`、`Assets/PostProcessingSystem/Framework.postProcessing`。全部资产必须登记到文档索引；共享资产还需登记到共享入口。其他资产按所属系统放置，装置和后处理挂载由各自入口维护。
 
@@ -75,6 +75,7 @@ IMC 映射表操作列的定位图标会在内容浏览器中选中实际挂载�
 - 详情中的非通道配置尽量单行排列。启用过渡使用复选框，`bEnabled` 必须是布尔值；新建值资产默认 true，复制保留原值。false 跳过目标过渡，时长为 0 则立即应用目标。
 - 标签宽度随文字内容确定，与控件保持 8px 间距。详情控件采用固定 CSS 像素尺寸：普通文本 200px、数值 100px、普通下拉框 180px；向量、参考系与资产卡片按各自结构单独定宽，不随窗口扩张。
 - 表格自适应填满详情宽度，以比例分配多余空间，并保留容纳控件的最小列宽。输入框和卡片保持合适尺寸，通道正常行高约 28px；窗口过窄时横向滚动。基础表现类型、代号、时长和过渡启用状态优先单行排列，空间不足时换行。
+- 在后处理入口的 VirtualInput 中挂载地图，在地图详情的 AreaInputs 中挂载区域。MapId 和 AreaId 都是正整数，区域编号在所属地图内唯一。新建区域先登记到索引，再由地图选择挂载。复制地图时会分配可用的 MapId，区域只有随目录一起复制时才会挂到地图副本。
 - 后处理的直接数值表按“通道、调节、值、是否写入”排列。240px 滑块与右侧数值框共用本地草稿，拖动实时预览，松开后只提交一次修改；支持键盘调节、精确输入、保存前提交与 Escape 撤回。建议滑块范围来自 Lua 的 Min／Max，合法的手输值可扩展此范围；Minimum／Maximum／Positive 继续作为硬边界。未勾选写入时禁用数值和滑块。NumEffect 保留增量值域表达式与映射曲线。
 - 通道的数值、向量、宽高比、参考系与固定选项在单元格内编辑：向量按 X、Y、Z 展开，向量范围按 Min／Max 分为两行，宽高比分为分子和分母，视点参考系展开来源、插槽和旋转策略。新的 Lua 值协议移除 TransitionStart／CurrentTarget／CameraTarget／CameraRender／Explicit，保留 World、CurrentViewpoint 插槽组合、IdleDefault、IdleCurrent；标量使用 Absolute 或闲置参考。过渡内部起点仍由过渡实例保存。
 - 复合数值在组内编辑时保留本地草稿，离开整组、按 Enter 或保存时整体校验并提交，Escape 撤回尚未提交的整组修改。数字框支持步进按钮、上下方向键，Shift 为十倍步长，Alt 为十分之一步长。所有修改共用保存、撤销与 Lua 校验链路。
@@ -82,6 +83,7 @@ IMC 映射表操作列的定位图标会在内容浏览器中选中实际挂载�
 - 曲线目录使用独立的只读缩略图，不渲染完整编辑器的工具栏、读数或操作状态。曲线资产页保留节点、切线和曲线参数编辑。
 - 曲线参数区中的每个节点使用独立面板，X 与 Y 在同一行，样条切线另占一行；面板选择与曲线中的节点选择保持同步。
 - 普通装置的 Enter、Change、Exit 均通过 ValueAssets 挂载精确 PerformanceType 目标，不使用 DefaultValueAsset。Sequence 按正整数 SequenceId 匹配 Enter／Exit 目标，与其他空间使用相同的过渡值编辑方式。
+- **过场后处理约定。** 在 UE Sequencer 中通过 `Camera` 标签复用框架相机时，主序列和子序列可编排镜头位姿，相机组件的 `PostProcessSettings`、其中的覆盖开关及 `PostProcessBlendWeight` 由框架统一写入。序列使用自带相机时，可在该相机上编排后处理轨道。完整约定见所选 Lua 工作区的 `CameraFramework/PostProcessingSystem/README.md`。
 - 在 `.transitionValue` 详情页选择「机位模式」。正推为默认值。逆推采用世界相机位置和世界旋转，勾选「相机位置」后填写 X、Y、Z。过渡以开始时的控制距离逐帧换算锚点偏移，原有混合权重、范围和平滑仍然生效。切换模式可整步撤销。
 - `.inputBlend` 页面只展示权重表：公共十三通道作为行，输入资产作为列，列头保留资产卡片操作；不显示名称、同步来源装置及手动同步入口。显示转置不改变底层 `Rows[index].Weights[channel]` 协议；0、负数和大于 1 的倍率均允许，不限制列和、不归一化，保存时继续校验输入资产与引用装置一致。
 - 资产卡片支持打开、替换、定位、查看引用和移除。文件标签的右键菜单提供查看引用、定位、还原草稿及关闭操作。

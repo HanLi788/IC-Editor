@@ -30,8 +30,20 @@ async function registerChanges(project,entries,snapshot,{moves={},copies={}}={})
   const original=snapshot.assets.find(a=>a.path===source),copy=index.Documents.find(d=>'Assets/'+d.Path===destination);
   if(original&&copy)copyIds.set(original.documentId,copy.DocumentId);
  }
+ // A copied map owns only areas included in the same copy operation.
+ const usedMapIds=new Set(snapshot.assets.filter(a=>a.type==='MapInput').map(a=>a.data?.MapId));
+ let nextMapId=1;
  for(const definition of created){
   const file='Assets/'+definition.Path,data=JSON.parse(changes.get(file));let changed=false;
+  if(typeOf(file)==='MapInput'){
+   if(usedMapIds.has(data.MapId)){
+    while(usedMapIds.has(nextMapId))nextMapId++;
+    data.MapId=nextMapId;
+   }
+   usedMapIds.add(data.MapId);
+   data.AreaInputs=data.AreaInputs.filter(ref=>copyIds.has(documentId(ref)));
+   changed=true;
+  }
   for(const ref of references(data))if(copyIds.has(ref.documentId)){
    let node=data;for(const part of ref.parts.slice(0,-1))node=node[part];node[ref.parts.at(-1)]=documentReference(copyIds.get(ref.documentId));changed=true;
   }
@@ -50,6 +62,7 @@ async function registerChanges(project,entries,snapshot,{moves={},copies={}}={})
  }
  for(const definition of created){
   const file='Assets/'+definition.Path,owner=definition.DocumentId.split('/')[0],manifest=roots[owner];
+  if(typeOf(file)==='AreaInput')continue; // Indexed immediately; mounted explicitly by its map.
   const candidates=snapshot.assets.map(a=>({path:moves[a.path]||a.path,data:changes.has(a.path)?(changes.get(a.path)===null?null:JSON.parse(changes.get(a.path))):a.data}));
   for(const d of created)candidates.push({path:'Assets/'+d.Path,data:JSON.parse(changes.get('Assets/'+d.Path))});
   if(candidates.some(a=>a.path!==file&&a.data&&references(a.data).some(r=>r.documentId===definition.DocumentId)))continue;
@@ -66,7 +79,7 @@ async function registerChanges(project,entries,snapshot,{moves={},copies={}}={})
    }
   }else if(owner==='Shared'||owner==='Camera')data.Assets.push(ref);
   else{
-   const kind=typeOf(file),stage=kind==='Filter'?'Filter':kind==='VirtualInput'?'VirtualInput':['NumEffect','BoolEffect'].includes(kind)?'Effects':null;
+   const kind=typeOf(file),stage=kind==='Filter'?'Filter':['MapInput','VirtualInput'].includes(kind)?'VirtualInput':['NumEffect','BoolEffect'].includes(kind)?'Effects':null;
    if(!stage)throw Error('后处理目录仅支持后处理资产');
    data.Processors[stage].Assets.push({Asset:ref,...(stage==='Filter'?{}:{Context:asset.Source?.Object||'World'})});
   }

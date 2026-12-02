@@ -5,7 +5,7 @@
 [data-asset-type=Value],.type-Value{--asset-color:var(--asset-Value)}[data-asset-type=Curve],.type-Curve{--asset-color:var(--asset-Curve)}
 [data-asset-type=Smooth],.type-Smooth{--asset-color:var(--asset-Smooth)}[data-asset-type=Occlusion],.type-Occlusion{--asset-color:var(--asset-Occlusion)}
 [data-asset-type=Effect],.type-Effect{--asset-color:var(--asset-Effect)}[data-asset-type=Sensitivity],.type-Sensitivity{--asset-color:var(--asset-Sensitivity)}
-[data-asset-type=VirtualInput],.type-VirtualInput{--asset-color:var(--asset-VirtualInput)}[data-asset-type=NumEffect],.type-NumEffect{--asset-color:var(--asset-NumEffect)}
+[data-asset-type=MapInput],.type-MapInput,[data-asset-type=AreaInput],.type-AreaInput,[data-asset-type=VirtualInput],.type-VirtualInput{--asset-color:var(--asset-VirtualInput)}[data-asset-type=NumEffect],.type-NumEffect{--asset-color:var(--asset-NumEffect)}
 [data-asset-type=BoolEffect],.type-BoolEffect{--asset-color:var(--asset-BoolEffect)}[data-asset-type=Filter],.type-Filter{--asset-color:var(--asset-Filter)}
 [data-asset-type=Camera],.type-Camera{--asset-color:#416370}[data-asset-type=Share],.type-Share{--asset-color:#59676e}[data-asset-type=PostProcessing],.type-PostProcessing{--asset-color:#456759}
 .asset-card,.browser-tile:not(.type-Folder){background:linear-gradient(180deg,color-mix(in srgb,var(--asset-color,var(--surface-raised)) 85%,#fff 15%),var(--asset-color,var(--surface)));border-color:color-mix(in srgb,var(--asset-color,var(--control-line)) 70%,#aaa 30%);color:var(--text)}

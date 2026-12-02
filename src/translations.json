@@ -1,4 +1,11 @@
 {
+  "地图编号": "Map ID",
+  "区域编号": "Area ID",
+  "地图挂载": "Map mounts",
+  "区域挂载": "Area mounts",
+  "添加地图挂载": "Add map mount",
+  "上下文": "Context",
+  "请输入正整数": "Enter a positive integer",
   "固定标签": "Pinned tab",
   "挂载名": "Mount name",
   "重命名挂载": "Rename mount",

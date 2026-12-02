@@ -4,7 +4,7 @@ let project,labels;
 before(async()=>{project=await fixture();labels=await import('../src/postProcessingLabels.mjs');});
 const post='Assets/PostProcessingSystem/Add/Actor/Characters/LuaPlayer/Movement/ViewpointVelocity/MovementSpeed.numEffect';
 test('three framework manifests and all independent post asset types are recognized',async()=>{
- const s=await project.snapshot();for(const kind of ['Share','Camera','PostProcessing','VirtualInput','Filter','NumEffect'])assert.ok(s.assets.some(a=>a.type===kind),kind);assert.deepEqual((await project.validate()).issues,[]);assert.ok(s.effectCatalog.postObjects.some(o=>o.name==='Actor'));
+ const s=await project.snapshot();for(const kind of ['Share','Camera','PostProcessing','MapInput','AreaInput','Filter','NumEffect'])assert.ok(s.assets.some(a=>a.type===kind),kind);assert.deepEqual((await project.validate()).issues,[]);assert.ok(s.effectCatalog.postObjects.some(o=>o.name==='Actor'));
 });
 test('numeric effects save current source/domain/smoothing and reject obsolete event fields',async()=>{
  const doc=await project.read(post),data=JSON.parse(doc.text);data.Domain='[0,1000]';data.Outputs={ExposureCompensation:{Range:'{2}'}};data.SmoothTime=.2;
@@ -43,4 +43,42 @@ test('first boolean effect can be created without a pre-existing template and is
  await project.mutate({kind:'create-asset',type:'BoolEffect',path:destination,snapshotRevision:(await project.snapshot()).snapshotRevision});
  const data=JSON.parse((await project.read(destination)).text);assert.equal(data.SchemaVersion,1);assert.equal(data.Events,undefined);assert.deepEqual((await project.validate()).issues,[]);
  await project.mutate({kind:'delete',sourcePath:destination,sourceRevision:(await project.read(destination)).revision,snapshotRevision:(await project.snapshot()).snapshotRevision});
+});
+
+test('maps mount at the root, own their areas and retain scoped IDs across copies',async()=>{
+ const base='Assets/PostProcessingSystem/Base/';
+ const original=base+'XinShouCun/XinShouCun_10002.mapInput';
+ const map=base+'EditorTest.mapInput',area=base+'EditorTest.areaInput';
+ const root='Assets/PostProcessingSystem/Framework.postProcessing';
+ const read=async file=>JSON.parse((await project.read(file)).text);
+ const save=async(file,data)=>project.save({...await project.read(file),text:encode(data)});
+ const mutate=async request=>project.mutate({...request,snapshotRevision:(await project.snapshot()).snapshotRevision});
+ const ref=async file=>({$ref:{DocumentId:(await project.snapshot()).assets.find(a=>a.path===file).documentId,Pointer:''}});
+ const rootMounts=async()=>(await read(root)).Processors.VirtualInput.Assets;
+
+ await mutate({kind:'create-asset',type:'MapInput',path:map,sourcePath:original});
+ await mutate({kind:'create-asset',type:'AreaInput',path:area});
+ const mapRef=await ref(map),areaRef=await ref(area);
+ assert.ok((await rootMounts()).some(m=>m.Asset.$ref.DocumentId===mapRef.$ref.DocumentId&&m.Context==='World'));
+ assert.ok(!(await rootMounts()).some(m=>m.Asset.$ref.DocumentId===areaRef.$ref.DocumentId));
+ const definition=await read(map);
+ const source=await read(original);
+ assert.notEqual(definition.MapId,source.MapId);
+ await save(map,{...definition,MapId:73002,AreaInputs:[areaRef]});
+ await save(area,{...await read(area),AreaId:1001});
+ await assert.rejects(()=>save(map,{...definition,MapId:source.MapId}),/MapId/);
+ await assert.rejects(()=>save(original,{...source,AreaInputs:[areaRef]}),/重复挂载/);
+ assert.deepEqual((await read(map)).AreaInputs,[areaRef]);
+ const copy=base+'EditorCopy.mapInput';
+ await mutate({kind:'copy',path:copy,sourcePath:map});
+ assert.notEqual((await read(copy)).MapId,73002);
+ assert.deepEqual((await read(copy)).AreaInputs,[]);
+ const village=base+'XinShouCun';
+ const villageArea=village+'/Cave/Cave_1001.areaInput';
+ await save(original,{...source,AreaInputs:[await ref(villageArea)]});
+ await mutate({kind:'copy',path:base+'VillageCopy',sourcePath:village});
+ const copiedMap=await read(base+'VillageCopy/XinShouCun_10002.mapInput');
+ assert.deepEqual(copiedMap.AreaInputs,[await ref(base+'VillageCopy/Cave/Cave_1001.areaInput')]);
+ assert.deepEqual((await read(original)).AreaInputs,[await ref(villageArea)]);
+ assert.deepEqual((await project.validate()).issues,[]);
 });

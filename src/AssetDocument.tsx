@@ -52,7 +52,7 @@ export default function AssetDocument({onReferences,effectCatalog,inputCatalog,i
  else if(asset.type==='Value')body=<TransitionValueEditor {...props} catalog={effectCatalog}/>;
  else if(asset.type==='Effect')body=<EffectTable {...props} presets={effectPresets} setPresets={setEffectPresets} catalog={effectCatalog}/>;
  else if(asset.type==='Pipeline')body=<PipelineTable {...props}/>;
- else if(['VirtualInput','NumEffect','BoolEffect','Filter'].includes(asset.type))body=<PostAssetEditor {...props} assetType={asset.type} catalog={effectCatalog}/>;
+ else if(['VirtualInput','MapInput','AreaInput','NumEffect','BoolEffect','Filter'].includes(asset.type))body=<PostAssetEditor {...props} assetType={asset.type} catalog={effectCatalog}/>;
  else body=<Fields {...props} assetType={asset.type} path="" parts={[]}/>;
  return <ReferenceCatalog.Provider value={effectCatalog?.references}><section role="tabpanel" aria-label={tab.path} className="asset-document" style={{display:active?'flex':'none'}}>
   {doc?.conflict&&<div className="conflict-banner">{t('磁盘文件已变化，草稿已保留。')}<button onClick={()=>setReload(true)}>{t('重新载入磁盘版本')}</button></div>}

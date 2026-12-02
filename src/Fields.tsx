@@ -14,6 +14,7 @@ import {t,tt} from './i18n';
 import {useEffect,useState} from 'react';
 import {mountType} from './types';
 import MountSlots from './MountSlots';
+import MapInputMounts from './MapInputMounts';
 import CallParams from './CallParams';
 import {curveY} from './CurveEditor';
 import AssetSlot from './AssetSlot';
@@ -48,6 +49,7 @@ export default function Fields({inputCatalog,value,onChange,assets,onNavigate,pa
   return <div className={'fields depth-'+depth}>{Object.entries(value).sort(([a],[b])=>assetType==='Effect'&&!path?(['Name','Description','Source','Domain','Outputs'].indexOf(a)-['Name','Description','Source','Domain','Outputs'].indexOf(b)):0).map(([key,v])=>{
     if(key==='SchemaVersion'||(!path&&(key==='Description'||(['Range','Smooth','Value','Rig'].includes(assetType)&&key==='Name'))))return null;
     const at=path?path+'.'+key:key;const label=t(at==='Processors.Input.Assets'?'输入资产':labels[key]||key);
+    if(assetType==='PostProcessing'&&at==='Processors.VirtualInput.Assets'&&(assets.some((asset:any)=>asset.type==='MapInput')||!assets.some((asset:any)=>asset.type==='VirtualInput')))return <MapInputMounts key={key} value={v} assets={assets} onNavigate={onNavigate} onChange={(next:any)=>update(key,next)}/>;
     if(assetType==='Value'&&at==='Channels'&&v&&typeof v==='object'&&!Array.isArray(v))return <ValueTable key={key} value={v} sequence={Object.hasOwn(value,'SequenceId')} onTransform={onTransform} onField={onField} assets={assets} onNavigate={onNavigate}/>;
     if(assetType==='Smooth'&&at==='Channels'&&v&&typeof v==='object'&&!Array.isArray(v))return <SmoothTable key={key} value={v} onField={onField} assets={assets} onNavigate={onNavigate}/>;
     if(assetType==='Range'&&at==='Channels'&&v&&typeof v==='object'&&!Array.isArray(v))return <RangeTable key={key} value={v} onField={onField}/>;
