@@ -4,7 +4,8 @@ const {spawn}=require('node:child_process');
 async function validateRuntime(root,snapshot,overrides,runtime) {
   const modules={};
   async function walk(dir,prefix){for(const f of await fs.readdir(dir,{withFileTypes:true})){if(f.isSymbolicLink())continue;const name=prefix?prefix+'.'+f.name:f.name;if(f.isDirectory()){if(f.name==='Test')continue;await walk(path.join(dir,f.name),name);}else if(f.name.endsWith('.lua'))modules[name.slice(0,-4)]=await fs.readFile(path.join(dir,f.name),'utf8');}}
-  try {await walk(root,'CameraFramework');await walk(path.join(path.dirname(root),'Foundation'),'Foundation');await walk(path.join(path.dirname(root),'DatabaseSystem'),'DatabaseSystem');}
+  try {await walk(root,'CameraFramework');await walk(path.join(path.dirname(root),'Foundation'),'Foundation');await walk(path.join(path.dirname(root),'DatabaseSystem'),'DatabaseSystem');
+    if(modules['CameraFramework.Shared.AssetEvents'])await walk(path.join(path.dirname(root),'EventBus'),'EventBus');}
   catch(e){return {runtime:false,checked:0,issues:[{path:'',severity:'error',message:'运行时校验需要框架旁的 Foundation 和 DatabaseSystem 目录：'+e.message}]};}
   for(const [relative,text] of Object.entries(overrides))if(relative.endsWith('.lua')&&text!==null)modules['CameraFramework.'+relative.slice(0,-4).split('/').join('.')]=text;
   const files={};

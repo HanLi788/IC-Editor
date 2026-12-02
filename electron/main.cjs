@@ -5,6 +5,7 @@ const {Documents}=require('./documents.cjs');
 const {openTab,selectTab,removeTab,moveTabs}=require('./workbench.cjs');
 const Font=require('./fonts.cjs');
 const {graphView}=require('./view-settings.cjs');
+const {createGameLauncher}=require('./voxelibre.cjs');
 const {productName}=require('../package.json');
 app.setName(productName);
 nativeTheme.themeSource='dark';
@@ -27,7 +28,14 @@ const windows=new Map();
 let showPipelineAssets=false,language='zh',rebuildMenu=()=>{};
 let fontSettings=Font.defaults(),fontInstalled=[],preferencesQueue=Promise.resolve();
 const ui=(zh,en)=>language==='en'?en:zh;
-const runtime=()=>path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),'runtime','lua54.exe');
+const runtimeRoot=path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),'runtime');
+const runtime=()=>path.join(runtimeRoot,'lua54.exe');
+const game=createGameLauncher({
+  archives:path.join(runtimeRoot,'voxelibre'),
+  profile:path.join(app.getPath('userData'),'VoxeLibre'),
+  onState:state=>broadcast('game-state',state),
+  onError:(log,code)=>send(main,'error',ui('游戏异常退出','Game exited unexpectedly')+' ('+code+')\n'+log),
+});
 const settingsPath=()=>path.join(app.getPath('userData'),'settings.json');
 async function settings(){try{return JSON.parse(await fs.readFile(settingsPath(),'utf8'));}catch{return {recent:[]};}}
 async function writeSettings(value){await fs.mkdir(app.getPath('userData'),{recursive:true});await fs.writeFile(settingsPath(),JSON.stringify(value,null,2));}
@@ -90,6 +98,7 @@ function startWatching(current){
   let covered=true;const created=[];
   const domains=['InputSystem','Foundation','DatabaseSystem'];
   if(moduleOf(current)==='camera')domains.push('CameraFramework');
+  if(current.effectCatalogProvider?.bundle?.modules['CameraFramework.Shared.AssetEvents'])domains.push('EventBus');
   for(const domain of domains)try{
     const watcher=watch(path.join(current.workspaceRoot,domain),{recursive:true},(_event,file)=>{current.noteChange(file,domain);if(current===project)requestRefresh();});
     watcher.on('error',e=>{current.watchCoverage=false;current.fullRefresh=true;broadcast('error',e.message);});created.push(watcher);
@@ -235,16 +244,32 @@ app.whenReady().then(async()=>{
   fontInstalled=installed;fontSettings=Font.normalizeFonts(prefs.fonts,installed);language=prefs.language==='en'?'en':'zh';
   Menu.setApplicationMenu(null);
   main=createWindow();
-  handle('bootstrap',async meta=>{meta.ready=true;return ({project:project?await project.getSnapshot():null,workspaceLoading,session:documents?.state()||{docs:[],busy:false},meta:windowMeta(meta),menu:meta.kind==='main'?menuView:[],settings:{...await settings(),showPipelineAssets,fonts:fontSettings,fontFamilies:Font.families,fontInstalled}});});
+  handle('bootstrap',async meta=>{meta.ready=true;return ({project:project?await project.getSnapshot():null,workspaceLoading,gameState:game.state,session:documents?.state()||{docs:[],busy:false},meta:windowMeta(meta),menu:meta.kind==='main'?menuView:[],settings:{...await settings(),showPipelineAssets,fonts:fontSettings,fontFamilies:Font.families,fontInstalled}});});
+  handle('launch-game',meta=>{if(meta.kind==='main')return game.launch();});
   handle('session-state',()=>documents?.state()||{docs:[],busy:false});
   handle('external',(_m,href)=>{const url=new URL(href);if(!['https:','http:'].includes(url.protocol))throw Error('不支持的链接');return shell.openExternal(url.href);});
   handle('finish-close',meta=>meta.finishClose());
   handle('settings',()=>settings());handle('open-project',(_m,root,module)=>openProject(root,module));
   handle('home',async meta=>{if(meta.kind!=='main')return;await flushEditors();for(const entry of windows.values())if(entry.kind==='asset')entry.win.hide();return settings();});
+  function pickWorkspace(meta){
+    return dialog.showOpenDialog(meta.win,{title:ui('选择 Lua 工作区目录','Choose Lua workspace folder'),properties:['openDirectory']});
+  }
+  handle('select-workspace',async (meta,root)=>{
+    if(meta.kind!=='main')throw Error('请在主窗口选择工作区');
+    if(!root){
+      const result=await pickWorkspace(meta);
+      if(result.canceled)return null;
+      root=result.filePaths[0];
+    }
+    const selected=await findRecentWorkspace(root,'camera')||await findRecentWorkspace(root,'input');
+    if(!selected)throw Error(ui('目录中找不到相机或输入工作区','No camera or input workspace found in this folder'));
+    const prefs=await preferences({},{root:selected,legacy:root});
+    return prefs.recent;
+  });
   handle('choose-project',async (meta,module='camera',recentRoot)=>{
     const available=await findRecentWorkspace(recentRoot,module);
     if(available)return openProject(available,module);
-    const result=await dialog.showOpenDialog(meta.win,{title:ui('选择 Lua 工作区目录','Choose Lua workspace folder'),properties:['openDirectory']});
+    const result=await pickWorkspace(meta);
     return result.canceled?null:openProject(result.filePaths[0],module);
   });
   handle('snapshot',()=>refresh(true));handle('read',(_m,relative)=>project.read(relative));

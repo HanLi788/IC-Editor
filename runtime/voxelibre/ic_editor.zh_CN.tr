@@ -1,0 +1,85 @@
+# textdomain: mcl_inventory
+Clear Inventory=清空物品栏
+Advancements=进度
+Settings=设置
+Are you sure you want to remove all items from your inventory?=确定要清空物品栏中的所有物品吗？
+Do not ask again=不再询问
+Cancel=取消
+Remove All Items=清空所有物品
+You may change this back in the player settings.=你可以在玩家设置中重新启用此提示。
+When enabled, ask for confirmation to clear the inventory when clicking the trash icon in creative mode.=启用后，在创造模式中点击垃圾桶清空物品栏前会要求确认。
+When enabled, shift-click moves items between hotbar and inventory rows instead of routing them into the crafting grid.=启用后，按住 Shift 点击可在快捷栏与物品栏之间移动物品，物品将跳过合成格。
+
+# textdomain: mcl_craftguide
+Any shulker box=任意潜影盒
+Any wool=任意羊毛
+Any wood planks=任意木板
+Any wood=任意木头
+Any sand=任意沙子
+Any normal sandstone=任意普通砂岩
+Any red sandstone=任意红砂岩
+Any carpet=任意地毯
+Any dye=任意染料
+Any water bucket=任意水桶
+Any flower=任意花
+Any mushroom=任意蘑菇
+Any wooden slab=任意木台阶
+Any wooden stairs=任意木楼梯
+Any coal=任意煤类燃料
+Any kind of quartz block=任意石英方块
+Any kind of purpur block=任意紫珀方块
+Any stone bricks=任意石砖
+Any stick=任意木棍
+Any item belonging to the @1 group=属于「@1」组的任意物品
+Any item belonging to the groups: @1=同时属于以下各组的任意物品：@1
+Cooking time: @1=烧炼时间：@1
+Burning time: @1=燃烧时间：@1
+Usage @1 of @2=用途 @1 / @2
+Recipe @1 of @2=配方 @1 / @2
+Recipe is too big to be displayed (@1×@2)=配方太大，无法显示（@1×@2）
+Shapeless=无序合成
+Cooking=烧炼
+Increase window size=放大窗口
+Decrease window size=缩小窗口
+Search=搜索
+Reset=重置
+Previous page=上一页
+Next page=下一页
+No item to show=暂无可显示的物品
+Collect items to reveal more recipes=收集物品可解锁更多配方
+
+# textdomain: mcl_tt
+Instantaneous=瞬间生效
+Food item=食物
++@1 food points=恢复 @1 点饥饿值
+Collectible=可收集
+
+# textdomain: awards
+Advancement Made: @1=已达成进度：@1
+Mine @1 block(s).=挖掘 @1 个方块。
+
+# textdomain: mcl_achievements
+Playing with Fire=玩火
+Pick up a flaming rod from the floor.=从地上捡起一根烈焰棒。
+
+# textdomain: mcl_core
+Dirt with Snow=覆雪泥土
+Mycelium with Snow=覆雪菌丝
+Podzol with Snow=覆雪灰化土
+Grey Sand=灰沙
+Grey sand is found where stone erosion takes place.=灰沙常见于岩石受到侵蚀的地方。
+Block of Charcoal=木炭块
+Blocks of charcoal are useful as a compact storage of charcoal and very useful as a furnace fuel. A block of charcoal is as efficient as 10 charcoal.=木炭块可用于集中储存木炭，也可用作熔炉燃料。一个木炭块的燃烧时间相当于十份木炭。
+Polished Block of Gold=磨制金块
+A polished block of gold is mostly a shiny decorative block but also useful as a compact storage of gold ingots.=磨制金块是一种光亮的装饰方块，也可用于集中储存金锭。
+Lava=熔岩
+A piece of ladder which allows you to climb vertically. Ladders can only be placed on the side of solid blocks.=梯子可供上下攀爬，只能放在实心方块的侧面。
+
+# textdomain: mcl_chests
+Stone Chest=石箱
+Large Stone Chest=大型石箱
+Stone Chests are containers which provide 27 inventory slots. Stone Chests can be turned intolarge stone chests with double the capacity by placing two stone chests next to each other.=石箱有 27 格储物空间。将两个石箱并排放置即可组成容量翻倍的大型石箱。
+Can be combined to a large stone chest=可以拼成大型石箱
+
+# textdomain: mcl_skins
+(None)=（无）

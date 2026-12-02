@@ -16,7 +16,7 @@ end
 local function encode(value,key)
     if type(value)=='string' then return quote(value) end
     if type(value)~='table' then return tostring(value) end
-    local array=value[1]~=nil or key=='performanceTypes' or key=='postObjects' or key=='Bindings' or key=='postProcessing' or key=='channels' or key=='objects' or key=='interfaces' or key=='Params' or key=='Enum'
+    local array=value[1]~=nil or key=='issues' or key=='eventPaths' or key=='performanceTypes' or key=='postObjects' or key=='Bindings' or key=='postProcessing' or key=='channels' or key=='objects' or key=='interfaces' or key=='Params' or key=='Enum'
     local parts={}
     if array then for _,v in ipairs(value) do parts[#parts+1]=encode(v) end
     else for k,v in pairs(value) do parts[#parts+1]=quote(k)..':'..encode(v,k) end end
@@ -49,5 +49,30 @@ local referenceOk,references=pcall(function() return require('CameraFramework.Ga
 local performanceOk,performanceTypes=pcall(readPerformanceNames,bundle.modules['CameraFramework.GameplayCameraSystem.Adaptation.ActorPerformance'])
 local performanceTypeIssue=performanceOk and '' or tostring(performanceTypes)
 if not performanceOk then performanceTypes={} end
-local issue=ok and '' or '{"path":"InterfaceRegistry/GameplayCameraSystem/InterfaceRegistry.lua","severity":"error","message":'..quote(message)..'}'
-io.write('EFFECT_CATALOG:{"references":'..encode(referenceOk and references or {})..',"referenceIssue":'..quote(referenceOk and '' or references)..',"objects":'..encode(ok and objects or {},'objects')..',"channels":'..encode(channels,'channels')..',"outputs":'..encode(outputs,'channels')..',"postProcessing":'..encode(postProcessing,'postProcessing')..',"postObjects":'..encode(postObjects,'postObjects')..',"performanceTypes":'..encode(performanceTypes,'performanceTypes')..',"performanceTypeIssue":'..quote(performanceTypeIssue)..',"issues":['..issue..']}\n')
+local issues={}
+if not ok then issues[#issues+1]={path='InterfaceRegistry/GameplayCameraSystem/InterfaceRegistry.lua',severity='error',message=message} end
+local eventPaths='null'
+if bundle.modules['CameraFramework.Shared.AssetEvents'] then
+    local eventsOk,paths=pcall(function()
+        local catalog=require('EventBus.Events')
+        local dispatcher=require('EventBus.GlobalEventDispatcher')
+        local eventType=require('Foundation.Event.Dispatcher.DispatcherEvent')
+        local names={}
+        local function visit(group,prefix)
+            for key,node in pairs(group) do
+                local path=prefix..key
+                if getmetatable(node)==eventType then
+                    if dispatcher:HasEvent(node) then names[#names+1]=path end
+                else
+                    visit(node,path..'.')
+                end
+            end
+        end
+        visit(catalog,'')
+        table.sort(names)
+        return names
+    end)
+    if eventsOk then eventPaths=encode(paths,'eventPaths')
+    else issues[#issues+1]={path='EventBus/Events.lua',severity='error',message=tostring(paths)} end
+end
+io.write('EFFECT_CATALOG:{"references":'..encode(referenceOk and references or {})..',"referenceIssue":'..quote(referenceOk and '' or references)..',"objects":'..encode(ok and objects or {},'objects')..',"channels":'..encode(channels,'channels')..',"outputs":'..encode(outputs,'channels')..',"postProcessing":'..encode(postProcessing,'postProcessing')..',"postObjects":'..encode(postObjects,'postObjects')..',"performanceTypes":'..encode(performanceTypes,'performanceTypes')..',"performanceTypeIssue":'..quote(performanceTypeIssue)..',"eventPaths":'..eventPaths..',"issues":'..encode(issues,'issues')..'}\n')

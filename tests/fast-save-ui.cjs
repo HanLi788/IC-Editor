@@ -15,7 +15,7 @@ const {fixture}=require('./framework-fixture.cjs');
    const load=process.mainModule.require.bind(process.mainModule),{Project}=load(load('node:path').join(app.getAppPath(),'electron/project.cjs')),snapshot=Project.prototype.snapshot;
    globalThis.saveProfile={scans:0};Project.prototype.snapshot=function(...args){globalThis.saveProfile.project=this;globalThis.saveProfile.scans++;return snapshot.apply(this,args);};
   });
-  await main.locator('.recent button').click();await main.locator('.asset-workbench-body').waitFor();
+  await main.getByRole('button',{name:'进入相机编辑',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();
   await main.evaluate(file=>window.cameraEditor.openFile({path:file}),blend);
   await until(()=>app.windows().length===2);editor=app.windows().find(w=>w!==main);const panel=editor.getByRole('tabpanel',{name:blend,exact:true});await panel.waitFor();
   await app.evaluate(()=>{globalThis.saveProfile.scans=0;});

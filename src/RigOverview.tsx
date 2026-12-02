@@ -14,6 +14,7 @@ import {RatioInput,VectorInput} from './StructuredNumbers';
 import {DoubleClickAssetNavigation} from './AssetSlot';
 import RigGraph from './RigGraphView';
 import ValueReferenceInput from './ValueReferenceInput';
+import AssetEvents from './AssetEvents';
 
 const defaultLabels=new Map(rangeChannels.map(([key,label])=>[key,label] as const));
 const primary=['Distance','FOV','AspectRatio','AnchorLocOffset','RotationPitch','RotationYaw','RotationRoll'];
@@ -51,14 +52,16 @@ function RigDefaults({value,references,onField,onTransform}:any){
  </details>;
 }
 
-function RigForm({value,assets,onNavigate,onField,onTransform,inputCatalog,space,pipeline}:any){
+function RigForm({value,assets,onNavigate,onField,onTransform,inputCatalog,eventPaths,space,pipeline}:any){
  const flow=pipeline?.data?.Flow,disabled=pipeline?.data?.Disabled;
  const stages=[...new Set<string>([...(Array.isArray(flow)?flow:[]),...(Array.isArray(disabled)?disabled:[]),...Object.keys(value.Processors||{})])].filter(k=>Object.hasOwn(value.Processors||{},k));
  const other=Object.fromEntries(Object.entries(value).filter(([k])=>!['Name','Description','Defaults','DefaultReferences','Ranges','Processors','Pipelines','SchemaVersion'].includes(k)));
+ if(eventPaths)delete other.Events;
  const controls={assets,onNavigate,onField,onTransform,inputCatalog,assetType:'Rig',rigSpace:space};
  const metadata=(key:'Name'|'Description')=><div className="rig-property"><span>{t(key==='Name'?'名称':'描述')}</span><MetadataInput name={key} value={value[key]} validate={(text:string)=>key==='Name'&&!text.trim()?'名称不能为空':''} onChange={(text:string)=>onField([key],text,value[key])}/></div>;
  return <DoubleClickAssetNavigation.Provider value={true}><div className="asset-form-scroll rig-sheet-scroll"><div className="rig-sheet">
   <div className="rig-property-grid">{metadata('Name')}{metadata('Description')}</div>
+  {eventPaths&&<AssetEvents paths={eventPaths} events={value.Events} rigSpace={space} onTransform={onTransform}/>}
   {value.Defaults&&<RigDefaults value={value.Defaults} references={value.DefaultReferences} onField={onField} onTransform={onTransform}/>}
   {!!Object.keys(other).length&&<div className="rig-sheet-group"><Fields {...controls} value={other}/></div>}
   <details open className="rig-sheet-group"><summary>{t('资产引用')}</summary>

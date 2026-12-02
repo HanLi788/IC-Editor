@@ -7,7 +7,7 @@ const {fixture}=require('./framework-fixture.cjs');
  main.setDefaultTimeout(30000);main.on('pageerror',error=>errors.push(error.message));
  const until=async check=>{const deadline=Date.now()+45000;while(!await check()){if(Date.now()>deadline)throw Error('Stepper save did not settle');await new Promise(resolve=>setTimeout(resolve,75));}};
  try{
-  await main.locator('.recent button').click();await main.locator('.asset-workbench-body').waitFor();
+  await main.getByRole('button',{name:'进入相机编辑',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();
   const file='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Dash/ValueAssets/Focus/Character/Dash_Player.transitionValue';
   const original=JSON.parse((await project.read(file)).text).Duration;
   await main.evaluate(file=>window.cameraEditor.openFile({path:file}),file);const duration=main.getByLabel('Duration',{exact:true});await duration.waitFor();

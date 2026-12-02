@@ -13,10 +13,10 @@ const {fixture}=require('./framework-fixture.cjs');
  const save=async(all=false)=>{await editor.getByRole('button',{name:all?'全部保存':'保存',exact:true}).click();await until(async()=>(await state()).session.docs.every(doc=>!doc.dirty));};
  const shot=async name=>{await fs.mkdir('test-results',{recursive:true});await editor.screenshot({path:'test-results/'+prefix+name+'.png'});};
  try{
-  await main.locator('.recent button').waitFor();
+  await main.getByRole('button',{name:'进入相机编辑',exact:true}).waitFor();
   assert.equal(await app.evaluate(({nativeTheme})=>nativeTheme.themeSource),'dark');
   assert.equal(await main.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim()),'#242628');await shot('controls-welcome');
-  await main.locator('.recent button').click();await main.locator('.asset-workbench-body').waitFor();
+  await main.getByRole('button',{name:'进入相机编辑',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();
   console.log('Checking isolated curve thumbnails and fixed browser cards');
   const curve='Assets/Shared/CurveAssets/Bezier/Linear.curve';
   await main.evaluate(file=>window.cameraEditor.reveal(file),curve);await until(async()=>await main.locator('.browser-tile.type-Curve').count()>=4);

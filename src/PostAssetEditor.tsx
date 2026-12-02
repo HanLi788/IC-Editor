@@ -9,6 +9,7 @@ import {t,useLanguage} from './i18n';
 import {postChannelLabel,postGroupLabel} from './postProcessingLabels.mjs';
 import FixedTable,{tableColumns} from './FixedTable';
 import PostValueRow from './PostValueRow';
+import AssetEvents from './AssetEvents';
 export default function PostAssetEditor({value,path,assetType,catalog,assets,onNavigate,onTransform,onField}:any){
  const language=useLanguage();
  const [group,setGroup]=useState(''),[query,setQuery]=useState(''),[presets,setPresets]=useState<any>({});
@@ -19,6 +20,8 @@ export default function PostAssetEditor({value,path,assetType,catalog,assets,onN
  const map=assetType==='MapInput',idField=map?'MapId':assetType==='AreaInput'?'AreaId':undefined;
  if(idField)delete metadata[idField];
  if(map)delete metadata.AreaInputs;
+ const eventPaths=(idField||assetType==='Filter')&&catalog?.eventPaths;
+ if(eventPaths)delete metadata.Events;
  const areas=value.AreaInputs||[];
  const ownedElsewhere=new Set(map?assets.filter((a:any)=>a.type==='MapInput'&&a.path!==path)
   .flatMap((a:any)=>(a.data?.AreaInputs||[]).map((ref:any)=>assetFile(ref,assets))):[]);
@@ -34,6 +37,7 @@ export default function PostAssetEditor({value,path,assetType,catalog,assets,onN
   {map&&<MountSlots path="AreaInputs" title="区域挂载" type="AreaInput" value={areas} assets={assets} onNavigate={onNavigate}
    choiceFilter={availableArea} onChange={(next:any)=>onField(['AreaInputs'],next,areas)}/>}
   <Fields value={metadata} assetType={assetType} assets={assets} onNavigate={onNavigate} onField={onField}/>
+  {eventPaths&&<AssetEvents paths={eventPaths} events={value.Events} onTransform={onTransform}/>}
   {numeric&&<EffectTable value={value} path="" catalog={numericCatalog} onField={onField} onTransform={onTransform} assets={assets} onNavigate={onNavigate} presets={presets} setPresets={setPresets} post numericPost propertiesOnly/>}
   <div className="post-asset-filter"><label>{t('后处理分组')}<select aria-label={t('后处理分组')} value={selected||''} onChange={e=>setGroup(e.target.value)}>{groups.map(g=><option key={g} value={g}>{postGroupLabel(g,language)}</option>)}</select></label><input aria-label={t('搜索通道')} placeholder={t('搜索通道')} value={query} onChange={e=>setQuery(e.target.value)}/></div>
   <FixedTable className={'range-table '+(numeric?'post-numeric-table':'post-value-table')} columns={numeric?tableColumns.numericPost:tableColumns.post}><thead><tr><th>{t('通道')}</th>{!numeric&&<th>{t('调节')}</th>}<th>{t(numeric?'增量值域':'值')}</th>{numeric&&<th>{t('映射曲线')}</th>}<th>{t('是否写入')}</th></tr></thead><tbody>

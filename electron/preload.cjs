@@ -1,6 +1,8 @@
 const {contextBridge,ipcRenderer}=require('electron');
 const invoke=name=>(...args)=>ipcRenderer.invoke('editor:'+name,...args);
 contextBridge.exposeInMainWorld('cameraEditor',{
+  launchGame:invoke('launch-game'),
+  selectWorkspace:invoke('select-workspace'),
   menuAction:invoke('menu-action'),finishClose:invoke('finish-close'),external:invoke('external'),bootstrap:invoke('bootstrap'),sessionState:invoke('session-state'),settings:invoke('settings'),home:invoke('home'),chooseProject:invoke('choose-project'),openProject:invoke('open-project'),snapshot:invoke('snapshot'),read:invoke('read'),ensure:invoke('ensure'),
   flushEditors:invoke('flush-editors'),flushed:invoke('flushed'),selectTab:invoke('select-tab'),closeTab:invoke('close-tab'),openFile:invoke('open-file'),editText:invoke('edit-text'),editField:invoke('edit-field'),history:invoke('history'),reload:invoke('reload'),discard:invoke('discard'),saveSession:invoke('save-session'),
   setInputLive:invoke('set-input-live'),duplicateMapping:invoke('duplicate-mapping'),mutate:invoke('mutate'),validate:invoke('validate'),reveal:invoke('reveal'),recovery:invoke('recovery'),preferences:invoke('preferences'),

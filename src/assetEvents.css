@@ -1,0 +1,13 @@
+.asset-events { min-width: 0; margin: 0; padding: 8px 12px 10px; border: 1px solid var(--line); }
+.asset-events legend { padding: 0 4px; }
+.event-binding { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+.event-binding > span { width: 6em; }
+.event-trigger { width: min(340px, 100%); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset-events small { color: var(--warning); }
+.event-popover { position: fixed; inset: auto; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline;
+  width: min(420px, 90vw); margin: 3px 0; padding: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: inherit; box-shadow: 0 4px 14px #0007; }
+.event-popover input { width: 100%; }
+.event-options { display: grid; max-height: min(230px, 35vh); overflow: auto; margin-top: 4px; }
+.event-options button { text-align: left; overflow-wrap: anywhere; }
+.event-options button[aria-pressed="true"] { background: var(--selection); }

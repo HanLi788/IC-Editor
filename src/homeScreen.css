@@ -1,0 +1,77 @@
+.home-screen {
+  position: fixed;
+  inset: var(--frame-height) 0 0;
+  overflow: auto;
+  background: #191d22;
+  color: #f1f3f5;
+}
+.home-layout {
+  width: min(100%, 1800px);
+  height: 100%;
+  min-height: 550px;
+  margin-inline: auto;
+  padding: clamp(14px, 2vw, 32px);
+  display: grid;
+  grid-template-rows: auto minmax(230px, 2.3fr) minmax(154px, 1fr);
+  gap: clamp(12px, 1.5vw, 24px);
+}
+.home-layout h1 { margin: 0; font-size: clamp(28px, 3vw, 48px); line-height: 1.2; font-weight: 650; }
+.home-modules, .home-utilities { display: grid; gap: clamp(12px, 1.2vw, 20px); min-height: 0; }
+.home-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home-utilities { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); }
+.home-module, .home-workspace, .home-game {
+  overflow: hidden; border: 1px solid #505862; border-radius: 8px;
+  background: linear-gradient(125deg, #292e36, #20242a);
+}
+.home-module {
+  --module-color: #85bbff; --module-button: #325fa5;
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; gap: 0; min-width: 0; padding: 0;
+  color: inherit; text-align: left;
+}
+.home-input { --module-color: #ecc27e; --module-button: #916021; }
+.home-module:hover { background: #2b3038; border-color: var(--module-color); }
+.home-art { background-size: cover; background-position: center; border-bottom: 3px solid var(--module-color); }
+.home-camera .home-art { background-image: url('./assets/home/camera.png'); }
+.home-input .home-art { background-image: url('./assets/home/input.png'); }
+.home-module-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: clamp(14px, 1.9vw, 28px) clamp(12px, 1.6vw, 26px);
+}
+.home-module-name, .home-action, .home-game button { display: inline-flex; align-items: center; gap: .55em; }
+.home-module-name { font-size: clamp(20px, 2.2vw, 36px); font-weight: 650; }
+.home-module-name svg { width: 1.15em; height: 1.15em; color: var(--module-color); }
+.home-action {
+  background: var(--module-button); border-radius: 5px; padding: .6em .9em;
+  font-size: clamp(13px, 1.2vw, 20px); font-weight: 600; color: white;
+}
+.home-workspace, .home-game { display: flex; flex-direction: column; justify-content: center; padding: clamp(16px, 2vw, 32px); }
+.home-layout h2 { margin: 0; line-height: 1.25; font-size: clamp(18px, 1.7vw, 28px); font-weight: 650; }
+.home-workspace-row { display: flex; align-items: center; gap: clamp(7px, 1vw, 15px); margin-top: clamp(12px, 1.4vw, 22px); }
+.home-workspace-row > svg { flex: none; width: 1.6em; height: 1.6em; color: #e3b963; }
+.home-selected { font-size: clamp(15px, 1.45vw, 23px); font-weight: 600; }
+.home-path, .home-selected { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-path { margin-top: 12px; padding-top: 10px; border-top: 1px solid #3c424a; color: #bec5cf; font-size: clamp(12px, 1.05vw, 17px); }
+.home-history, .home-browse, .home-game button {
+  border: 1px solid #747e8a; border-radius: 5px; color: inherit; background: #252a31;
+  font-size: clamp(13px, 1.13vw, 18px); min-height: 32px;
+}
+.home-browse, .home-game button { padding: .36em 1em; }
+.home-history { position: relative; display: grid; place-items: center; flex: none; width: 34px; }
+.home-history select { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 0; border: 0; background: transparent; box-shadow: none; }
+.home-history select::picker-icon { display: none; }
+.home-history select::picker(select) { min-width: 240px; max-width: min(600px, 90vw); font-size: 14px; }
+.home-history option { font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
+.home-history:has(:disabled) { opacity: .4; }
+.home-browse:hover, .home-game button:hover, .home-history:has(select:enabled:hover) { background: #373f49; }
+.home-game {
+  gap: clamp(12px, 1.4vw, 24px); align-items: flex-start;
+  background: linear-gradient(90deg, #20252c 2%, rgba(32,37,44,.94) 25%, transparent 64%),
+    url('./assets/home/voxelibre.png') right center / cover;
+}
+.home-game h2 { font-size: clamp(24px, 2.55vw, 40px); }
+@media (max-width: 760px) {
+  .home-layout { height: auto; grid-template-rows: auto auto auto; }
+  .home-modules, .home-utilities { grid-template-columns: 1fr; }
+  .home-art { min-height: 170px; }
+  .home-game { min-height: 145px; }
+}

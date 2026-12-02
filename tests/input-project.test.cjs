@@ -18,7 +18,7 @@ test('input asset copies, mounts, stable moves and validated offline saves', asy
   const save = (file,data) => project.saveMany([{path:file,revision:get(file).revision,text:JSON.stringify(data)}]);
 
   const imc='Assets/IMC/TestContext.imc';
-  const original=get('Assets/IMC/ActionCamera.imc');
+  const original=get('Assets/IMC/CameraFramework.imc');
   await mutate('copy',imc,original.path);
   const copy=get(imc);
   assert.deepEqual(Object.keys(copy.data.Mappings),Object.keys(original.data.Mappings));
@@ -53,9 +53,9 @@ test('duplicating an IMC row uses its source draft and skips occupied names', as
   camera.close();
   const project = await InputProject.open(camera.workspaceRoot,camera.storage,camera.runtime);
   t.after(()=>project.close());
-  const owner=await project.read('Assets/IMC/ActionCamera.imc');
-  const source=await project.read('Assets/Mapping/ActionCamera/LookTurn.mapping');
-  const occupied=path.join(project.root,'Assets/Mapping/ActionCamera/LookTurn_Copy.mapping');
+  const owner=await project.read('Assets/IMC/CameraFramework.imc');
+  const source=await project.read('Assets/Mapping/CameraFramework/LookTurn.mapping');
+  const occupied=path.join(project.root,'Assets/Mapping/CameraFramework/LookTurn_Copy.mapping');
   await fs.writeFile(occupied,'unregistered file');
   const ownerDraft={...owner,text:JSON.stringify({...JSON.parse(owner.text),IMCPriority:42})};
   const sourceDraft={...source,text:JSON.stringify({...JSON.parse(source.text),Description:'Copied from the draft'})};
@@ -84,7 +84,7 @@ test('live input saves preflight the whole batch and merge only changed Mapping 
   t.after(()=>project.close());
   await project.setLive(true);
   const jump = await project.read('Assets/Mapping/Character/Jump.mapping');
-  const look = await project.read('Assets/Mapping/ActionCamera/LookTurn.mapping');
+  const look = await project.read('Assets/Mapping/CameraFramework/LookTurn.mapping');
   const jumpData = JSON.parse(jump.text);
   const lookData = JSON.parse(look.text);
   const write = (doc,data) => ({...doc,saved:doc.text,text:JSON.stringify(data)});

@@ -12,6 +12,7 @@ import ContentBrowser from './ContentBrowser';
 import RigSelector from './RigSelector';
 import AssetDocument from './AssetDocument';
 import WindowChrome,{type MenuEntry} from './WindowChrome';
+import HomeScreen from './HomeScreen';
 import WorkspaceLoading from './WorkspaceLoading';
 import {applyFonts} from './fonts';
 import {processorPipeline} from './pipelineViewModel.mjs';
@@ -21,12 +22,13 @@ const errorText=(e:any)=>String(e?.message||e).replace(/^Error invoking remote m
 export default function App(){
  useLanguage();
  const [project,setProject]=useState<Snapshot|null>(null),[session,setSession]=useState<any>({docs:[],busy:false}),[meta,setMeta]=useState<any>({file:'',tabs:[],rig:'',processor:''});
- const [home,setHome]=useState(false),[module,setModule]=useState<'camera'|'input'>('camera');
+ const [home,setHome]=useState(false);
  const inputMode=project?.module==='input';
  const [loaded,setLoaded]=useState(false),[recent,setRecent]=useState<string[]>([]),[dir,setDir]=useState('Assets'),[locate,setLocate]=useState<any>(null);
  const [showPipelineAssets,setShowPipelineAssets]=useState(false);
  const [windowMenu,setWindowMenu]=useState<MenuEntry[]>([]);
  const [workspaceLoading,setWorkspaceLoading]=useState(false);
+ const [gameState,setGameState]=useState<'ready'|'starting'|'running'>('ready');
  const [left,setLeft]=useState(230),[bottom,setBottom]=useState(240),[sidebarHidden,setSidebarHidden]=useState(false),[browserHidden,setBrowserHidden]=useState(false);
  const [viewport,setViewport]=useState({width:innerWidth,height:innerHeight}),[compactDirectoryOpen,setCompactDirectoryOpen]=useState(false);
  const directoryVisible=!sidebarHidden&&(viewport.width>=1200||compactDirectoryOpen);
@@ -42,12 +44,13 @@ export default function App(){
   if(e.type==='window-menu')setWindowMenu(e.payload);
   if(e.type==='fonts')applyFonts(e.payload);
   if(e.type==='workspace-loading')setWorkspaceLoading(e.payload);
+  if(e.type==='game-state')setGameState(e.payload);
   if(e.type==='project'){setProject(e.payload);setIssues(e.payload.issues);}
   if(e.type==='project-patch'){setProject(previous=>{if(!previous)return previous;const changes=new Map(e.payload.assets.map((a:any)=>[a.path,a]));return {...previous,...e.payload,assets:previous.assets.map(a=>(changes.get(a.path)||a) as any)};});setIssues(e.payload.issues);}
   if(e.type==='session')setSession(e.payload);if(e.type==='window-meta')setMeta(e.payload);
   if(e.type==='locate'){setBrowserHidden(false);setDir(e.payload.split('/').slice(0,-1).join('/'));setLocate({path:e.payload});setMessage('已在内容浏览器中定位');}
   if(e.type==='error')report(e.payload);if(e.type==='command'&&(!latest.current.workspaceLoading||e.payload==='quit'))commands.current[e.payload]?.();
- });api.bootstrap().then((s:any)=>{applyFonts(s.settings.fonts);setWindowMenu(s.menu);setShowPipelineAssets(s.settings.showPipelineAssets===true);setProject(s.project);setWorkspaceLoading(s.workspaceLoading===true);setSession(s.session);setMeta(s.meta);setLanguage(s.settings.language==='en'?'en':'zh');setRecent(s.settings.recent||[]);setLeft(s.settings.layout?.left||230);setBottom(s.settings.layout?.bottom||240);setSidebarHidden(s.settings.layout?.sidebarHidden===true);setBrowserHidden(s.settings.layout?.browserHidden===true);setIssues(s.project?.issues||[]);setLoaded(true);}).catch(report);return remove;},[]);
+ });api.bootstrap().then((s:any)=>{applyFonts(s.settings.fonts);setGameState(s.gameState||'ready');setWindowMenu(s.menu);setShowPipelineAssets(s.settings.showPipelineAssets===true);setProject(s.project);setWorkspaceLoading(s.workspaceLoading===true);setSession(s.session);setMeta(s.meta);setLanguage(s.settings.language==='en'?'en':'zh');setRecent(s.settings.recent||[]);setLeft(s.settings.layout?.left||230);setBottom(s.settings.layout?.bottom||240);setSidebarHidden(s.settings.layout?.sidebarHidden===true);setBrowserHidden(s.settings.layout?.browserHidden===true);setIssues(s.project?.issues||[]);setLoaded(true);}).catch(report);return remove;},[]);
  useEffect(()=>{const resize=()=>{setViewport({width:innerWidth,height:innerHeight});if(innerWidth>=1200)setCompactDirectoryOpen(false);};window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
  useEffect(()=>{document.querySelector('.file-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});},[meta.file]);
  useEffect(()=>{if(!['保存完成，待游戏导入','JSON 已保存，日志待重试'].includes(message))return;const states=session.docs.map((d:any)=>d.sync);if(states.some((s:any)=>s?.canRetry))return;setMessage(states.some((s:any)=>s?.status==='queued')?'保存完成，待游戏导入':states.some((s:any)=>s?.status==='applied')?'保存完成，游戏已导入':'保存完成');},[session,message]);
@@ -68,7 +71,11 @@ export default function App(){
   setMessage(enabled?'游戏会话已连接，可编辑 Mapping 参数':'已切换到离线保存');
  }
  async function validate(){await api.flushEditors();await flushRangeEdits();await flushDocumentEdits();const r=await api.validate();setIssues(r.issues);setShowIssues(true);setMessage(tt`Lua 校验完成 · ${r.checked} 个资产通过 · ${r.issues.filter((i:any)=>i.severity==='error').length} 个错误`);}
- async function chooseProject(preferredWorkspace?:string){
+ async function selectWorkspace(root?:string){
+  const entries=await api.selectWorkspace(root);
+  if(entries)setRecent(entries);
+ }
+ async function chooseProject(module: 'camera'|'input' = inputMode?'input':'camera', preferredWorkspace?:string){
   requireClosedField();
   await flushRangeEdits();
   await flushDocumentEdits();
@@ -82,7 +89,7 @@ export default function App(){
   setMessage('工作区已打开');
  }
  const toggle=(field:'sidebarHidden'|'browserHidden')=>{const hidden=field==='sidebarHidden'?latest.current.directoryVisible:!latest.current[field];if(field==='sidebarHidden'){setSidebarHidden(hidden);setCompactDirectoryOpen(!hidden&&innerWidth<1200);}else setBrowserHidden(hidden);send(api.preferences({layout:{[field]:hidden}}));};
- commands.current={quit:()=>perform(async()=>{requireClosedField();window.dispatchEvent(new Event('flush-graph-views'));await flushRangeEdits();await flushDocumentEdits();await api.finishClose();}),open:()=>perform(()=>chooseProject()),save:()=>perform(()=>save()),'save-all':()=>perform(()=>save(true)),undo:()=>!disabled&&meta.file&&send(api.history(meta.file,false)),redo:()=>!disabled&&meta.file&&send(api.history(meta.file,true)),validate:()=>perform(validate),'toggle-sidebar':()=>toggle('sidebarHidden'),'toggle-browser':()=>toggle('browserHidden'),'reset-layout':()=>{setLeft(230);setBottom(240);setSidebarHidden(false);setBrowserHidden(false);setCompactDirectoryOpen(false);send(api.preferences({layout:{left:230,bottom:240,sidebarHidden:false,browserHidden:false}}));},'close-tab':()=>meta.file&&closeTab(meta.file)};
+ commands.current={quit:()=>perform(async()=>{requireClosedField();window.dispatchEvent(new Event('flush-graph-views'));await flushRangeEdits();await flushDocumentEdits();await api.finishClose();}),open:()=>perform(()=>!project||home?selectWorkspace():chooseProject()),save:()=>perform(()=>save()),'save-all':()=>perform(()=>save(true)),undo:()=>!disabled&&meta.file&&send(api.history(meta.file,false)),redo:()=>!disabled&&meta.file&&send(api.history(meta.file,true)),validate:()=>perform(validate),'toggle-sidebar':()=>toggle('sidebarHidden'),'toggle-browser':()=>toggle('browserHidden'),'reset-layout':()=>{setLeft(230);setBottom(240);setSidebarHidden(false);setBrowserHidden(false);setCompactDirectoryOpen(false);send(api.preferences({layout:{left:230,bottom:240,sidebarHidden:false,browserHidden:false}}));},'close-tab':()=>meta.file&&closeTab(meta.file)};
  useEffect(()=>{
   if(meta.kind!=='asset')return;
   const shortcut=(event:KeyboardEvent)=>{
@@ -115,41 +122,13 @@ export default function App(){
   <IconButton icon="redo" label={t('重做')} disabled={disabled||!doc?.canRedo} onClick={commands.current.redo}/>
   <div className="spacer"/>{doc?.dirty?t('未保存'):t('全部已保存')}</header>
   {fileTabs}{documentPanels}<footer className="statusbar" role="status">{t(message)}</footer>{errors}</div></>;
- if(!project||home){
-  const workspace=recent[0];
-  const enterLabel=t(module==='input'?'进入输入编辑':'进入相机编辑');
-  return <>{chrome}<main className="welcome" inert={workspaceLoading} aria-hidden={workspaceLoading||undefined}>
-   <div className="welcome-grid"/>
-   <div className="welcome-content">
-    <div className="brand-icon"><Icon name="camera" size={40}/></div>
-    <h1>{packageInfo.productName}</h1>
-    <div className="welcome-entry">
-     <label className="module-select">{t('编辑模块')}
-      <select value={module} disabled={disabled} onChange={e=>setModule(e.target.value as 'camera'|'input')}>
-       <option value="camera">{t('相机框架')}</option>
-       <option value="input">{t('输入系统')}</option>
-      </select>
-     </label>
-     <button className="primary welcome-enter" disabled={disabled} onClick={()=>perform(()=>chooseProject(workspace))}>
-      {enterLabel}<Icon name="chevron"/>
-     </button>
-     {workspace&&<div className="welcome-workspace">
-      <Icon name="folder"/>
-      <span className="welcome-workspace-path" title={workspace}>{workspace}</span>
-      <button disabled={disabled} onClick={()=>perform(()=>chooseProject())}>{t('更换工作区')}</button>
-     </div>}
-    </div>
-    {recent.length>0&&<div className="recent">
-     <h3>{t('最近打开')}</h3>
-     {recent.map(root=><button key={root} title={root} disabled={disabled} onClick={()=>perform(()=>chooseProject(root))}>
-      <span><Icon name="folder"/><span className="recent-name">{filename(root.replaceAll('\\','/'))}</span></span>
-      <small>{root}</small>
-     </button>)}
-    </div>}
-   </div>
-   {errors}
-  </main>{workspaceLoading&&<WorkspaceLoading/>}</>;
- }
+ if(!project||home)return <>{chrome}<main className="home-screen" inert={workspaceLoading} aria-hidden={workspaceLoading||undefined}>
+  <HomeScreen recent={recent} disabled={disabled} gameState={gameState}
+   onEnter={module=>perform(()=>chooseProject(module,recent[0]))}
+   onSelect={root=>perform(()=>selectWorkspace(root))}
+   onLaunch={()=>send(api.launchGame())}/>
+  {errors}
+ </main>{workspaceLoading&&<WorkspaceLoading/>}</>;
  return <>{chrome}<div className="app-shell asset-workbench" inert={workspaceLoading} aria-hidden={workspaceLoading||undefined}>
   <header className="toolbar"><IconButton icon="sidebar" label={t(directoryVisible?'隐藏目录':'显示目录')} onClick={()=>toggle('sidebarHidden')}/><div className="app-brand"><Icon name="camera" size={23}/><b>{packageInfo.productName}{inputMode?' / '+t('输入系统'):''}</b></div><button onClick={()=>perform(()=>chooseProject())}><Icon name="folder"/>{t('打开工作区')}</button><div className="toolbar-divider"/><button disabled={disabled||!doc} onClick={()=>perform(()=>save())}><Icon name="save"/>{t('保存')}</button><button disabled={disabled||!session.docs.length} onClick={()=>perform(()=>save(true))}><Icon name="saveAll"/>{t('全部保存')}</button><IconButton icon="undo" label={t('撤销')} disabled={disabled||!doc?.canUndo} onClick={()=>send(api.history(meta.file,false))}/><IconButton icon="redo" label={t('重做')} disabled={disabled||!doc?.canRedo} onClick={()=>send(api.history(meta.file,true))}/><div className="spacer"/>
    {inputMode?<select aria-label={t('输入保存模式')} disabled={disabled} value={project.inputLive?'game':'offline'} onChange={e=>{const enabled=e.target.value==='game';void perform(()=>switchInputSaveMode(enabled));}}>

@@ -26,7 +26,7 @@ async function until(check) {
   const app = await electron.launch({ ...launch, env });
   try {
     const main = await app.firstWindow();
-    await main.locator('.recent button').first().click();
+    await main.getByRole('button',{name:'进入相机编辑',exact:true}).click();
     await main.locator('.asset-workbench-body').waitFor();
     const open = file => main.evaluate(path => window.cameraEditor.openFile({ path }), file);
     const child = app.waitForEvent('window');

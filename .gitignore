@@ -3,6 +3,7 @@ node_modules/
 /dist/
 /release/
 /release-*/
+/runtime/voxelibre/*.zip
 .vite/
 .cache/
 *.tsbuildinfo

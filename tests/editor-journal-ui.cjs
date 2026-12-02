@@ -13,7 +13,7 @@ const {fixture}=require('./framework-fixture.cjs'),{startGame}=require('./game-h
  const shot=async name=>{await fs.mkdir('test-results',{recursive:true});await editor.screenshot({path:'test-results/'+prefix+name+'.png'});};
  try{
   await app.evaluate(({app})=>{const load=process.mainModule.require.bind(process.mainModule),{Project}=load(load('node:path').join(app.getAppPath(),'electron/project.cjs')),snapshot=Project.prototype.snapshot;globalThis.journalScans=0;Project.prototype.snapshot=function(...args){globalThis.journalProject=this;globalThis.journalScans++;return snapshot.apply(this,args);};});
-  await main.locator('.recent button').click();await main.locator('.asset-workbench-body').waitFor();await main.evaluate(file=>window.cameraEditor.openFile({path:file}),file);
+  await main.getByRole('button',{name:'进入相机编辑',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();await main.evaluate(file=>window.cameraEditor.openFile({path:file}),file);
   await until(()=>app.windows().length===2);editor=app.windows().find(w=>w!==main);const panel=editor.getByRole('tabpanel',{name:file,exact:true});await panel.waitFor();
   await app.evaluate(()=>{globalThis.journalScans=0;});
   await app.evaluate(()=>{const queue=globalThis.journalProject.editorJournal;globalThis.journalAppend=queue.append;queue.append=async()=>{throw Error('injected journal append failure');};});

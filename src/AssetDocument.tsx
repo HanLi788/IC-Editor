@@ -41,7 +41,7 @@ export default function AssetDocument({onReferences,effectCatalog,inputCatalog,i
  let body;
  if(!value||!asset)body=<p role="alert" className="notice">{t('资产数据无效，请修复文件后重新载入。')}</p>;
  else if(['IMC','Mapping','InputSystem'].includes(asset.type))body=<InputSystemDocument {...props} inputLive={inputLive} onLinkedField={editLinkedField} onDuplicateMapping={duplicateMapping} onLocate={(path:string)=>send(api.reveal(path))} assetType={asset.type}/>;
- else if(asset.type==='Rig')body=<RigDocument {...props} onReferences={onReferences} report={report} showPipelineAssets={showPipelineAssets} workspace={workspace} active={active} session={session} openEditor={(file:string)=>send(api.openFile({path:file}))}/>;
+ else if(asset.type==='Rig')body=<RigDocument {...props} eventPaths={effectCatalog?.eventPaths} onReferences={onReferences} report={report} showPipelineAssets={showPipelineAssets} workspace={workspace} active={active} session={session} openEditor={(file:string)=>send(api.openFile({path:file}))}/>;
  else if(asset.type==='Curve')body=<div className="curve-window" data-inspector={showCurveParameters}>
   <CurveEditor fill data={value} selected={curveNode} onSelect={setCurveNode} onChange={(next:any)=>transform(()=>next)}
    toolbarEnd={<button className="curve-inspector-toggle" aria-expanded={showCurveParameters} onClick={()=>setShowCurveParameters(!showCurveParameters)}><Icon name="sidebarRight"/>{t('曲线参数')}</button>}/>
