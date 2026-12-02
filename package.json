@@ -7,10 +7,6 @@
   "main": "electron/main.cjs",
   "scripts": {
     "build": "tsc --noEmit && vite build",
-    "game:prepare": "node scripts/prepare-game.cjs",
-    "prestart": "npm run game:prepare",
-    "prepackage": "npm run game:prepare",
-    "prepackage:installer": "npm run game:prepare",
     "start": "electron .",
     "electron:install": "node node_modules/electron/install.js",
     "test": "node --test --test-concurrency=4 tests/*.test.cjs",
@@ -47,8 +43,7 @@
     "extraResources": [
       {
         "from": "runtime",
-        "to": "runtime",
-        "filter": ["**/*", "!**/*.tmp"]
+        "to": "runtime"
       }
     ],
     "win": {

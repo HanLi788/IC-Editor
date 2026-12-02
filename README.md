@@ -20,7 +20,7 @@ npm.cmd start
 
 ## 内置游戏
 
-从 Git 拉取源码后，双击 `构建编辑器.bat` 即可。首次打包或运行 `npm start` 时，脚本从上游下载固定版本的 Luanti 与 VoxeLibre（合计约 102 MB），校验 SHA-256 后缓存在 `runtime/voxelibre/`。后续构建复用校验通过的缓存。也可运行 `npm run game:prepare` 提前准备游戏资源。
+仓库直接保存两个固定版本的发行包，位于 `runtime/voxelibre/`。同事完整拉取项目后双击 `构建编辑器.bat`，脚本会将随该提交保存的游戏包放入安装包。首次构建所需的 npm、Electron 和打包工具依赖仍可能需要联网。
 
 在首页的 VoxeLibre 卡片点击「启动游戏」，即可在独立窗口创建世界或继续存档。游戏使用自带的键鼠控制和相机，可直接离线游玩。安装包已包含 Luanti 5.18.1（Windows x64）和 VoxeLibre 0.92.4。首次启动会解压并校验游戏，以后直接打开。
 

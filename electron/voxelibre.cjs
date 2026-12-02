@@ -1,21 +1,29 @@
 const fs = require('node:fs/promises');
-const { randomUUID } = require('node:crypto');
+const { createReadStream } = require('node:fs');
+const { createHash, randomUUID } = require('node:crypto');
 const path = require('node:path');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 
 const extract = promisify(execFile);
-const { engine, game, matchesArchive } = require('./game-archives.cjs');
+const engine = 'luanti-5.18.1-win64';
+const game = 'voxelibre-0.92.4';
+const checksums = {
+  [engine]: 'f83e985f3cad0ea69bc121086a15f2fdb726f282ff5e429fe998df91fa33d2fc',
+  [game]: '6215d4da27900874959ff586fb266091be3d4161b9d4f5d27ce0d0cdc49f1af2',
+};
 
-async function unpack(archives, release, destination) {
-  const archive = path.join(archives, release.name + '.zip');
-  if (!await matchesArchive(archive, release)) throw Error('游戏包校验失败：' + archive);
+async function unpack(archives, name, destination) {
+  const archive = path.join(archives, name + '.zip');
+  const hash = createHash('sha256');
+  for await (const bytes of createReadStream(archive)) hash.update(bytes);
+  if (hash.digest('hex') !== checksums[name]) throw Error('游戏包校验失败：' + archive);
   const tar = path.join(process.env.SystemRoot, 'System32', 'tar.exe');
   await extract(tar, ['-xf', archive, '-C', destination], { windowsHide: true });
 }
 
 async function prepareGame(archives, profile) {
-  const installed = path.join(profile, engine.name + '-' + game.name);
+  const installed = path.join(profile, engine + '-' + game);
   const executable = path.join(installed, 'bin', 'luanti.exe');
   try {
     await fs.access(executable);
@@ -29,7 +37,7 @@ async function prepareGame(archives, profile) {
   const staging = await fs.mkdtemp(path.join(profile, '.install-'));
   try {
     await unpack(archives, engine, staging);
-    const root = path.join(staging, engine.name);
+    const root = path.join(staging, engine);
     const games = path.join(root, 'games');
     await fs.mkdir(games, { recursive: true });
     await unpack(archives, game, games);
