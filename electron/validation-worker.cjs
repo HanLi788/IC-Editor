@@ -1,7 +1,7 @@
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),{spawn}=require('node:child_process');
 const digest=text=>crypto.createHash('sha256').update(text).digest('hex');
 class ValidationWorker {
- constructor(runtime){this.runtime=runtime;this.sequence=0;this.pending=new Map();this.tail=Promise.resolve();this.sources=new Map();this.stats={starts:0,requests:0,validationRequests:0,journalRequests:0,bytes:0};}
+ constructor(runtime){this.runtime=runtime;this.sequence=0;this.pending=new Map();this.tail=Promise.resolve();this.sources=new Map();this.stats={starts:0,requests:0,validationRequests:0,bytes:0};}
  async start(modules,key){
   if(this.child&&this.key===key)return;
   this.close();this.key=key;
@@ -12,7 +12,7 @@ class ValidationWorker {
   child.stdout.on('data',chunk=>{output+=chunk;let end;while((end=output.indexOf('\n'))>=0){const line=output.slice(0,end);output=output.slice(end+1);if(!line.startsWith('EDITOR_RESULT:'))continue;try{const result=JSON.parse(line.slice(14)),job=this.pending.get(result.id);if(job){this.pending.delete(result.id);clearTimeout(job.timer);job.resolve(result);}}catch(error){this.fail(error);}}});
   child.stderr.on('data',chunk=>errors+=chunk);child.stdin.on('error',()=>{});
   child.on('error',error=>{if(this.child===child)this.fail(error);});child.on('close',code=>{if(this.child!==child)return;this.child=undefined;this.fail(Error(errors||'Lua validation worker exited: '+code));});
-  await this.request({modules,journalScript:await fs.readFile(path.join(__dirname,'editor-journal.lua'),'utf8')});
+  await this.request({modules});
  }
  fail(error){for(const job of this.pending.values()){clearTimeout(job.timer);job.reject(error);}this.pending.clear();}
  request(payload){
@@ -35,9 +35,6 @@ class ValidationWorker {
    while(forward.length)for(const ref of next.get(forward.pop())?.refs||[])if(!dependencies.has(ref.documentId)){dependencies.add(ref.documentId);forward.push(ref.documentId);}
    return {...result,dependencyPaths:[...dependencies].map(id=>next.get(id)?.path).filter(Boolean)};
   });this.tail=task;return task;
- }
- journal({modules,moduleKey},payload){
-  const task=this.tail.catch(()=>{}).then(async()=>{await this.start(modules,moduleKey);this.stats.journalRequests++;const result=await this.request({operation:'journal',...payload});if(result.error)throw Error(result.error);return result;});this.tail=task;return task;
  }
  close(){this.fail(Error('Lua validation worker closed'));this.child?.kill();this.child=undefined;this.sources=new Map();this.index=undefined;}
 }

@@ -48,7 +48,7 @@ local ok,message=pcall(function()
   local allowed=file:match('%.sensitivity$') and {Type=true,bEnabled=true,EscapeCurve=true,ReturnCurve=true}
    or file:match('%.smooth$') and {Type=true,bEnabled=true,SpeedRange=true,MaxLag=true,ResponseCurve=true}
   if allowed then for name,node in pairs(raw.Channels)do Validator.ValidateAllowedFields(node,allowed,file..'.Channels.'..name)end end
-  if file:match('%.effect$')then require('CameraFramework.Editor.GameplayCameraSystem.AssetLoading.Effects.AssetDefinition').ValidateOutputs(raw.Outputs,file..'.Outputs',false,require('CameraFramework.Editor.Validation.EffectContract').ValidateDomain(raw.Source,raw.Domain,file))end
+  if file:match('%.effect$')then require('CameraFramework.Editor.GameplayCameraSystem.AssetLoading.Effects.AssetDefinition').ValidateOutputs(raw.Outputs,file..'.Outputs',false,require('CameraFramework.Shared.BranchSource').ValidateDomain(raw.Source,raw.Domain,file))end
  end
  workspace:Build()
  for _,asset in ipairs(bundle.assets)do

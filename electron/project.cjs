@@ -6,7 +6,7 @@ const {EffectCatalog}=require('./effect-catalog.cjs');
 const {generated,writable}=require('./postprocessing.cjs');
 const {ValidationWorker}=require('./validation-worker.cjs');
 const {buildView}=require('./project-view.cjs');
-const {EditorJournal}=require('./editor-journal.cjs');
+const {publishSavedDocuments}=require('./camera-view.cjs');
 const {extensions,typeOf,assetKey,references,indexPath}=require('./asset-protocol.cjs');
 const hash = text => crypto.createHash('sha256').update(text).digest('hex');
 const json = text => JSON.parse(text.replace(/^\uFEFF/, ''));
@@ -19,7 +19,7 @@ function cleanRelative(p) {
   return p;
 }
 class Project {
-  constructor(root, storage, runtime) {this.root=root; this.workspaceRoot=path.dirname(root); this.storage=storage; this.runtime=runtime; this.inputCatalogProvider=new InputCatalog(); this.effectCatalogProvider=new EffectCatalog(); this.queue=Promise.resolve();this.validator=new ValidationWorker(runtime);this.stamps=new Map();this.pendingChanges=new Set();this.proofs=new Map();this.epoch=0;this.editorJournal=new EditorJournal(this);}
+  constructor(root, storage, runtime) {this.root=root; this.workspaceRoot=path.dirname(root); this.storage=storage; this.runtime=runtime; this.inputCatalogProvider=new InputCatalog(); this.effectCatalogProvider=new EffectCatalog(); this.queue=Promise.resolve();this.validator=new ValidationWorker(runtime);this.stamps=new Map();this.pendingChanges=new Set();this.proofs=new Map();this.epoch=0;}
   static async open(root,storage,runtime) {
     root = await fs.realpath(root);
     const isFramework=async dir=>Boolean(await fs.stat(path.join(dir,'Editor','Workspace.lua')).catch(()=>null));
@@ -29,7 +29,7 @@ class Project {
     for(const required of ['InputSystem/InputManager.lua','InputSystem/Assets/Documents.index.json','Foundation/Math/Vector3D.lua','DatabaseSystem/Database.lua','CameraFramework/Assets/Documents.index.json']){
       if(!await fs.stat(path.join(p.workspaceRoot,required)).catch(()=>null))throw Error('Lua 工作区缺少依赖：'+required);
     }
-    await p.snapshot();await p.editorJournal.load();return p;
+    await p.snapshot();return p;
   }
   async resolve(relative, creating=false) {
     cleanRelative(relative);
@@ -82,12 +82,12 @@ class Project {
     relative=String(relative).replaceAll('\\','/');
     if(temporary(relative)||relative.startsWith('.editor/'))return;
     if(domain==='InputSystem'&&relative==='Assets/Editor.wal')return;
-    if(domain==='CameraFramework'&&(relative==='Assets/Editor.wal'||relative==='Assets/Documents.wal')){this.journalChanged=true;return;}
+    if(domain==='CameraFramework'&&(relative==='Assets/Editor.wal'||relative==='Assets/Documents.wal'))return;
     if(domain!=='CameraFramework'||relative.endsWith('.lua')||relative===indexPath){this.fullRefresh=true;return;}
     if(typeOf(relative))this.pendingChanges.add(relative);
     else if(!path.extname(relative)||this.base?.directories.includes(relative)){this.pendingDirectories??=new Set();this.pendingDirectories.add(relative);}
   }
-  flushChanges(){const job=(this.flushQueue||Promise.resolve()).then(async()=>{let journalChanged=false;if(this.journalChanged){this.journalChanged=false;journalChanged=await this.editorJournal.observe();}return {...await this.flushChangeBatch(),journalChanged};});this.flushQueue=job.catch(()=>{});return job;}
+  flushChanges(){const job=(this.flushQueue||Promise.resolve()).then(()=>this.flushChangeBatch());this.flushQueue=job.catch(()=>{});return job;}
   async flushChangeBatch(){
     // Windows reports the parent directory on atomic file replacement as well.
     // Check its immediate children before deciding that the asset tree changed.
@@ -172,10 +172,11 @@ class Project {
     try {await fs.writeFile(temp,text,{encoding:'utf8',flag:'wx'});await fs.rename(temp,full);} finally {await fs.unlink(temp).catch(()=>{});}
   }
   async save(request) {return (await this.saveMany([request]))[0];}
-  retryJournal(paths){return this.serial(()=>this.editorJournal.flush(paths));}
-  saveMany(requests) {return this.serial(async()=>{
-    if(!Array.isArray(requests)||!requests.length||requests.length>200)throw Error('保存请求无效');
+  saveMany(requests, retries=[]) {return this.serial(async()=>{
+    if(!Array.isArray(requests)||(!requests.length&&!retries.length))throw Error('保存请求无效');
     await this.synchronize();
+    const retryFiles=retries.map(({path,text})=>({path,text,viewOnly:true}));
+    if(!requests.length){await publishSavedDocuments(this,retryFiles);return retryFiles;}
     const snap=await this.getSnapshot(),before=[],overrides={},seen=new Set();let hasAsset=false;
     for(const {path:relative,text,revision} of requests){
       writable(relative);
@@ -187,16 +188,16 @@ class Project {
       before.push([relative,doc.text]);overrides[relative]=text;
     }
     let check;
-    if(hasAsset){check=await this.checkCandidate(overrides);if(check.issues.some(i=>i.severity==='error'))throw Error(check.issues.filter(i=>i.severity==='error').map(i=>i.path+' '+i.message).join('\n'));}
+    if(hasAsset){check=await this.checkCandidate(overrides);const failures=check.issues.filter(i=>i.severity==='error');if(failures.length)throw Object.assign(Error(failures.map(i=>i.path+' '+i.message).join('\n')),{code:'CAMERA_VALIDATION'});}
     for(const d of requests)if((await this.read(d.path)).revision!==d.revision)throw Error('校验期间磁盘文件发生变化，请重新载入');
     if(hasAsset)await this.verifyProof(check,requests);
-    const batch=await this.editorJournal.stage(requests,before,snap);let backup;
-    try{backup=await this.backup(before,'save');}catch(error){await this.editorJournal.cancel(batch).catch(()=>{});throw error;}
+    const backup=await this.backup(before,'save');
     try{for(const d of requests)await this.atomic(d.path,d.text);}
-    catch(e){for(const [rel,text]of before){if(text===null)await fs.unlink(await this.resolve(rel,true)).catch(()=>{});else await this.atomic(rel,text);}await this.editorJournal.cancel(batch).catch(()=>{});throw e;}
+    catch(e){for(const [rel,text]of before){if(text===null)await fs.unlink(await this.resolve(rel,true)).catch(()=>{});else await this.atomic(rel,text);}throw e;}
     const files=await Promise.all(requests.map(async d=>({...await this.read(d.path),backup})));
     if(requests.some(doc=>doc.path===indexPath||doc.path.endsWith('.lua')))await this.snapshot();else await this.applyCommitted(files);
-    await this.editorJournal.finish(batch);
+    files.push(...retryFiles);
+    await publishSavedDocuments(this,files,overrides);
     return files;
   });}
   mutate(request){return this.serial(async()=>{const result=await this.mutateCandidate(request);await this.snapshot();return result;});}

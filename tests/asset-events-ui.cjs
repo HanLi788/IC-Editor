@@ -45,6 +45,15 @@ const { setTimeout: delay } = require('node:timers/promises');
     const panel = await open(rig);
     const enter = panel.getByRole('button',{name:'进入事件',exact:true});
     const dialog = panel.getByRole('dialog',{name:'进入事件',exact:true});
+    const appearance = await enter.evaluate(button=>{
+      const style = getComputedStyle(button);
+      return {border:style.borderTopWidth,color:style.borderTopColor,background:style.backgroundImage};
+    });
+    assert.equal(appearance.border,'1px');
+    assert.notEqual(appearance.color,'rgba(0, 0, 0, 0)');
+    assert.match(appearance.background,/linear-gradient/);
+    await fs.mkdir('test-results',{recursive:true});
+    await panel.locator('.asset-events').screenshot({path:'test-results/event-binding.png'});
     await enter.click();
     assert.ok(await dialog.getByRole('button',{name:rig.data.Events.Exit,exact:true}).isDisabled());
     const custom = 'EditorCheck.Look';

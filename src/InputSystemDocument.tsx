@@ -46,7 +46,7 @@ function KeyBinding({value,catalog,onChange}:any){
 export default function InputSystemDocument({assetType,value,assets,onField,onLinkedField,onDuplicateMapping,onLocate,onNavigate,inputCatalog,inputLive}:any){
  const get=(key:string)=>key.split('.').reduce((v,k)=>v?.[k],value);
  const write=(key:string,v:any)=>onField(key.split('.'),v,get(key));
- const num=(key:string,integer=false)=><NumericInput single name={key} value={{Value:get(key)}} validate={(_:string,v:number)=>!Number.isFinite(v)?'请输入有限数值':integer&&!Number.isSafeInteger(v)?'请输入整数':''} onChange={(v:any)=>write(key,v.Value)}/>;
+ const num=(key:string,integer=false)=><NumericInput integer={integer} single name={key} value={{Value:get(key)}} validate={(_:string,v:number)=>!Number.isFinite(v)?'请输入有限数值':integer&&!Number.isSafeInteger(v)?'请输入整数':''} onChange={(v:any)=>write(key,v.Value)}/>;
  const check=(key:string)=><CheckboxInput aria-label={key} value={get(key)} onValueChange={(v:boolean)=>write(key,v)}/>;
  const select=(key:string,options:string[])=>choice(key,get(key),options,v=>write(key,v));
  let content;

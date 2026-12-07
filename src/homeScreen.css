@@ -1,77 +1,119 @@
+/* The feather belongs to the blueprint paper, outside the interactive content. */
 .home-screen {
-  position: fixed;
-  inset: var(--frame-height) 0 0;
-  overflow: auto;
-  background: #191d22;
-  color: #f1f3f5;
+ position:fixed;inset:var(--frame-height) 0 0;overflow:auto;display:flex;
+ padding:32px 24px;color:#edf8ff;background:#111a23;
 }
 .home-layout {
-  width: min(100%, 1800px);
-  height: 100%;
-  min-height: 550px;
-  margin-inline: auto;
-  padding: clamp(14px, 2vw, 32px);
+ position:relative;isolation:isolate;flex:none;width:min(960px,100%);margin:auto;
+ padding:clamp(18px,2.6vw,32px);display:grid;gap:18px;container-type:inline-size;
+}
+.home-layout::before {
+ content:"";position:absolute;inset:-10px;z-index:-1;pointer-events:none;background-color:#031a30;
+ background-image:linear-gradient(#19446755 1px,transparent 1px),linear-gradient(90deg,#19446755 1px,transparent 1px);
+ background-size:16px 16px;
+ mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent),
+  linear-gradient(to bottom,transparent,#000 32px,#000 calc(100% - 32px),transparent);
+ mask-composite:intersect;
+}
+.home-layout h1 {
+  margin: 0;
+  font-size: 2.8rem;
+  font-weight: 680;
+  line-height: 1.15;
+}
+.home-workspace {
   display: grid;
-  grid-template-rows: auto minmax(230px, 2.3fr) minmax(154px, 1fr);
-  gap: clamp(12px, 1.5vw, 24px);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(12px, 2vw, 32px);
+  font-size: 1.16rem;
 }
-.home-layout h1 { margin: 0; font-size: clamp(28px, 3vw, 48px); line-height: 1.2; font-weight: 650; }
-.home-modules, .home-utilities { display: grid; gap: clamp(12px, 1.2vw, 20px); min-height: 0; }
-.home-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.home-utilities { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); }
-.home-module, .home-workspace, .home-game {
-  overflow: hidden; border: 1px solid #505862; border-radius: 8px;
-  background: linear-gradient(125deg, #292e36, #20242a);
+.home-current, .home-history {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .7em;
 }
-.home-module {
-  --module-color: #85bbff; --module-button: #325fa5;
-  display: grid; grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; gap: 0; min-width: 0; padding: 0;
-  color: inherit; text-align: left;
+.home-path, .home-history select, .home-browse {
+  min-width: 0;
+  padding: .42em .75em;
+  background: #0a243c;
+  color: inherit;
+  border: 1px solid #7595ad;
+  border-radius: 5px;
+  line-height: 1.4;
 }
-.home-input { --module-color: #ecc27e; --module-button: #916021; }
-.home-module:hover { background: #2b3038; border-color: var(--module-color); }
-.home-art { background-size: cover; background-position: center; border-bottom: 3px solid var(--module-color); }
-.home-camera .home-art { background-image: url('./assets/home/camera.png'); }
-.home-input .home-art { background-image: url('./assets/home/input.png'); }
+.home-path, .home-history select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-history select { width: 100%; appearance: auto; box-shadow: none; }
+.home-history select::picker(select) { appearance: auto; }
+.home-history select:disabled { opacity: .6; }
+.home-browse { padding-inline: 1.3em; border-color: #79e5f1; }
+.home-browse:enabled:hover { background: #113855; }
+.home-modules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 2.3vw, 38px);
+}
+button.home-module {
+  --module-ink: #40e5fc;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--module-ink);
+  text-align: left;
+}
+.home-module.home-input { --module-ink: #89f2cb; }
+.home-art {
+  display: block;
+  aspect-ratio:820 / 515;
+  background: center / contain no-repeat;
+  mask-image: linear-gradient(to bottom, transparent, black 4%, black 96%, transparent),
+    linear-gradient(to right, transparent, black 3%, black 97%, transparent);
+  mask-composite: intersect;
+}
+.home-camera .home-art { background-image: url('./assets/home/camera-blueprint.png'); }
+.home-input .home-art { background-image: url('./assets/home/input-blueprint.png'); }
 .home-module-footer {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: clamp(14px, 1.9vw, 28px) clamp(12px, 1.6vw, 26px);
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  min-width: 0;
+  padding: .52em .72em;
+  background: #05283b;
+  border: 2px solid currentColor;
+  border-radius: 9px;
+  font-size: 2.25rem;
+  line-height: 1.2;
+  font-weight: 650;
 }
-.home-module-name, .home-action, .home-game button { display: inline-flex; align-items: center; gap: .55em; }
-.home-module-name { font-size: clamp(20px, 2.2vw, 36px); font-weight: 650; }
-.home-module-name svg { width: 1.15em; height: 1.15em; color: var(--module-color); }
-.home-action {
-  background: var(--module-button); border-radius: 5px; padding: .6em .9em;
-  font-size: clamp(13px, 1.2vw, 20px); font-weight: 600; color: white;
+.home-input .home-module-footer { background: #092f34; }
+.home-module-footer .ui-icon {
+  box-sizing: content-box;
+  width: 1.24em;
+  height: 1.24em;
+  padding-right: .5em;
+  border-right: 1px solid currentColor;
 }
-.home-workspace, .home-game { display: flex; flex-direction: column; justify-content: center; padding: clamp(16px, 2vw, 32px); }
-.home-layout h2 { margin: 0; line-height: 1.25; font-size: clamp(18px, 1.7vw, 28px); font-weight: 650; }
-.home-workspace-row { display: flex; align-items: center; gap: clamp(7px, 1vw, 15px); margin-top: clamp(12px, 1.4vw, 22px); }
-.home-workspace-row > svg { flex: none; width: 1.6em; height: 1.6em; color: #e3b963; }
-.home-selected { font-size: clamp(15px, 1.45vw, 23px); font-weight: 600; }
-.home-path, .home-selected { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home-path { margin-top: 12px; padding-top: 10px; border-top: 1px solid #3c424a; color: #bec5cf; font-size: clamp(12px, 1.05vw, 17px); }
-.home-history, .home-browse, .home-game button {
-  border: 1px solid #747e8a; border-radius: 5px; color: inherit; background: #252a31;
-  font-size: clamp(13px, 1.13vw, 18px); min-height: 32px;
+.home-arrow { margin-left: auto; color: #ecfaff; font-weight: 400; }
+.home-module:enabled:hover .home-module-footer,
+.home-module:focus-visible .home-module-footer {
+  background: color-mix(in srgb, var(--module-ink) 20%, #05283b);
 }
-.home-browse, .home-game button { padding: .36em 1em; }
-.home-history { position: relative; display: grid; place-items: center; flex: none; width: 34px; }
-.home-history select { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 0; border: 0; background: transparent; box-shadow: none; }
-.home-history select::picker-icon { display: none; }
-.home-history select::picker(select) { min-width: 240px; max-width: min(600px, 90vw); font-size: 14px; }
-.home-history option { font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
-.home-history:has(:disabled) { opacity: .4; }
-.home-browse:hover, .home-game button:hover, .home-history:has(select:enabled:hover) { background: #373f49; }
-.home-game {
-  gap: clamp(12px, 1.4vw, 24px); align-items: flex-start;
-  background: linear-gradient(90deg, #20252c 2%, rgba(32,37,44,.94) 25%, transparent 64%),
-    url('./assets/home/voxelibre.png') right center / cover;
+.home-layout :is(button, select):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@container (max-width: 60rem) {
+  .home-workspace { grid-template-columns: minmax(0, 1fr) auto; }
+  .home-current { grid-column: 1 / -1; }
 }
-.home-game h2 { font-size: clamp(24px, 2.55vw, 40px); }
-@media (max-width: 760px) {
-  .home-layout { height: auto; grid-template-rows: auto auto auto; }
-  .home-modules, .home-utilities { grid-template-columns: 1fr; }
-  .home-art { min-height: 170px; }
-  .home-game { min-height: 145px; }
+@container (max-width: 41rem) {
+  .home-modules { grid-template-columns: minmax(0, 1fr); }
+  .home-art { aspect-ratio: 820 / 515; }
 }

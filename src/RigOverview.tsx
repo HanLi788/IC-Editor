@@ -4,7 +4,7 @@ import {flushRangeEdits} from './rangeDrafts';
 import {flushDocumentEdits} from './documentEdits.mjs';
 import {rigSpace} from './pipelineViewModel.mjs';
 import {stageLabels} from './pipelineModel.mjs';
-import {rangeChannels,rangeError} from './rangeChannels.mjs';
+import {rangeChannels,rangeError,channelLimits} from './rangeChannels.mjs';
 import {t} from './i18n';
 import Fields from './Fields';
 import MountSlots from './MountSlots';
@@ -19,7 +19,7 @@ import AssetEvents from './AssetEvents';
 const defaultLabels=new Map(rangeChannels.map(([key,label])=>[key,label] as const));
 const primary=['Distance','FOV','AspectRatio','AnchorLocOffset','RotationPitch','RotationYaw','RotationRoll'];
 
-function RigDefaults({value,references,onField,onTransform}:any){
+function RigDefaults({value,references,onField,onTransform,previewNumber}:any){
  const control=(key:string)=>{
   if(!Object.hasOwn(value,key))return null;
   const current=value[key],name='Defaults.'+key;
@@ -30,9 +30,9 @@ function RigDefaults({value,references,onField,onTransform}:any){
    if(['Distance','FOV','OrthoWidth'].includes(key))return rangeError(key,n,n);
    return '';
   }
-  return key==='AnchorLocOffset'?<VectorInput name={name} value={current} onChange={update}/>:
-    key==='AspectRatio'?<RatioInput name={name} value={current} onChange={update}/>:
-    <NumericInput single name={name} value={{Value:current}} validate={validate} onChange={(v:any)=>update(v.Value)}/>;
+  return key==='AnchorLocOffset'?<VectorInput previewParts={['Defaults',key]} name={name} value={current} onChange={update}/>:
+    key==='AspectRatio'?<RatioInput previewParts={['Defaults',key]} name={name} value={current} onChange={update}/>:
+    <NumericInput unit={key==='Distance'?'cm':key==='FOV'||key.startsWith('Rotation')?'°':undefined} {...(['Distance','FOV','OrthoWidth'].includes(key)?channelLimits(key):{})} single previewParts={['FOV','Distance'].includes(key)?undefined:['Defaults',key]} name={name} value={{Value:current}} validate={validate} onPreview={['Distance','FOV'].includes(key)?previewNumber:undefined} onChange={(v:any)=>update(v.Value)}/>;
  };
  const setReference=(key:string,reference:string)=>onTransform((rig:any)=>({...rig,
   DefaultReferences:{...rig.DefaultReferences,[key]:reference}
@@ -52,17 +52,17 @@ function RigDefaults({value,references,onField,onTransform}:any){
  </details>;
 }
 
-function RigForm({value,assets,onNavigate,onField,onTransform,inputCatalog,eventPaths,space,pipeline}:any){
+function RigForm({value,assets,onNavigate,onField,onTransform,inputCatalog,eventPaths,space,pipeline,previewNumber}:any){
  const flow=pipeline?.data?.Flow,disabled=pipeline?.data?.Disabled;
  const stages=[...new Set<string>([...(Array.isArray(flow)?flow:[]),...(Array.isArray(disabled)?disabled:[]),...Object.keys(value.Processors||{})])].filter(k=>Object.hasOwn(value.Processors||{},k));
  const other=Object.fromEntries(Object.entries(value).filter(([k])=>!['Name','Description','Defaults','DefaultReferences','Ranges','Processors','Pipelines','SchemaVersion'].includes(k)));
  if(eventPaths)delete other.Events;
  const controls={assets,onNavigate,onField,onTransform,inputCatalog,assetType:'Rig',rigSpace:space};
- const metadata=(key:'Name'|'Description')=><div className="rig-property"><span>{t(key==='Name'?'名称':'描述')}</span><MetadataInput name={key} value={value[key]} validate={(text:string)=>key==='Name'&&!text.trim()?'名称不能为空':''} onChange={(text:string)=>onField([key],text,value[key])}/></div>;
+ const metadata=(key:'Name'|'Description')=><div className="rig-property"><span>{t(key==='Name'?'名称':'描述')}</span><MetadataInput previewParts={[key]} name={key} value={value[key]} validate={(text:string)=>key==='Name'&&!text.trim()?'名称不能为空':''} onChange={(text:string)=>onField([key],text,value[key])}/></div>;
  return <DoubleClickAssetNavigation.Provider value={true}><div className="asset-form-scroll rig-sheet-scroll"><div className="rig-sheet">
   <div className="rig-property-grid">{metadata('Name')}{metadata('Description')}</div>
   {eventPaths&&<AssetEvents paths={eventPaths} events={value.Events} rigSpace={space} onTransform={onTransform}/>}
-  {value.Defaults&&<RigDefaults value={value.Defaults} references={value.DefaultReferences} onField={onField} onTransform={onTransform}/>}
+  {value.Defaults&&<RigDefaults previewNumber={previewNumber} value={value.Defaults} references={value.DefaultReferences} onField={onField} onTransform={onTransform}/>}
   {!!Object.keys(other).length&&<div className="rig-sheet-group"><Fields {...controls} value={other}/></div>}
   <details open className="rig-sheet-group"><summary>{t('资产引用')}</summary>
    <MountSlots path="Ranges" type="Range" title="范围" value={value.Ranges||[]} assets={assets} onNavigate={onNavigate} onChange={(next:any)=>onField(['Ranges'],next,value.Ranges)}/>

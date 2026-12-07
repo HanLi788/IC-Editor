@@ -1,7 +1,7 @@
 import packageInfo from '../package.json';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {flushDocumentEdits} from './documentEdits.mjs';
-import {flushRangeEdits} from './rangeDrafts';
+import {flushRangeEdits,flushWheelEdits} from './rangeDrafts';
 import {t,tt,useLanguage,setLanguage} from './i18n';
 import {distinguishingDirectory} from './assetPaths.mjs';
 import {Snapshot,filename} from './types';
@@ -16,6 +16,7 @@ import HomeScreen from './HomeScreen';
 import WorkspaceLoading from './WorkspaceLoading';
 import {applyFonts} from './fonts';
 import {processorPipeline} from './pipelineViewModel.mjs';
+import type {WheelSettings} from './WheelSettings';
 const api=window.cameraEditor;
 function requireClosedField(){if(document.querySelector('.field-dialog'))throw Error('\u8bf7\u5148\u786e\u8ba4\u6216\u53d6\u6d88\u5f53\u524d\u5b57\u6bb5\u7f16\u8f91');}
 const errorText=(e:any)=>String(e?.message||e).replace(/^Error invoking remote method '[^']+': Error: /,'');
@@ -24,11 +25,13 @@ export default function App(){
  const [project,setProject]=useState<Snapshot|null>(null),[session,setSession]=useState<any>({docs:[],busy:false}),[meta,setMeta]=useState<any>({file:'',tabs:[],rig:'',processor:''});
  const [home,setHome]=useState(false);
  const inputMode=project?.module==='input';
+ const cameraSystem=meta.cameraSystem==='post'?'post':'gameplay';
+ const postMode=!inputMode&&meta.kind==='main'&&cameraSystem==='post';
  const [loaded,setLoaded]=useState(false),[recent,setRecent]=useState<string[]>([]),[dir,setDir]=useState('Assets'),[locate,setLocate]=useState<any>(null);
  const [showPipelineAssets,setShowPipelineAssets]=useState(false);
+ const [wheelSettings,setWheelSettings]=useState<WheelSettings>({});
  const [windowMenu,setWindowMenu]=useState<MenuEntry[]>([]);
  const [workspaceLoading,setWorkspaceLoading]=useState(false);
- const [gameState,setGameState]=useState<'ready'|'starting'|'running'>('ready');
  const [left,setLeft]=useState(230),[bottom,setBottom]=useState(240),[sidebarHidden,setSidebarHidden]=useState(false),[browserHidden,setBrowserHidden]=useState(false);
  const [viewport,setViewport]=useState({width:innerWidth,height:innerHeight}),[compactDirectoryOpen,setCompactDirectoryOpen]=useState(false);
  const directoryVisible=!sidebarHidden&&(viewport.width>=1200||compactDirectoryOpen);
@@ -41,28 +44,38 @@ export default function App(){
   if(e.type==='flush-fields'){window.dispatchEvent(new Event('flush-graph-views'));Promise.resolve().then(()=>{requireClosedField();return flushRangeEdits();}).then(()=>flushDocumentEdits()).then(()=>api.flushed(e.payload),err=>api.flushed(e.payload,errorText(err)));}
   if(e.type==='language')setLanguage(e.payload);
   if(e.type==='show-pipeline-assets')setShowPipelineAssets(e.payload===true);
+  if(e.type==='wheel-settings')setWheelSettings(e.payload);
   if(e.type==='window-menu')setWindowMenu(e.payload);
   if(e.type==='fonts')applyFonts(e.payload);
   if(e.type==='workspace-loading')setWorkspaceLoading(e.payload);
-  if(e.type==='game-state')setGameState(e.payload);
   if(e.type==='project'){setProject(e.payload);setIssues(e.payload.issues);}
   if(e.type==='project-patch'){setProject(previous=>{if(!previous)return previous;const changes=new Map(e.payload.assets.map((a:any)=>[a.path,a]));return {...previous,...e.payload,assets:previous.assets.map(a=>(changes.get(a.path)||a) as any)};});setIssues(e.payload.issues);}
   if(e.type==='session')setSession(e.payload);if(e.type==='window-meta')setMeta(e.payload);
   if(e.type==='locate'){setBrowserHidden(false);setDir(e.payload.split('/').slice(0,-1).join('/'));setLocate({path:e.payload});setMessage('已在内容浏览器中定位');}
   if(e.type==='error')report(e.payload);if(e.type==='command'&&(!latest.current.workspaceLoading||e.payload==='quit'))commands.current[e.payload]?.();
- });api.bootstrap().then((s:any)=>{applyFonts(s.settings.fonts);setGameState(s.gameState||'ready');setWindowMenu(s.menu);setShowPipelineAssets(s.settings.showPipelineAssets===true);setProject(s.project);setWorkspaceLoading(s.workspaceLoading===true);setSession(s.session);setMeta(s.meta);setLanguage(s.settings.language==='en'?'en':'zh');setRecent(s.settings.recent||[]);setLeft(s.settings.layout?.left||230);setBottom(s.settings.layout?.bottom||240);setSidebarHidden(s.settings.layout?.sidebarHidden===true);setBrowserHidden(s.settings.layout?.browserHidden===true);setIssues(s.project?.issues||[]);setLoaded(true);}).catch(report);return remove;},[]);
+ });api.bootstrap().then((s:any)=>{applyFonts(s.settings.fonts);setWindowMenu(s.menu);setShowPipelineAssets(s.settings.showPipelineAssets===true);setWheelSettings(s.settings.wheelSettings||{});setProject(s.project);setWorkspaceLoading(s.workspaceLoading===true);setSession(s.session);setMeta(s.meta);setLanguage(s.settings.language==='en'?'en':'zh');setRecent(s.settings.recent||[]);setLeft(s.settings.layout?.left||230);setBottom(s.settings.layout?.bottom||240);setSidebarHidden(s.settings.layout?.sidebarHidden===true);setBrowserHidden(s.settings.layout?.browserHidden===true);setIssues(s.project?.issues||[]);setLoaded(true);}).catch(report);return remove;},[]);
  useEffect(()=>{const resize=()=>{setViewport({width:innerWidth,height:innerHeight});if(innerWidth>=1200)setCompactDirectoryOpen(false);};window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
  useEffect(()=>{document.querySelector('.file-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});},[meta.file]);
- useEffect(()=>{if(!['保存完成，待游戏导入','JSON 已保存，日志待重试'].includes(message))return;const states=session.docs.map((d:any)=>d.sync);if(states.some((s:any)=>s?.canRetry))return;setMessage(states.some((s:any)=>s?.status==='queued')?'保存完成，待游戏导入':states.some((s:any)=>s?.status==='applied')?'保存完成，游戏已导入':'保存完成');},[session,message]);
+ useEffect(()=>{if(meta.kind==='main'){setDir(postMode?'Assets/PostProcessingSystem':'Assets');setLocate(null);}},[meta.kind,project?.workspaceRoot,inputMode,postMode]);
  const assetView=useRef(draftAssetView());
  const assets=useMemo(()=>assetView.current(project?.assets||[],session.docs),[project?.assets,session.docs]);
  const pipeline=useMemo(()=>processorPipeline(assets,meta.rig),[assets,meta.rig]);
- const scope=inputMode?assets.find(a=>a.path===meta.file)?.refs.map(r=>r.path):meta.file===meta.rig?pipeline.rig?.refs?.map((ref:any)=>ref.path):null;
+ const scope=inputMode||postMode?assets.find(a=>a.path===meta.file)?.refs.map(r=>r.path):meta.file===meta.rig?pipeline.rig?.refs?.map((ref:any)=>ref.path):null;
  const doc=session.docs.find((d:any)=>d.path===meta.file),asset=assets.find(a=>a.path===meta.file),dirtyCount=session.docs.filter((d:any)=>d.dirty).length,disabled=busy||session.busy;
  const open=(path:string)=>send((async()=>{requireClosedField();await flushRangeEdits(meta.file||undefined);await flushDocumentEdits(meta.file||undefined);await api.openFile({path});})());
  const selectTab=(path:string)=>send((async()=>{requireClosedField();await flushRangeEdits(meta.file);await flushDocumentEdits(meta.file);await api.selectTab(path);})());
  const closeTab=(path:string)=>send((async()=>{requireClosedField();await flushRangeEdits(path);await flushDocumentEdits(path);await api.closeTab(path);})());
- async function save(all=false){requireClosedField();if(all)await api.flushEditors();const path=latest.current.meta.file;await flushRangeEdits(all?undefined:path);await flushDocumentEdits(all?undefined:path);const current=await api.sessionState();const docs=current.docs.filter((d:any)=>(d.dirty||d.sync?.canRetry)&&(all||d.path===path||d.editOrigins?.includes(path)));if(!docs.length)return;const result=await api.saveSession({paths:docs.map((d:any)=>d.path),versions:Object.fromEntries(docs.map((d:any)=>[d.path,d.version]))});setMessage(project?.inputLive?'已提交输入修改，在游戏中按左 Ctrl+I 导入':result.sync?.failed?'JSON 已保存，日志待重试':result.sync?.queued?'保存完成，待游戏导入':'保存完成');}
+ async function switchCameraSystem(next:string){
+  requireClosedField();
+  await flushRangeEdits(meta.file||undefined);
+  await flushDocumentEdits(meta.file||undefined);
+  await api.setCameraSystem(next);
+ }
+ async function save(all=false){requireClosedField();if(all)await api.flushEditors();const path=latest.current.meta.file;await flushRangeEdits(all?undefined:path);await flushDocumentEdits(all?undefined:path);const current=await api.sessionState();const docs=current.docs.filter((d:any)=>(d.dirty||d.sync?.canRetry)&&(all||d.path===path||d.editOrigins?.includes(path)));if(!docs.length)return;const result=await api.saveSession({paths:docs.map((d:any)=>d.path),versions:Object.fromEntries(docs.map((d:any)=>[d.path,d.version]))});
+  const saved=project?.inputLive?'已提交输入修改，在游戏中按左 Ctrl+I 导入':'保存完成';
+  const note=result.viewStatus==='published'?'相机视图已同步':result.viewStatus==='rejected'?'游戏拒绝同步相机视图':result.viewStatus?'相机视图未收到游戏确认':'';
+  setMessage(note?[t(saved),t(note),result.viewError].filter(Boolean).join(' · '):saved);
+ }
  async function switchInputSaveMode(enabled:boolean){
   requireClosedField();
   await flushRangeEdits();
@@ -84,12 +97,17 @@ export default function App(){
   setHome(false);
   setRecent(previous=>[p.workspaceRoot,...previous.filter(item=>item!==p.workspaceRoot)].slice(0,8));
   setProject(p);
-  setDir('Assets');
+  setDir(p.module!=='input'&&latest.current.meta.cameraSystem==='post'?'Assets/PostProcessingSystem':'Assets');
   setLocate(null);
   setMessage('工作区已打开');
  }
  const toggle=(field:'sidebarHidden'|'browserHidden')=>{const hidden=field==='sidebarHidden'?latest.current.directoryVisible:!latest.current[field];if(field==='sidebarHidden'){setSidebarHidden(hidden);setCompactDirectoryOpen(!hidden&&innerWidth<1200);}else setBrowserHidden(hidden);send(api.preferences({layout:{[field]:hidden}}));};
- commands.current={quit:()=>perform(async()=>{requireClosedField();window.dispatchEvent(new Event('flush-graph-views'));await flushRangeEdits();await flushDocumentEdits();await api.finishClose();}),open:()=>perform(()=>!project||home?selectWorkspace():chooseProject()),save:()=>perform(()=>save()),'save-all':()=>perform(()=>save(true)),undo:()=>!disabled&&meta.file&&send(api.history(meta.file,false)),redo:()=>!disabled&&meta.file&&send(api.history(meta.file,true)),validate:()=>perform(validate),'toggle-sidebar':()=>toggle('sidebarHidden'),'toggle-browser':()=>toggle('browserHidden'),'reset-layout':()=>{setLeft(230);setBottom(240);setSidebarHidden(false);setBrowserHidden(false);setCompactDirectoryOpen(false);send(api.preferences({layout:{left:230,bottom:240,sidebarHidden:false,browserHidden:false}}));},'close-tab':()=>meta.file&&closeTab(meta.file)};
+ async function history(redo:boolean){
+  if(disabled||!meta.file)return;
+  await flushWheelEdits(meta.file);await flushDocumentEdits(meta.file);
+  return api.history(meta.file,redo);
+ }
+ commands.current={quit:()=>perform(async()=>{requireClosedField();window.dispatchEvent(new Event('flush-graph-views'));await flushRangeEdits();await flushDocumentEdits();await api.finishClose();}),open:()=>perform(()=>!project||home?selectWorkspace():chooseProject()),save:()=>perform(()=>save()),'save-all':()=>perform(()=>save(true)),undo:()=>send(history(false)),redo:()=>send(history(true)),validate:()=>perform(validate),'toggle-sidebar':()=>toggle('sidebarHidden'),'toggle-browser':()=>toggle('browserHidden'),'reset-layout':()=>{setLeft(230);setBottom(240);setSidebarHidden(false);setBrowserHidden(false);setCompactDirectoryOpen(false);send(api.preferences({layout:{left:230,bottom:240,sidebarHidden:false,browserHidden:false}}));},'close-tab':()=>meta.file&&closeTab(meta.file)};
  useEffect(()=>{
   if(meta.kind!=='asset')return;
   const shortcut=(event:KeyboardEvent)=>{
@@ -113,8 +131,9 @@ export default function App(){
  const goHome=()=>perform(async()=>{const prefs=await api.home();setRecent(prefs.recent||[]);setHome(true);setShowIssues(false);setReferences('');setTabMenu(null);});
  const chrome=<WindowChrome onHome={project&&!home&&meta.kind==='main'?goHome:undefined} title={windowTitle} menu={windowMenu} disabled={workspaceLoading} onError={report}/>;
  if(!loaded)return <>{chrome}{!error&&<WorkspaceLoading/>}{errors}</>;
- const fileTabs=<div className="file-tabs" role="tablist" aria-label={t('文件标签页')}>{meta.tabs.map((tab:any)=>{const d=session.docs.find((d:any)=>d.path===tab.path),a=assets.find(a=>a.path===tab.path);return <div key={tab.path} className={'file-tab '+(tab.pinned?'pinned ':'')+(meta.file===tab.path?'active':'')}><button role="tab" aria-selected={meta.file===tab.path} aria-label={tab.path} title={tab.path} onClick={()=>selectTab(tab.path)} onContextMenu={e=>{if(meta.kind==='asset')return;e.preventDefault();setTabMenu({path:tab.path,left:Math.max(8,Math.min(innerWidth-180,e.clientX)),top:Math.max(8,Math.min(innerHeight-180,e.clientY))});}}><Icon name={assetIcons[a?.type]||'file'} className={'type-'+a?.type}/>{filename(tab.path)} {distinguishingDirectory(tab.path,meta.tabs)}{d?.dirty&&<span className="dirty-dot" title={t('未保存')}>●</span>}{d?.conflict&&<Icon name="warning" size={12}/>}{d?.sync?.canRetry&&<span title={d.sync.error||t('保存失败')}><Icon name="warning" size={12}/></span>}</button>{tab.pinned?<span className="pinned-tab" title={t('固定标签')}><Icon name="pin" size={13}/></span>:<IconButton className="file-tab-close" icon="close" label={t('关闭标签 ')+tab.path} onClick={()=>closeTab(tab.path)}/>}</div>;})}</div>;
- const documentPanels=project&&<div className="document-panels">{meta.tabs.map((tab:any)=><AssetDocument onReferences={setReferences} showPipelineAssets={showPipelineAssets} key={tab.path} tab={tab} navigation={meta} active={meta.file===tab.path} doc={session.docs.find((d:any)=>d.path===tab.path)} assets={assets} effectCatalog={project.effectCatalog} inputCatalog={project.inputCatalog} inputLive={project.inputLive} open={open} report={report} session={session} workspace={project.workspaceRoot}/>)}</div>;
+ const visibleTabs=meta.kind==='main'&&!inputMode?meta.tabs.filter((tab:any)=>(tab.cameraSystem||'gameplay')===cameraSystem):meta.tabs;
+ const fileTabs=<div className="file-tabs" role="tablist" aria-label={t('文件标签页')}>{visibleTabs.map((tab:any)=>{const d=session.docs.find((d:any)=>d.path===tab.path),a=assets.find(a=>a.path===tab.path);return <div key={tab.path} className={'file-tab '+(tab.pinned?'pinned ':'')+(meta.file===tab.path?'active':'')}><button role="tab" aria-selected={meta.file===tab.path} aria-label={tab.path} title={tab.path} onClick={()=>selectTab(tab.path)} onContextMenu={e=>{if(meta.kind==='asset')return;e.preventDefault();setTabMenu({path:tab.path,left:Math.max(8,Math.min(innerWidth-180,e.clientX)),top:Math.max(8,Math.min(innerHeight-180,e.clientY))});}}><Icon name={assetIcons[a?.type]||'file'} className={'type-'+a?.type}/>{filename(tab.path)} {distinguishingDirectory(tab.path,visibleTabs)}{d?.dirty&&<span className="dirty-dot" title={t('未保存')}>●</span>}{d?.conflict&&<Icon name="warning" size={12}/>}{d?.sync?.canRetry&&<span title={d.sync.error||t('再次保存可重试视图同步')}><Icon name="warning" size={12}/></span>}</button>{tab.pinned?<span className="pinned-tab" title={t('固定标签')}><Icon name="pin" size={13}/></span>:<IconButton className="file-tab-close" icon="close" label={t('关闭标签 ')+tab.path} onClick={()=>closeTab(tab.path)}/>}</div>;})}</div>;
+ const documentPanels=project&&<div className="document-panels" hidden={!meta.file}>{meta.tabs.map((tab:any)=><AssetDocument onReferences={setReferences} showPipelineAssets={showPipelineAssets} wheelSettings={wheelSettings} key={tab.path} tab={tab} navigation={meta} active={meta.file===tab.path} doc={session.docs.find((d:any)=>d.path===tab.path)} assets={assets} effectCatalog={project.effectCatalog} inputCatalog={project.inputCatalog} inputLive={project.inputLive} open={open} report={report} session={session} workspace={project.workspaceRoot} module={project.module||'camera'}/>)}</div>;
  if(project&&meta.kind==='asset')return <>{chrome}<div className="app-shell asset-workbench standalone-editor">
   <header className="toolbar"><Icon name={assetIcons[asset?.type]||'file'}/><strong title={meta.file}>{filename(meta.file)}</strong>
   <button disabled={disabled||!doc} onClick={()=>perform(()=>save())}>{t('保存')}</button>
@@ -123,21 +142,25 @@ export default function App(){
   <div className="spacer"/>{doc?.dirty?t('未保存'):t('全部已保存')}</header>
   {fileTabs}{documentPanels}<footer className="statusbar" role="status">{t(message)}</footer>{errors}</div></>;
  if(!project||home)return <>{chrome}<main className="home-screen" inert={workspaceLoading} aria-hidden={workspaceLoading||undefined}>
-  <HomeScreen recent={recent} disabled={disabled} gameState={gameState}
+  <HomeScreen recent={recent} disabled={disabled}
    onEnter={module=>perform(()=>chooseProject(module,recent[0]))}
-   onSelect={root=>perform(()=>selectWorkspace(root))}
-   onLaunch={()=>send(api.launchGame())}/>
+   onSelect={root=>perform(()=>selectWorkspace(root))}/>
   {errors}
  </main>{workspaceLoading&&<WorkspaceLoading/>}</>;
  return <>{chrome}<div className="app-shell asset-workbench" inert={workspaceLoading} aria-hidden={workspaceLoading||undefined}>
   <header className="toolbar"><IconButton icon="sidebar" label={t(directoryVisible?'隐藏目录':'显示目录')} onClick={()=>toggle('sidebarHidden')}/><div className="app-brand"><Icon name="camera" size={23}/><b>{packageInfo.productName}{inputMode?' / '+t('输入系统'):''}</b></div><button onClick={()=>perform(()=>chooseProject())}><Icon name="folder"/>{t('打开工作区')}</button><div className="toolbar-divider"/><button disabled={disabled||!doc} onClick={()=>perform(()=>save())}><Icon name="save"/>{t('保存')}</button><button disabled={disabled||!session.docs.length} onClick={()=>perform(()=>save(true))}><Icon name="saveAll"/>{t('全部保存')}</button><IconButton icon="undo" label={t('撤销')} disabled={disabled||!doc?.canUndo} onClick={()=>send(api.history(meta.file,false))}/><IconButton icon="redo" label={t('重做')} disabled={disabled||!doc?.canRedo} onClick={()=>send(api.history(meta.file,true))}/><div className="spacer"/>
    {inputMode?<select aria-label={t('输入保存模式')} disabled={disabled} value={project.inputLive?'game':'offline'} onChange={e=>{const enabled=e.target.value==='game';void perform(()=>switchInputSaveMode(enabled));}}>
     <option value="offline">{t('离线保存')}</option><option value="game">{t('游戏会话')}</option>
-   </select>:<RigSelector assets={assets} rig={pipeline.rig} onRig={open}/>}
+   </select>:<div className="camera-toolbar-context">
+    <label><span>{t('系统')}</span><select aria-label={t('相机子系统')} value={cameraSystem} disabled={disabled} onChange={e=>{const next=e.target.value;void perform(()=>switchCameraSystem(next));}}>
+     <option value="gameplay">{t('玩法相机')}</option><option value="post">{t('后处理')}</option>
+    </select></label>
+    <div hidden={postMode}><RigSelector assets={assets} rig={pipeline.rig} onRig={open}/></div>
+   </div>}
    <button className="validate-button" onClick={()=>perform(validate)} disabled={disabled}><Icon name="check"/>{t('校验项目')} <kbd>F7</kbd></button></header>
   <div className="asset-workbench-body" style={{gridTemplateColumns:`${directoryVisible?left:0}px ${directoryVisible?5:0}px minmax(0,1fr)`}}><div className="folder-host" hidden={!directoryVisible}><DirectoryTree project={project} dir={dir} locate={locate} onSelect={setDir}/></div><div hidden={!directoryVisible} className="resize-handle vertical directory-resize" role="separator" aria-label={t('调整目录宽度')} aria-orientation="vertical" aria-valuenow={left} tabIndex={0} onKeyDown={e=>resizeKey(e,'left')} onPointerDown={e=>resize(e,'left')}/><main className="asset-workbench-main" style={{gridTemplateRows:`minmax(200px,1fr) ${browserHidden?'0px 0px':`5px ${Math.max(150,Math.min(bottom,viewport.height-300))}px`}`}}>
    <section className="document-workspace" aria-label={t('资产详情')}>{fileTabs}
-    {meta.file?documentPanels:<div className="workbench-start"><Icon name={inputMode?"input":"camera"} size={48}/></div>}
+    {documentPanels}{!meta.file&&<div className="workbench-start"><Icon name={inputMode?"input":"camera"} size={48}/></div>}
    </section>
    <div hidden={browserHidden} className="resize-handle horizontal browser-resize" role="separator" aria-label={t('调整内容浏览器高度')} aria-orientation="horizontal" aria-valuenow={bottom} tabIndex={0} onKeyDown={e=>resizeKey(e,'bottom')} onPointerDown={e=>resize(e,'bottom')}/><div className="browser-host" hidden={browserHidden}><ContentBrowser project={{...project,assets}} dir={project.directories.includes(dir)?dir:'Assets'} onSelect={setDir} onOpen={open} locate={locate} docs={session.docs} scope={scope} onReferences={setReferences}/></div>
   </main></div>

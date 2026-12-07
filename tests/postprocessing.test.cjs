@@ -4,7 +4,7 @@ let project,labels;
 before(async()=>{project=await fixture();labels=await import('../src/postProcessingLabels.mjs');});
 const post='Assets/PostProcessingSystem/Add/Actor/Characters/LuaPlayer/Movement/ViewpointVelocity/MovementSpeed.numEffect';
 test('three framework manifests and all independent post asset types are recognized',async()=>{
- const s=await project.snapshot();for(const kind of ['Share','Camera','PostProcessing','MapInput','AreaInput','Filter','NumEffect'])assert.ok(s.assets.some(a=>a.type===kind),kind);assert.deepEqual((await project.validate()).issues,[]);assert.ok(s.effectCatalog.postObjects.some(o=>o.name==='Actor'));
+ const s=await project.snapshot();for(const kind of ['Share','Camera','PostProcessing','MapInput','AreaInput','Filter','NumEffect'])assert.ok(s.assets.some(a=>a.type===kind),kind);assert.deepEqual((await project.validate()).issues,[]);assert.ok(s.effectCatalog.branches.some(b=>b.name==='CameraViewpoint'));
 });
 test('numeric effects save current source/domain/smoothing and reject obsolete event fields',async()=>{
  const doc=await project.read(post),data=JSON.parse(doc.text);data.Domain='[0,1000]';data.Outputs={ExposureCompensation:{Range:'{2}'}};data.SmoothTime=.2;
@@ -22,12 +22,18 @@ test('filter creation and deletion update the root mount without generated plans
 });
 test('all Lua postprocessing channels have bilingual labels and dedicated group icons; search accepts either language and native names',async()=>{
  const channels=(await project.snapshot()).effectCatalog.postProcessing;
+ const {postChannelHelp,postChannelSummary}=await import('../src/postChannelHelp.mjs');
  for(const c of channels){
   const base=c.component?c.name.slice(0,-c.component.length):c.name;
   assert.ok(labels.postFields[base],base);assert.ok(labels.postGroups[c.group],c.group);
   assert.match(labels.postChannelLabel(c,'zh'),/[\u3400-\u9fff]/,c.name);
   assert.doesNotMatch(labels.postChannelLabel(c,'en'),/[\u3400-\u9fff]/,c.name);
   assert.equal(labels.matchesPostChannel(c,c.native),true);
+  assert.match(postChannelHelp(c,'zh'),/[\u3400-\u9fff]/,c.name);
+  assert.doesNotMatch(postChannelHelp(c,'zh'),/将工作区通道/,c.name);
+  assert.doesNotMatch(postChannelHelp(c,'en'),/[\u3400-\u9fff]|Writes the workspace channel/,c.name);
+  assert.match(postChannelSummary(c,'zh'),/[\u3400-\u9fff]/,c.name);
+  assert.doesNotMatch(postChannelSummary(c,'en'),/[\u3400-\u9fff]|Writes the workspace channel/,c.name);
  }
  const groups=[...new Set(channels.map(c=>c.group))],icons=groups.map(labels.postGroupIcon);
  assert.equal(new Set(icons).size,groups.length);assert.ok(!icons.includes('folder'));

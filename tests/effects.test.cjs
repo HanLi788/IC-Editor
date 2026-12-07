@@ -78,19 +78,29 @@ test('shared domain and dotted output edits preserve undo and save through Docum
 });
 
 test('registry is read from workspace Lua, validates declarations and refreshes source changes',async()=>{
- const file=path.join(project.root,'InterfaceRegistry/GameplayCameraSystem/InterfaceRegistry.lua'),original=await fs.readFile(file,'utf8');
- const before=await project.snapshot();assert.ok(before.effectCatalog.objects.find(o=>o.name==='Viewpoint').interfaces.some(i=>i.name==='IsMoving'));assert.equal(before.effectCatalog.channels.length,15);assert.ok(!before.effectCatalog.channels.includes('ExposureCompensation'));assert.deepEqual(before.effectCatalog.outputs.slice(0,3),['X','Y','Z'].map(component=>({name:'AnchorLocOffset.'+component,type:'Scalar',channel:'AnchorLocOffset',component})));
+ const file=path.join(project.workspaceRoot,'ObjectHostingSystem/ObjectHostingConfig.lua');
+ const original=await fs.readFile(file,'utf8');
+ const catalog=async()=>(await project.snapshot()).effectCatalog;
+ const before=await catalog();
+ assert.ok(before.branches.find(o=>o.name==='CameraViewpoint').interfaces.includes('IsMoving'));
+ assert.ok(!before.branches.some(o=>['CameraFrameworkDatabase','Viewpoint','Actor','CurrentTarget'].includes(o.name)));
+ assert.ok(before.filters.includes('CurrentTarget'));
+ assert.equal(before.channels.length,15);
+ assert.deepEqual(before.outputs.slice(0,3),['X','Y','Z'].map(component=>({name:'AnchorLocOffset.'+component,type:'Scalar',channel:'AnchorLocOffset',component})));
  try{
-  await fs.writeFile(file,original.replace('GetSpeedValue = {','CustomNumber = {bMemberFunction=false,ReturnType="number",Params={{Name="Gain",Type="number",Min=0,Max=2,Default=1}}},\n        GetSpeedValue = {'));
-  const changed=await project.snapshot();assert.notEqual(changed.snapshotRevision,before.snapshotRevision);assert.ok(changed.effectCatalog.objects.find(o=>o.name==='Viewpoint').interfaces.some(i=>i.name==='CustomNumber'));
-  await fs.writeFile(file,original.replace('Viewpoint = {','Typo = {'));assert.ok((await project.validate()).issues.some(i=>i.message.includes('Viewpoint')));
-  await fs.writeFile(file,original.replace('ReturnType = "number"','ReturnType = "string"'));assert.ok((await project.snapshot()).issues.some(i=>i.message.includes('number / boolean')));
+  await fs.writeFile(file,original.replace('IsMoving = true,','CustomScalar = true,'));
+  const after=await catalog();
+  assert.notEqual(before.revision,after.revision);
+  assert.ok(after.branches.find(b=>b.name==='CameraViewpoint').interfaces.includes('CustomScalar'));
+  assert.ok(!after.branches.find(o=>o.name==='CameraViewpoint').interfaces.includes('IsMoving'));
  }finally{await fs.writeFile(file,original);}
 });
-test('save enforces registered source, parameter schema and boolean domain including source edits',async()=>{
+test('save validates branch methods, instance filters and scalar parameters with workspace Lua',async()=>{
  const original=await project.read(effectPath);
- for(const change of [v=>v.Source.bMemberFunction=true,v=>v.Source.Interface='Typo',v=>v.Source.Object='Viewpoint.Child',v=>v.Source.Params=[1],v=>v.Source={Object:'Viewpoint',Interface:'GetVelocityComponentValue',Params:['Q']},v=>{v.Source={Object:'Viewpoint',Interface:'IsMoving',Params:[]};v.Domain='[0,1]';}]){
+ const invalid=[v=>v.Source.bMemberFunction=true,v=>v.Source.Interface='Typo',v=>v.Source.Branch='MissingBranch'];
+ invalid.push(v=>v.Source.Params=[{}],v=>v.Source.Filter='Unknown',v=>v.Source={Branch:'CameraFrameworkDatabase',Filter:'Unique',Interface:'PublishSavedDocuments',Params:[{}]});
+ for(const change of invalid){
   const data=JSON.parse(original.text);change(data);await assert.rejects(()=>project.save({...original,text:encode(data)}));assert.equal((await project.read(effectPath)).text,original.text);
  }
- const data=JSON.parse(original.text);data.Source={Object:'Viewpoint',Interface:'IsMoving',Params:[]};data.Domain='{0} or {1}';await project.save({...original,text:encode(data)});await project.save({...await project.read(effectPath),text:original.text});
+ const data=JSON.parse(original.text);data.Source={Branch:'CameraViewpoint',Filter:'#1',Interface:'IsMoving',Params:[]};data.Domain='{0} or {1}';await project.save({...original,text:encode(data)});await project.save({...await project.read(effectPath),text:original.text});
 });

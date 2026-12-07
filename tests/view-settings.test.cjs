@@ -3,7 +3,10 @@ const Fonts=require('../electron/fonts.cjs'),{graphView}=require('../electron/vi
 test('font preferences independently preserve installed family and italic selection',()=>{
  const installed=[...Fonts.families.chinese,...Fonts.families.western];let current=Fonts.defaults();
  current=Fonts.patchFonts(current,{chinese:{family:'SimSun',italic:true}},installed);current=Fonts.patchFonts(current,{western:{family:'Consolas',italic:false}},installed);
- assert.deepEqual(current,{chinese:{family:'SimSun',italic:true},western:{family:'Consolas',italic:false}});
+ assert.deepEqual(current,{size:12,chinese:{family:'SimSun',italic:true},western:{family:'Consolas',italic:false}});
+ assert.equal(Fonts.patchFonts(current,{size:18},installed).size,18);
+ assert.throws(()=>Fonts.patchFonts(current,{size:900},installed));
+ assert.equal(Fonts.normalizeFonts({size:'invalid'},installed).size,12);
  assert.throws(()=>Fonts.patchFonts(current,{western:{family:'unknown'}},installed));assert.throws(()=>Fonts.patchFonts(current,{chinese:{italic:'true'}},installed));
  assert.equal(Fonts.normalizeFonts(current,['Microsoft YaHei UI','Segoe UI']).chinese.family,'Microsoft YaHei UI');
  assert.deepEqual(Fonts.defaults().western,{family:'Cambria',italic:true});

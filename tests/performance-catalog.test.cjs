@@ -3,7 +3,7 @@ const {fixture}=require('./framework-fixture.cjs');
 let project,file,original;
 before(async()=>{project=await fixture();file=path.join(project.root,'GameplayCameraSystem/Adaptation/ActorPerformance.lua');original=await fs.readFile(file,'utf8');});
 test('performance choices come from the workspace mapping and refresh with source changes',async()=>{
- const before=await project.snapshot();assert.equal(before.effectCatalog.performanceTypes.length,11);assert.equal(before.effectCatalog.performanceTypeIssue,'');assert.ok(before.effectCatalog.performanceTypes.includes('PERFORMANCE_NPC'));assert.ok(before.effectCatalog.objects.length>0);
+ const before=await project.snapshot();assert.equal(before.effectCatalog.performanceTypes.length,11);assert.equal(before.effectCatalog.performanceTypeIssue,'');assert.ok(before.effectCatalog.performanceTypes.includes('PERFORMANCE_NPC'));assert.ok(before.effectCatalog.branches.length>0);
  try{
   const changed=original.replace('local PerformanceTypes = {','local PerformanceTypes = {\n [42]="PERFORMANCE_EDITOR_TEST",');await fs.writeFile(file,changed);
   const after=await project.snapshot();assert.notEqual(before.snapshotRevision,after.snapshotRevision);assert.ok(after.effectCatalog.performanceTypes.includes('PERFORMANCE_EDITOR_TEST'));assert.equal(after.effectCatalog.performanceTypes.at(-1),'PERFORMANCE_EDITOR_TEST');assert.deepEqual(after.issues,[]);
@@ -18,7 +18,7 @@ test('mapping reader ignores comments and example strings and de-duplicates actu
 });
 test('unavailable mapping has a separate readable issue and preserves other catalogs',async()=>{
  try{
-  await fs.writeFile(file,'return {}');const snapshot=await project.snapshot();assert.deepEqual(snapshot.effectCatalog.performanceTypes,[]);assert.match(snapshot.effectCatalog.performanceTypeIssue,/未找到/);assert.ok(snapshot.effectCatalog.objects.length>0);assert.equal(snapshot.effectCatalog.channels.length,15);assert.deepEqual(snapshot.issues,[]);
+  await fs.writeFile(file,'return {}');const snapshot=await project.snapshot();assert.deepEqual(snapshot.effectCatalog.performanceTypes,[]);assert.match(snapshot.effectCatalog.performanceTypeIssue,/未找到/);assert.ok(snapshot.effectCatalog.branches.length>0);assert.equal(snapshot.effectCatalog.channels.length,15);assert.deepEqual(snapshot.issues,[]);
  }finally{await fs.writeFile(file,original);}
  assert.equal((await project.snapshot()).effectCatalog.performanceTypes.length,11);
 });

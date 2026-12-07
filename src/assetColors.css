@@ -11,7 +11,7 @@
 .asset-card,.browser-tile:not(.type-Folder){background:linear-gradient(180deg,color-mix(in srgb,var(--asset-color,var(--surface-raised)) 85%,#fff 15%),var(--asset-color,var(--surface)));border-color:color-mix(in srgb,var(--asset-color,var(--control-line)) 70%,#aaa 30%);color:var(--text)}
 .asset-card .asset-card-icon,.asset-card .asset-card-actions{color:var(--text)}
 .asset-card button:hover{background:#ffffff16}.browser-tile.selected{outline:1px solid var(--accent);outline-offset:-1px}
-.editor-fonts,.editor-fonts button,.editor-fonts input,.editor-fonts select,.editor-fonts textarea,.editor-fonts pre,.editor-fonts code,.editor-fonts .curve-readout,.editor-fonts .curve-editor>svg text{font-family:EditorWestern,EditorChinese,'Segoe UI','Microsoft YaHei UI',sans-serif;font-style:italic;font-synthesis:style}
+.editor-fonts,.editor-fonts button,.editor-fonts input,.editor-fonts select,.editor-fonts textarea,.editor-fonts pre,.editor-fonts code,.editor-fonts kbd,.editor-fonts .post-source,.editor-fonts .stage-index,.editor-fonts .curve-readout,.editor-fonts .curve-editor>svg text{font-family:EditorWestern,EditorChinese,'Segoe UI','Microsoft YaHei UI',sans-serif;font-style:italic;font-synthesis:style}
 .editor-fonts .ui-icon{font-style:normal}
 .asset-form .effect-card{align-self:stretch;width:auto}.asset-form .effect-editor{width:100%}
 .range-table-scroll,.input-blend-scroll{width:100%;flex:0 0 100%}.range-table,.input-blend-table{width:100%}
@@ -35,7 +35,7 @@
 .sequence-cell button,.row-mount-actions button{flex:0 0 auto}
 .row-mount-actions button{display:grid;place-items:center;width:25px;height:24px;padding:0;color:var(--text-muted)}
 .row-mount-actions button:hover{color:var(--text)}
-.channel-table .number-fields,.channel-table .adaptive-field,.channel-table .number-box,.channel-table .asset-card,.channel-table select{width:100%;max-width:100%;min-width:0}
+.channel-table .adaptive-field:not(.numeric-input),.channel-table .asset-card,.channel-table select{width:100%;max-width:100%;min-width:0}
 .inline-metadata .metadata-preview{display:block;width:100%;text-align:left;padding:3px 4px;overflow:hidden;text-overflow:ellipsis;cursor:text}
 .inline-metadata textarea{display:block;min-height:40px;resize:vertical}
 .input-mount-table th{vertical-align:middle}.input-mount-table .asset-card-name{min-width:0}
@@ -54,7 +54,7 @@ input.chosen-signals:read-only{display:block;width:100%;min-height:36px;padding:
 .virtual-mouse{display:grid;grid-template-columns:repeat(3,auto)}.virtual-key-row button[aria-pressed=true],.virtual-mouse button[aria-pressed=true],.sequence-mode button[aria-pressed=true]{background:#3b5662;border-color:#80acbe}
 .virtual-devices button{position:relative}
 .key-order{position:absolute;top:-4px;right:-3px;z-index:1;display:flex;gap:2px;pointer-events:none;font-variant-numeric:tabular-nums}
-.key-order>span{display:grid;place-items:center;height:15px;min-width:15px;padding-inline:2px;border:1px solid var(--surface-inset);border-radius:999px;background:var(--accent);color:var(--surface-inset);font-size:10px;line-height:1;font-weight:700}
+.key-order>span{display:grid;place-items:center;height:15px;min-width:15px;padding-inline:2px;border:1px solid var(--surface-inset);border-radius:999px;background:var(--accent);color:var(--surface-inset);font-size:0.83333rem;line-height:1;font-weight:700}
 .key-sequence-dialog .modal-actions{display:flex;justify-content:flex-end;gap:8px}
 .input-grid .range-table{table-layout:fixed}
 .mapping-form{display:grid;gap:12px;min-width:0}
@@ -81,6 +81,6 @@ input.chosen-signals:read-only{display:block;width:100%;min-height:36px;padding:
 .asset-card-name .ui-icon{flex:none}
 .asset-card-text,.asset-card-text small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .asset-card-text{min-width:0;line-height:1.05}
-.asset-card-text small{font-size:10px;margin-top:1px;color:var(--text)}
+.asset-card-text small{font-size:0.83333rem;margin-top:1px;color:var(--text)}
 .folder-directory .icon-folder,.folder-directory .icon-folderOpen,.browser-thumbnail>.icon-folder{color:#D6BC80}
 .browser-thumbnail>.icon-folder{fill:#D6BC80;stroke:#c3a76f}

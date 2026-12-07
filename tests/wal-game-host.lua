@@ -9,6 +9,7 @@ local Editor=require('DatabaseSystem.Journal.EditorWAL')
 local FileSystem=require('DatabaseSystem.Adaptation.FileSystem')
 local fs=FileSystem.New()
 local options={SourceRoot=root..'/CameraFramework/Assets'}
+G_IsEditorPIE = true
 local store=Store.New(options)
 assert(store.Database.EditorReport.Status~='Failed',store.Database.EditorReport.Error)
 local function reply(id,result)io.write('HOST_RESULT:'..Data.Encode({id=id,result=result})..'\n');io.flush()end
@@ -18,6 +19,9 @@ for line in io.lines()do
  local request=Data.Decode(line)
  local ok,result=pcall(function()
   local db=store.Database
+  if request.action=='publish' then
+   return {Status=db:PublishSavedDocuments(request.batch)}
+  end
   if request.action=='reload'then return summary(db:Reload())end
   if request.action=='checkpoint'then return summary(db:Checkpoint())end
   if request.action=='reset'then store:Destroy();store=Store.New(options);return {Status='Ready'}end

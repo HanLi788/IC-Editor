@@ -1,36 +1,40 @@
+import NumericInput from './NumericInput';
 import FixedTable,{tableColumns} from './FixedTable';
 import SelectInput from './SelectInput';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState} from 'react';
 import {t} from './i18n';
 import Icon,{IconButton} from './Icon';
+import CallParams from './CallParams';
+import MetadataInput from './MetadataInput';
 import HelpTip from './HelpTip';
 import EffectChannelTable from './EffectChannelTable';
 import {EffectSetField} from './EffectFields';
-import {effectOutputTemplate,parseEffectSet} from './effectSets.mjs';
+import {effectOutputTemplate} from './effectSets.mjs';
 import {rangeChannels} from './rangeChannels.mjs';
-const booleanDomain='{0} or {1}';
-const defaultParam=(p:any)=>p.Default??p.Enum?.[0]??(p.Type==='boolean'?false:p.Type==='number'?0:'');
-function isBooleanDomain(value:any){try{const s=parseEffectSet(value);return s.parts.length===2&&s.parts[0].min===0&&s.parts[0].max===0&&s.parts[1].min===1&&s.parts[1].max===1;}catch{return false;}}
-function ParamsDialog({source,spec,onChange,onClose}:any){
- const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{ref.current?.showModal();return()=>ref.current?.close();},[]);
- const params=Array.isArray(source.Params)?source.Params:[];
- const change=(index:number,value:any)=>{const next=params.slice();for(let i=0;i<=index;i++)if(next[i]===undefined)next[i]=defaultParam(spec.Params[i]);next[index]=value;onChange(next);};
- return <dialog className="effect-params-dialog" ref={ref} aria-label={t('调用参数')} onCancel={e=>{e.preventDefault();e.stopPropagation();onClose();}} onKeyDown={e=>{if(e.key==='Escape')e.stopPropagation();}}><header><b>{source.Object}.{source.Interface}</b><IconButton icon="close" label={t('关闭参数')} onClick={onClose}/></header>
-  <div className="effect-param-list">{spec.Params.map((p:any,i:number)=>{const present=params[i]!==undefined,value=present?params[i]:defaultParam(p),invalid=(!present&&!p.Optional)||present&&(typeof value!==p.Type||p.Enum&&!p.Enum.includes(value)||p.Type==='number'&&(!Number.isFinite(value)||p.Min!==undefined&&value<p.Min||p.Max!==undefined&&value>p.Max));
-   return <label key={p.Name} className="effect-param"><span>{p.Name}<small>{p.Type}</small></span>{p.Optional&&<input type="checkbox" title={t('传入此参数；取消时使用接口默认值')} aria-label={p.Name+'.Provided'} checked={present} onChange={e=>e.target.checked?change(i,defaultParam(p)):onChange(params.slice(0,i))}/>}
-    {p.Enum?<SelectInput aria-label={'Source.Params.'+i} aria-invalid={!!invalid} disabled={!present&&p.Optional} value={String(value)} onValueChange={(next:string)=>change(i,p.Enum.find((v:any)=>String(v)===next))}>{invalid&&<option value={String(value)}>{String(value)}</option>}{p.Enum.map((v:any)=><option key={String(v)} value={String(v)}>{String(v)}</option>)}</SelectInput>:p.Type==='boolean'?<input aria-label={'Source.Params.'+i} aria-invalid={!!invalid} disabled={!present&&p.Optional} type="checkbox" checked={value===true} onChange={e=>change(i,e.target.checked)}/>:<input aria-label={'Source.Params.'+i} aria-invalid={!!invalid} disabled={!present&&p.Optional} type={p.Type==='number'?'number':'text'} step="any" min={p.Min} max={p.Max} value={value} onChange={e=>{const v=p.Type==='number'?Number(e.target.value):e.target.value;if(p.Type!=='number'||e.target.value.trim()&&Number.isFinite(v))change(i,v);}}/>}
-   </label>;
-  })}{params.length>spec.Params.length&&<p role="alert">{t('参数数量与注册表不符')}</p>}</div></dialog>;
+function ParamsDialog({source,onChange,onClose}:any){
+ const ref=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{ref.current?.showModal();return()=>ref.current?.close();},[]);
+ return <dialog className="effect-params-dialog" ref={ref} aria-label={t('调用参数')} onCancel={e=>{e.preventDefault();onClose();}} onKeyDown={e=>{if(e.key==='Escape')e.stopPropagation();}}>
+  <header><b>{source.Branch}.{source.Interface}</b><IconButton icon="close" label={t('关闭参数')} onClick={onClose}/></header>
+  <CallParams value={source.Params??[]} onChange={onChange}/>
+ </dialog>;
 }
 export default function EffectTable({value,catalog,onField,onTransform,assets,onNavigate,presets,setPresets,path,propertiesOnly=false,post=false,numericPost=false}:any){
  const [paramsOpen,setParamsOpen]=useState(false),[refreshError,setRefreshError]=useState('');
- const objects=catalog?.objects||[],source=value.Source||{},object=objects.find((o:any)=>o.name===source.Object),interfaces=object?.interfaces||[],entry=interfaces.find((i:any)=>i.name===source.Interface),spec=entry?.definition,boolean=spec?.ReturnType==='boolean';
- const paramsValid=spec&&Array.isArray(source.Params)&&source.Params.length<=spec.Params.length&&spec.Params.every((p:any,i:number)=>{const v=source.Params[i];return v===undefined?p.Optional===true:typeof v===p.Type&&(!p.Enum||p.Enum.includes(v))&&(p.Type!=='number'||Number.isFinite(v)&&(p.Min===undefined||v>=p.Min)&&(p.Max===undefined||v<=p.Max));});
+ const filterList=useId();
+ const branches=catalog?.branches||[],filters=catalog?.filters||[],source=value.Source||{};
+ const branch=branches.find((item:any)=>item.name===source.Branch);
+ const interfaces:string[]=branch?.interfaces||[];
  const outputs=value.Outputs&&typeof value.Outputs==='object'&&!Array.isArray(value.Outputs)?value.Outputs:null;
  const unknown=Object.keys(value).filter(k=>!['SchemaVersion','Name','Description','Source','Domain','Outputs',...(post?['Reachability','SmoothTime']:[])].includes(k));
- const sourceUnknown=Object.keys(source).filter(k=>!['Object','Interface','Params'].includes(k));
+ const sourceUnknown=Object.keys(source).filter(k=>!['Branch','Filter','Interface','Params'].includes(k));
  const field=(key:string,next:any)=>onField([key],next,value[key]);
- const selectSource=(objectName:string,interfaceName:string)=>{const item=objects.find((o:any)=>o.name===objectName)?.interfaces.find((i:any)=>i.name===interfaceName);onTransform((current:any)=>({...current,Source:{Object:objectName,Interface:interfaceName,Params:item?.definition.Params.map(defaultParam)||[]},Domain:item?.definition.ReturnType==='boolean'?booleanDomain:current.Domain}));setParamsOpen(false);};
+ const selectBranch=(name:string)=>{
+  const methods:string[]=branches.find((item:any)=>item.name===name).interfaces;
+  return onTransform((current:any)=>({...current,Source:{
+   Branch:name, Filter:current.Source?.Filter||filters[0], Interface:methods.includes(current.Source?.Interface)?current.Source.Interface:methods[0]||'', Params:[]
+  }}));
+ };
  const descriptors=catalog?.outputs||[],basicNames=descriptors.map((output:any)=>output.name);
  const template=(name:string)=>({...effectOutputTemplate(value.Domain,assets,name),Type:descriptors.find((output:any)=>output.name===name)?.type||'Scalar'});
  const preset=(name:string)=>Object.hasOwn(presets,name)?presets[name]:template(name);
@@ -66,22 +70,28 @@ export default function EffectTable({value,catalog,onField,onTransform,assets,on
   {(catalog?.issues||[]).map((i:any,n:number)=><p key={n} className="range-error" role="alert">{i.message}</p>)}{refreshError&&<p role="alert">{refreshError}</p>}
   {value.SchemaVersion!==1&&<p className="range-error" role="alert">{t('效果资产版本必须为 1')}</p>}
   {(unknown.length>0||sourceUnknown.length>0)&&<p className="range-error" role="alert">{t('存在旧版或未知字段：')}{[...unknown,...sourceUnknown.map(k=>'Source.'+k)].join(', ')}</p>}
-  {post&&!numericPost&&<div className="post-mode-fields"><label>{t('混合模式')}<SelectInput aria-label="Mode" value={value.Mode} onValueChange={(next:string)=>field('Mode',next)}><option>Target</option><option>Add</option></SelectInput></label><label>{t('优先级')}<input type="number" step="any" aria-label="Priority" disabled={value.Mode==='Add'} value={value.Priority??0} onChange={e=>{if(e.target.value.trim()&&Number.isFinite(Number(e.target.value)))field('Priority',Number(e.target.value));}}/></label></div>}
-  <div className="range-table-scroll"><FixedTable columns={tableColumns.properties} className="range-table effect-properties" aria-label={t(post?'后处理属性':'效果属性')}><thead><tr><th>{t('上下文对象')}</th><th>{t('接口名称')}</th><th>{t('调用参数')}</th><th>{heading('定义域','支持区间、单点和并集，例如 [0,300] or [600,999) or {500}。域外当帧不贡献，所有片段共享上下界归一化；false / true 按 0 / 1 处理。')}</th></tr></thead><tbody><tr>
-   <td><SelectInput aria-label="Source.Object" aria-invalid={!object} value={source.Object??''} onValueChange={(name:string)=>{const methods=objects.find((o:any)=>o.name===name)?.interfaces||[];selectSource(name,methods.some((i:any)=>i.name===source.Interface)?source.Interface:methods[0]?.name||'');}}>{!object&&<option value={source.Object??''}>{source.Object||'—'}</option>}{objects.map((o:any)=><option key={o.name} value={o.name}>{o.name}</option>)}</SelectInput></td>
-   <td><SelectInput aria-label="Source.Interface" aria-invalid={!entry} title={spec?.ReturnType} value={source.Interface??''} onValueChange={(next:string)=>selectSource(source.Object,next)}>{!entry&&<option value={source.Interface??''}>{source.Interface||'—'}</option>}{interfaces.map((i:any)=><option key={i.name} value={i.name}>{i.name}</option>)}</SelectInput></td>
-   <td><button disabled={!spec} onClick={()=>setParamsOpen(true)}>{t('参数')} ({Array.isArray(source.Params)?source.Params.length:0})</button></td>
-   <td><EffectSetField path="Domain" value={value.Domain} readOnly={boolean} displayValue={boolean?'{0} ∪ {1}':undefined} onChange={(next:any)=>field('Domain',next)}/></td>
+  {post&&!numericPost&&<div className="post-mode-fields"><label>{t('混合模式')}<SelectInput aria-label="Mode" value={value.Mode} onValueChange={(next:string)=>field('Mode',next)}><option>Target</option><option>Add</option></SelectInput></label><label>{t('优先级')}<NumericInput single name="Priority" previewParts={['Priority']} disabled={value.Mode==='Add'} value={{Value:value.Priority??0}} validate={(_:string,n:number)=>Number.isFinite(n)?'':'请输入完整的有限数值'} onChange={(next:any)=>field('Priority',next.Value)}/></label></div>}
+  <div className="range-table-scroll"><FixedTable columns={tableColumns.properties} className="range-table effect-properties" aria-label={t(post?'后处理属性':'效果属性')}><thead><tr><th>{t('托管分支')}</th><th>{t('实例筛选')}</th><th>{t('接口名称')}</th><th>{t('调用参数')}</th><th>{heading('定义域','支持区间、单点和并集，例如 [0,300] or [600,999) or {500}。域外当帧不贡献，所有片段共享上下界归一化；false / true 按 0 / 1 处理。')}</th></tr></thead><tbody><tr>
+   <td><SelectInput aria-label="Source.Branch" aria-invalid={!branch} value={source.Branch??''} onValueChange={selectBranch}>
+    {!branch&&<option value={source.Branch??''}>{source.Branch||'—'}</option>}
+    {branches.map((item:any)=><option key={item.name}>{item.name}</option>)}
+   </SelectInput></td>
+   <td><MetadataInput name="Source.Filter" list={filterList} value={source.Filter} onChange={(filter:string)=>onField(['Source','Filter'],filter,source.Filter)}/>
+    <datalist id={filterList}>{filters.map((filter:string)=><option key={filter} value={filter}/>)}</datalist></td>
+   <td><SelectInput aria-label="Source.Interface" value={source.Interface??''} aria-invalid={!interfaces.includes(source.Interface)}
+    onValueChange={(name:string)=>onTransform((current:any)=>({...current,Source:{...current.Source,Interface:name,Params:[]}}))}>
+    {!interfaces.includes(source.Interface)&&<option value={source.Interface??''}>{source.Interface||'—'}</option>}
+    {interfaces.map(name=><option key={name}>{name}</option>)}
+   </SelectInput></td>
+   <td><button disabled={!interfaces.includes(source.Interface)} onClick={()=>setParamsOpen(true)}>{t('参数')} ({source.Params?.length??0})</button></td>
+   <td><EffectSetField path="Domain" value={value.Domain} onChange={(next:any)=>field('Domain',next)}/></td>
   </tr></tbody></FixedTable></div>
-  {!entry&&<p className="range-error" role="alert">{t('接口未注册：')}{source.Object}.{source.Interface}</p>}
-  {spec&&!paramsValid&&<p className="range-error" role="alert">{t('参数与接口声明不符')}</p>}
-  {boolean&&!isBooleanDomain(value.Domain)&&<p className="range-error" role="alert">{t('布尔接口定义域必须为 {0} or {1}，请修复资产后重新载入')}</p>}
   </section>
   {!propertiesOnly&&<section className="effect-card" aria-label={t('基本通道')}>
   <header className="effect-table-heading"><h3><Icon name="outputs" size={18}/>{t('基本通道')}</h3></header>
   {outputs?<>{Object.keys(outputs).length===0&&<p className="range-error" role="alert">{t('至少勾选一个写入通道')}</p>}{table([...basicNames,...Object.keys(outputs).filter(name=>!basicNames.includes(name))],'基本通道')}
    </>:<p role="alert">{t('通道配置无效，请修复资产后重新载入')}</p>}
   </section>}
-  {paramsOpen&&spec&&<ParamsDialog source={source} spec={spec} onClose={()=>setParamsOpen(false)} onChange={(Params:any)=>onTransform((current:any)=>({...current,Source:{...current.Source,Params}}))}/>}
+  {paramsOpen&&<ParamsDialog source={source} onClose={()=>setParamsOpen(false)} onChange={(params:any)=>onField(['Source','Params'],params,source.Params)}/>}
  </div>;
 }

@@ -19,7 +19,16 @@ export const rigGroups=[
   ['Processors.Occlusion','遮挡'],
   ['Processors.Effects','效果'],['Processors.Smooth','平滑'],['ValueAssets','目标值'],
 ];
+const postGroups=[
+ ['Processors.VirtualInput','环境输入'],['Processors.Filter','滤镜'],['Processors.Effects','效果'],
+];
 export function buildRigTree(assets,rigPath,maxNodes=1200){
+  return buildReferenceTree(assets,rigPath,rigGroups,maxNodes);
+}
+export function buildPostTree(assets,path,maxNodes=1200){
+  return buildReferenceTree(assets,path,postGroups,maxNodes,true);
+}
+function buildReferenceTree(assets,rootPath,groups,maxNodes,showEmptyGroups=false){
   const index=assetIndex(assets),nodes=new Map();let remaining=maxNodes;
   const visit=(path,id,ancestors,parent,edge='')=>{
     const asset=index.get(key(path)),canonical=asset?.path||path;
@@ -36,14 +45,14 @@ export function buildRigTree(assets,rigPath,maxNodes=1200){
       }
     };
     if(id==='root'){
-      const groups=new Map();
-      for(const ref of asset.refs){const group=rigGroups.find(([prefix])=>ref.field.startsWith(prefix+'.'))||['Other','其他引用'];if(!groups.has(group[0]))groups.set(group[0],{label:group[1],refs:[]});groups.get(group[0]).refs.push(ref);}
-      for(const [groupKey,group] of groups){const child={id:'group:'+groupKey,kind:'group',label:group.label,parent:id,path:'',children:[]};nodes.set(child.id,child);append(child,group.refs);node.children.push(child);}
-      node.children.sort((a,b)=>{const rank=n=>{const i=rigGroups.findIndex(([k])=>n.id==='group:'+k);return i<0?99:i;};return rank(a)-rank(b);});
-    }else append(node,asset.refs);
+      const byGroup=new Map(showEmptyGroups?groups.map(([name,label])=>[name,{label,refs:[]}]):[]);
+      for(const ref of asset.refs||[]){const group=groups.find(([prefix])=>ref.field.startsWith(prefix+'.'))||['Other','其他引用'];if(!byGroup.has(group[0]))byGroup.set(group[0],{label:group[1],refs:[]});byGroup.get(group[0]).refs.push(ref);}
+      for(const [groupKey,group] of byGroup){const child={id:'group:'+groupKey,kind:'group',label:group.label,parent:id,path:'',children:[]};nodes.set(child.id,child);append(child,group.refs);node.children.push(child);}
+      node.children.sort((a,b)=>{const rank=n=>{const i=groups.findIndex(([k])=>n.id==='group:'+k);return i<0?99:i;};return rank(a)-rank(b);});
+    }else append(node,asset.refs||[]);
     return node;
   };
-  const root=visit(rigPath,'root',new Set(),'');
+  const root=visit(rootPath,'root',new Set(),'');
   return {root,nodes};
 }
 export function findOccurrence(tree,path,preferred=''){
@@ -53,10 +62,10 @@ export function findOccurrence(tree,path,preferred=''){
 export function ancestorIds(tree,node){const ids=[];while(node?.parent){ids.push(node.parent);node=tree.nodes.get(node.parent);}return ids;}
 
 // Group labels do not add a reference level. Each occurrence keeps its own row.
-export function layoutRigTree(tree,expanded){
- const nodes=[],links=[],width=276,height=56,step=376,gap=20,padding=24,top=52;
+export function layoutRigTree(tree,expanded,{showGroups=false,width=276,height=56,step=376,gap=20,padding=24,top=52}={}){
+ const nodes=[],links=[];
  let row=0,maxDepth=0;
- const children=node=>node.children.flatMap(child=>child.kind==='group'?child.children:[child]);
+ const children=node=>showGroups?node.children:node.children.flatMap(child=>child.kind==='group'?child.children:[child]);
  const place=(node,depth,parent)=>{
   maxDepth=Math.max(maxDepth,depth);
   const item={node,depth,x:padding+depth*step,y:0,width,height};nodes.push(item);

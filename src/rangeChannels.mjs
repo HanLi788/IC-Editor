@@ -20,3 +20,11 @@ export function rangeError(name,min,max){
   return '';
 }
 export function parseRangeNumber(text){const value=Number(text);return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text.trim())&&!(value===0&&/[1-9]/.test(text.split(/[eE]/)[0]))?value:NaN;}
+
+export function channelLimits(name){
+ if(['RotationYaw','RotationPitch','RotationRoll'].includes(name))return {min:-180,max:180};
+ if(name==='Distance')return {min:0};
+ if(name==='FOV')return {min:Number.MIN_VALUE,max:180-Number.EPSILON*128};
+ if(['AspectRatio','OrthoWidth'].includes(name))return {min:Number.MIN_VALUE};
+ return {};
+}

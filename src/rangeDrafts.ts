@@ -1,9 +1,15 @@
-// Flush numeric groups before saving or navigating, including keyboard Save.
-export async function flushRangeEdits(path?:string){
+async function flushFields(selector:string,event:string,path?:string){
   const jobs:Promise<unknown>[]=[];
-  document.querySelectorAll<HTMLElement>('[data-range-interval]').forEach(el=>{
+  document.querySelectorAll<HTMLElement>(selector).forEach(el=>{
     if(path&&(el.closest('[role="tabpanel"]')?.getAttribute('aria-label')||el.closest('[data-numeric-document]')?.getAttribute('data-numeric-document'))!==path)return;
-    el.dispatchEvent(new CustomEvent('commit-range',{detail:jobs}));
+    el.dispatchEvent(new CustomEvent(event,{detail:jobs}));
   });
   await Promise.all(jobs);
+}
+
+export function flushWheelEdits(path?:string){return flushFields('[data-wheel-edit]','commit-wheel',path);}
+// Save and navigation also include any text still being typed.
+export async function flushRangeEdits(path?:string){
+ await flushWheelEdits(path);
+ await flushFields('[data-range-interval]','commit-range',path);
 }

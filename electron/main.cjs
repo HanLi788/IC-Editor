@@ -4,12 +4,11 @@ const {Project}=require('./project.cjs');
 const {Documents}=require('./documents.cjs');
 const {openTab,selectTab,removeTab,moveTabs}=require('./workbench.cjs');
 const Font=require('./fonts.cjs');
-const {graphView}=require('./view-settings.cjs');
-const {createGameLauncher}=require('./voxelibre.cjs');
+const {graphView,wheelSetting}=require('./view-settings.cjs');
 const {productName}=require('../package.json');
 app.setName(productName);
 nativeTheme.themeSource='dark';
-// Preserve settings, recovery copies and pending journal requests across the rename.
+// Preserve settings, recovery copies across the rename.
 app.setPath('userData',process.env.CAMERA_EDITOR_TEST_DATA||path.join(app.getPath('appData'),'CameraFrameworkEditor'));
 let main,opening=Promise.resolve(),project,documents,timer,forceClose=false,refreshing;
 let watchers=[];
@@ -30,12 +29,6 @@ let fontSettings=Font.defaults(),fontInstalled=[],preferencesQueue=Promise.resol
 const ui=(zh,en)=>language==='en'?en:zh;
 const runtimeRoot=path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),'runtime');
 const runtime=()=>path.join(runtimeRoot,'lua54.exe');
-const game=createGameLauncher({
-  archives:path.join(runtimeRoot,'voxelibre'),
-  profile:path.join(app.getPath('userData'),'VoxeLibre'),
-  onState:state=>broadcast('game-state',state),
-  onError:(log,code)=>send(main,'error',ui('游戏异常退出','Game exited unexpectedly')+' ('+code+')\n'+log),
-});
 const settingsPath=()=>path.join(app.getPath('userData'),'settings.json');
 async function settings(){try{return JSON.parse(await fs.readFile(settingsPath(),'utf8'));}catch{return {recent:[]};}}
 async function writeSettings(value){await fs.mkdir(app.getPath('userData'),{recursive:true});await fs.writeFile(settingsPath(),JSON.stringify(value,null,2));}
@@ -48,7 +41,15 @@ function preferences(patch,recent){
   if(patch.fonts)s.fonts=Font.patchFonts(fontSettings,patch.fonts,fontInstalled);
   if(typeof patch.showPipelineAssets==='boolean')s.showPipelineAssets=patch.showPipelineAssets;
   if(patch.graphView){const {key,view}=patch.graphView;if(typeof key!=='string'||key.length>2048)throw Error('关系图设置无效');s.graphViews={...s.graphViews,[key]:graphView(view)};const keys=Object.keys(s.graphViews);for(const old of keys.slice(0,Math.max(0,keys.length-64)))delete s.graphViews[old];}
+  if(patch.wheelSetting){
+   const {key,value,legacyKeys}=wheelSetting(patch.wheelSetting);
+   s.wheelSettings={...s.wheelSettings};
+   for(const old of legacyKeys)delete s.wheelSettings[old];
+   if(value===null)delete s.wheelSettings[key];
+   else s.wheelSettings={...s.wheelSettings,[key]:value};
+  }
   await writeSettings(s);
+  if(patch.wheelSetting)broadcast('wheel-settings',s.wheelSettings);
   if(typeof patch.showPipelineAssets==='boolean'&&showPipelineAssets!==s.showPipelineAssets){
    showPipelineAssets=s.showPipelineAssets;rebuildMenu();broadcast('show-pipeline-assets',showPipelineAssets);
   }
@@ -76,7 +77,7 @@ async function flushEditors(except){
     send(meta.win,'flush-fields',id);
   })));
 }
-function windowMeta(meta){return {kind:meta.kind,file:meta.file||'',rig:meta.rig||'',processor:meta.processor||'',tabs:meta.tabs||[]};}
+function windowMeta(meta){return {kind:meta.kind,file:meta.file||'',rig:meta.rig||'',processor:meta.processor||'',tabs:meta.tabs||[],cameraSystem:meta.cameraSystem||'gameplay'};}
 function emitTabs(meta){send(meta.win,'window-meta',windowMeta(meta));publish(documents.state());}
 function publish(state){const dirty=state.docs.some(d=>d.dirty);for(const {win,kind,file}of windows.values()){const changed=kind==='asset'?state.docs.some(d=>d.path===file&&d.dirty):dirty;win.setDocumentEdited(changed);win.setTitle((changed?'● ':'')+(kind==='asset'?path.basename(file)+' · ':'')+productName);}broadcast('session',state);}
 function publishPatch(snapshot,paths){const selected=new Set(paths);broadcast('project-patch',{assets:snapshot.assets.filter(a=>selected.has(a.path)),issues:snapshot.issues,snapshotRevision:snapshot.snapshotRevision});}
@@ -89,7 +90,6 @@ async function refresh(force=false){
     result.full||=current.externalFull;result.changed=[...new Set([...result.changed,...current.externalChanges||[]])];current.externalFull=false;current.externalChanges?.clear();
     if(result.full){await documents.refresh();broadcast('project',result.snapshot);}
     else if(result.changed.length){await documents.refresh(result.changed);publishPatch(result.snapshot,result.changed);}
-    else if(result.journalChanged)publish(documents.state());
     return result.snapshot;
   }).finally(()=>refreshing=null);return refreshing;
 }
@@ -165,6 +165,7 @@ async function openProject(root, module='camera'){
     const secondary=[...windows.values()].find(entry=>entry.kind==='asset');
     stopWatching();
     if(sameWorkspace){
+      documents.preview?.pause();
       parked.delete(module);
       parked.set(moduleOf(project),{project,docs:documents,meta:{...windowMeta(mainMeta),processors:mainMeta.processors},detail:secondary&&windowMeta(secondary)});
     }else{
@@ -174,10 +175,10 @@ async function openProject(root, module='camera'){
     }
     if(secondary)secondary.win.destroy();
     project=next;watchers=nextWatchers;documents=nextDocs;
-    Object.assign(mainMeta,{tabs:[],file:'',rig:'',processor:'',processors:{}},saved?.meta);
+    Object.assign(mainMeta,{tabs:[],file:'',rig:'',processor:'',processors:{},cameraSystem:'gameplay'},saved?.meta);
     if(rootFile)pinInputRoot(mainMeta,rootFile);
     adopted=true;
-    if(saved)await documents.refresh();
+    if(saved){documents.preview?.resume();await documents.refresh();}
     send(main,'window-meta',windowMeta(mainMeta));
     if(saved?.detail)createWindow(saved.detail);
     publish(documents.state());broadcast('project',snapshot);return snapshot;
@@ -190,7 +191,7 @@ function createWindow(meta={kind:'main',tabs:[],file:''}){
   const win=new BrowserWindow({width:1540,height:980,minWidth:900,minHeight:680,titleBarStyle:'hidden',titleBarOverlay:{color:'#20252a',symbolColor:'#e4e7ea',height:30},backgroundColor:'#242628',show:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   win.setMenu(null);
   const entry={win,...meta};windows.set(win.webContents.id,entry);
-  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.session.setPermissionRequestHandler((_w,_p,cb)=>cb(false));win.once('ready-to-show',()=>win.show());
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.session.setPermissionRequestHandler((_contents,_permission,allow)=>allow(false));win.once('ready-to-show',()=>win.show());
   let confirming=false;
   entry.finishClose=async()=>{
     if(confirming)return;if(documents?.busy)throw Error('正在保存，请稍后关闭窗口');
@@ -202,13 +203,40 @@ function createWindow(meta={kind:'main',tabs:[],file:''}){
     }finally{confirming=false;}
   };
   win.on('close',event=>{if(forceClose)return;event.preventDefault();send(win,'command','quit');});
-  win.on('closed',()=>{for(const [id,m]of windows)if(m.win===win){windows.delete(id);}});
+  win.on('closed',()=>{for(const [id,m]of windows)if(m.win===win){documents?.preview?.release(id);windows.delete(id);}});
   win.loadFile(path.join(__dirname,'..','dist','index.html'));return win;
 }
+function queueOpen(run){
+ const task=opening.then(run);
+ opening=task.catch(()=>{});
+ return task;
+}
+const postRoot=()=>project?.current.assets.find(asset=>asset.documentId==='PostProcessingSystem/Framework.postProcessing');
+async function selectCameraSystem(meta,system){
+ if(meta.kind!=='main'||!project||moduleOf(project)!=='camera'||!['gameplay','post'].includes(system))throw Error('无法切换相机子系统');
+ if(documents.busy)throw Error('请等待保存完成');
+ if(system==='post'){
+  const entry=postRoot();
+  if(!entry)throw Error('缺少后处理系统入口');
+  await documents.ensure(entry.path);
+  openTab(meta,{path:entry.path});
+  Object.assign(meta.tabs.find(tab=>tab.path===entry.path),{pinned:true,cameraSystem:'post'});
+ }else{
+  const rig=meta.tabs.find(tab=>tab.path===meta.rig)||meta.tabs.findLast(tab=>tab.path.endsWith('.rig'));
+  if(rig)selectTab(meta,rig.path);
+  else meta.file='';
+ }
+ meta.cameraSystem=system;
+ emitTabs(meta);
+}
 function openFile(request){
- const task=opening.then(async()=>{
+ return queueOpen(async()=>{
   if(!project)throw Error('请先打开框架');
   const relative=request.path;if(!(project.module==='input'?project.current.assets.some(a=>a.path===relative):require('./asset-protocol.cjs').typeOf(relative)))throw Error('\u4ec5\u652f\u6301\u6253\u5f00\u8d44\u4ea7\u6587\u4ef6');await project.resolve(relative);await documents.ensure(relative);
+  const mainMeta=windows.get(main.webContents.id);
+  if(moduleOf(project)==='camera'&&relative===postRoot()?.path){
+   await selectCameraSystem(mainMeta,'post');if(main.isMinimized())main.restore();main.show();main.focus();return;
+  }
   if(project.module!=='input'&&!relative.endsWith('.rig')){
     const existing=[...windows.values()].find(item=>item.kind==='asset');
     let editor=existing?.win;
@@ -222,10 +250,11 @@ function openFile(request){
     if(editor.isMinimized())editor.restore();
     editor.show();editor.focus();publish(documents.state());return;
   }
-  const meta=windows.get(main.webContents.id);
-  openTab(meta,{path:relative,rig:relative.endsWith('.rig')});
-  emitTabs(meta);if(main.isMinimized())main.restore();main.show();main.focus();
- });opening=task.catch(()=>{});return task;
+  const rig=relative.endsWith('.rig');
+  if(rig)mainMeta.cameraSystem='gameplay';
+  openTab(mainMeta,{path:relative,rig});
+  emitTabs(mainMeta);if(main.isMinimized())main.restore();main.show();main.focus();
+ });
 }
 async function closeTab(meta,relative){
   if(documents.busy)return;const index=meta.tabs.findIndex(t=>t.path===relative);if(index<0||meta.tabs[index].pinned)return;
@@ -244,8 +273,7 @@ app.whenReady().then(async()=>{
   fontInstalled=installed;fontSettings=Font.normalizeFonts(prefs.fonts,installed);language=prefs.language==='en'?'en':'zh';
   Menu.setApplicationMenu(null);
   main=createWindow();
-  handle('bootstrap',async meta=>{meta.ready=true;return ({project:project?await project.getSnapshot():null,workspaceLoading,gameState:game.state,session:documents?.state()||{docs:[],busy:false},meta:windowMeta(meta),menu:meta.kind==='main'?menuView:[],settings:{...await settings(),showPipelineAssets,fonts:fontSettings,fontFamilies:Font.families,fontInstalled}});});
-  handle('launch-game',meta=>{if(meta.kind==='main')return game.launch();});
+  handle('bootstrap',async meta=>{meta.ready=true;return ({project:project?await project.getSnapshot():null,workspaceLoading,session:documents?.state()||{docs:[],busy:false},meta:windowMeta(meta),menu:meta.kind==='main'?menuView:[],settings:{...await settings(),showPipelineAssets,fonts:fontSettings,fontFamilies:Font.families,fontInstalled}});});
   handle('session-state',()=>documents?.state()||{docs:[],busy:false});
   handle('external',(_m,href)=>{const url=new URL(href);if(!['https:','http:'].includes(url.protocol))throw Error('不支持的链接');return shell.openExternal(url.href);});
   handle('finish-close',meta=>meta.finishClose());
@@ -277,6 +305,8 @@ app.whenReady().then(async()=>{
   handle('flush-editors',meta=>flushEditors(meta));
   handle('flushed',(meta,id,error)=>{const ack=meta.flushRequests?.get(id);if(ack)ack(error);});
   handle('select-tab',(meta,p)=>{selectTab(meta,p);emitTabs(meta);});handle('close-tab',(meta,p)=>closeTab(meta,p));
+  handle('camera-system',(meta,system)=>queueOpen(()=>selectCameraSystem(meta,system)));
+  handle('preview-number',(meta,r)=>{if(!documents.busy)documents.preview?.local(meta.win.webContents.id,r);});
   handle('edit-text',(_m,r)=>documents.editText(r));handle('edit-field',(_m,r)=>documents.editField(r));handle('history',(_m,p,redo)=>documents.history(p,redo));handle('reload',(_m,p)=>documents.reload(p));handle('discard',(_m,p)=>documents.discard(p));
   handle('save-session',async(_m,r)=>{const result=await documents.save(r);if(result.saved)publishPatch(await project.getSnapshot(),r.paths);requestRefresh();return result;});
   handle('duplicate-mapping',async(_m,{path,name,sourcePath})=>{
@@ -342,7 +372,7 @@ app.whenReady().then(async()=>{
     {label:ui('文件','File'),submenu:[{label:ui('打开工作区…','Open workspace…'),accelerator:'CmdOrCtrl+O',click:command('open')},{label:ui('保存','Save'),accelerator:'CmdOrCtrl+S',click:command('save')},{label:ui('保存全部','Save all'),accelerator:'CmdOrCtrl+Shift+S',click:command('save-all')},{type:'separator'},{label:ui('查看恢复副本','Recovery copies'),click:()=>shell.openPath(path.join(app.getPath('userData'),'recovery'))},{label:ui('关闭当前标签','Close current tab'),accelerator:'CmdOrCtrl+W',click:command('close-tab')},{role:'quit',label:ui('退出','Exit')}]},
     {label:ui('编辑','Edit'),submenu:[{label:ui('撤销','Undo'),accelerator:'CmdOrCtrl+Z',click:command('undo')},{label:ui('重做','Redo'),accelerator:'CmdOrCtrl+Shift+Z',click:command('redo')},{type:'separator'},{role:'cut',label:ui('剪切','Cut')},{role:'copy',label:ui('复制','Copy')},{role:'paste',label:ui('粘贴','Paste')},{role:'selectAll',label:ui('全选','Select all')}]},
     {label:ui('视图','View'),submenu:[{label:ui('主工作区','Main workspace'),click:()=>main.focus()},{label:ui('显示／隐藏目录','Toggle directory'),accelerator:'CmdOrCtrl+B',click:()=>send(main,'command','toggle-sidebar')},{label:ui('显示／隐藏内容浏览器','Toggle content browser'),accelerator:'CmdOrCtrl+J',click:command('toggle-browser')},{label:ui('显示管线资产','Show pipeline assets'),type:'checkbox',checked:showPipelineAssets,click:item=>preferences({showPipelineAssets:item.checked})},{label:ui('重置布局','Reset layout'),click:command('reset-layout')},{role:'togglefullscreen',label:ui('全屏','Full screen')},{role:'toggleDevTools',label:ui('开发者工具','Developer tools')}]},
-    {label:ui('字体','Fonts'),submenu:[...Object.entries(Font.families).map(([key,choices])=>({label:key==='chinese'?ui('中文字体','Chinese font'):ui('西文字体','Western font'),submenu:[...choices.map(family=>({label:key==='chinese'?ui(Font.chineseNames[family],family):family,type:'radio',checked:fontSettings[key].family===family,enabled:fontInstalled.includes(family),click:()=>preferences({fonts:{[key]:{family}}}).catch(error=>broadcast('error',error.message))})),{type:'separator'},{label:ui('斜体','Italic'),type:'checkbox',checked:fontSettings[key].italic,click:item=>preferences({fonts:{[key]:{italic:item.checked}}}).catch(error=>broadcast('error',error.message))}]})),{type:'separator'},{label:ui('恢复默认字体','Restore default fonts'),click:()=>preferences({fonts:Font.normalizeFonts(undefined,fontInstalled)}).catch(error=>broadcast('error',error.message))}]},
+    {label:ui('外观','Appearance'),submenu:[{label:ui('基础字号','Base font size'),submenu:Font.sizes.map(size=>({label:size+' px',type:'radio',checked:fontSettings.size===size,click:()=>preferences({fonts:{size}}).catch(error=>broadcast('error',error.message))}))},{type:'separator'},...Object.entries(Font.families).map(([key,choices])=>({label:key==='chinese'?ui('中文字体','Chinese font'):ui('西文字体','Western font'),submenu:[...choices.map(family=>({label:key==='chinese'?ui(Font.chineseNames[family],family):family,type:'radio',checked:fontSettings[key].family===family,enabled:fontInstalled.includes(family),click:()=>preferences({fonts:{[key]:{family}}}).catch(error=>broadcast('error',error.message))})),{type:'separator'},{label:ui('斜体','Italic'),type:'checkbox',checked:fontSettings[key].italic,click:item=>preferences({fonts:{[key]:{italic:item.checked}}}).catch(error=>broadcast('error',error.message))}]})),{type:'separator'},{label:ui('恢复默认字体','Restore default fonts'),click:()=>preferences({fonts:Font.normalizeFonts(undefined,fontInstalled)}).catch(error=>broadcast('error',error.message))}]},
     {label:ui('工具','Tools'),submenu:[{label:ui('校验项目与草稿','Validate project and drafts'),accelerator:'F7',click:command('validate')}]},
     {label:ui('语言','Language'),submenu:[{label:'中文',type:'radio',checked:language==='zh',click:()=>changeLanguage('zh')},{label:'English',type:'radio',checked:language==='en',click:()=>changeLanguage('en')}]}
   ];menuView=describeMenu(menuItems);send(main,'window-menu',menuView);};

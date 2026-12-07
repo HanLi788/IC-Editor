@@ -8,7 +8,7 @@
     }
     if ($Details -match '(?i)CERT_|certificate|self.signed|unable to verify') { return '下载连接的证书校验失败。请检查系统时间和代理证书配置，保持证书校验开启。' }
     if ($Details -match '(?i)ENOSPC|disk full|not enough space') { return '磁盘空间不足。请检查项目目录和系统临时目录所在磁盘的可用空间。' }
-    if ($Details -match '(?i)EBUSY|EPERM|EACCES|access.*denied|being used|占用|拒绝访问') { return '文件被占用或无写入权限。请保存并关闭 release 中正在运行的编辑器及游戏窗口，检查目录权限后重试。' }
+    if ($Details -match '(?i)EBUSY|EPERM|EACCES|access.*denied|being used|占用|拒绝访问') { return '文件被占用或无写入权限。请保存并关闭 release 中正在运行的编辑器窗口，检查目录权限后重试。' }
     if ($Details -match '(?i)checksum|hash mismatch|integrity|EINTEGRITY') { return '下载文件未通过完整性校验。请重新下载，或换用可信下载入口；不要跳过校验。' }
     if ($Stage -eq '编译编辑器') { return '源码编译未通过，请根据上方的文件名、行号和错误修复后重试。' }
     if ($Stage -eq '生成发布文件') { return '打包未完成。请查看上方打包工具的具体错误；本次没有报告构建成功。' }

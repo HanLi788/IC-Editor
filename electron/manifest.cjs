@@ -81,7 +81,7 @@ async function registerChanges(project,entries,snapshot,{moves={},copies={}}={})
   else{
    const kind=typeOf(file),stage=kind==='Filter'?'Filter':['MapInput','VirtualInput'].includes(kind)?'VirtualInput':['NumEffect','BoolEffect'].includes(kind)?'Effects':null;
    if(!stage)throw Error('后处理目录仅支持后处理资产');
-   data.Processors[stage].Assets.push({Asset:ref,...(stage==='Filter'?{}:{Context:asset.Source?.Object||'World'})});
+   data.Processors[stage].Assets.push({Asset:ref,...(stage==='VirtualInput'?{Context:'World'}:{})});
   }
  }
  for(const [file,data] of documents)changes.set(file,JSON.stringify(data,null,2)+'\n');

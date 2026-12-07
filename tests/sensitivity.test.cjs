@@ -4,8 +4,8 @@ const {Project,encode}=require('../electron/project.cjs');
 let project;
 const input='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Run/InputAssets/Run_User.userInput',sensitivity='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Run/SensitivityAssets/Run_Default.sensitivity',rig='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Run/Run.rig',unit='Assets/Shared/CurveAssets/CubicHermiteSpline/RangeUnit.curve';
 before(async()=>{
- const dir=await fs.mkdtemp(path.join(os.tmpdir(),'camera-sensitivity-')),source=process.env.CAMERA_FRAMEWORK_TEST_ROOT||'F:/MyWorks/Lua/CameraFramework';
- for(const name of ['CameraFramework','Foundation','DatabaseSystem','InputSystem','EventBus'])await fs.cp(path.join(path.dirname(source),name),path.join(dir,name),{recursive:true});
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'camera-sensitivity-')),source=process.env.CAMERA_FRAMEWORK_TEST_ROOT||'F:/cslua3/ue5cs/cslua/Content/Lua/CameraFramework';
+ for(const name of ['CameraFramework','Foundation','DatabaseSystem','InputSystem','EventBus','ObjectHostingSystem'])await fs.cp(path.join(path.dirname(source),name),path.join(dir,name),{recursive:true});
  for(const name of ['PlayerEvents','MovementValues'])await fs.cp(path.join(path.dirname(source),'Actor/Player',name+'.lua'),path.join(dir,'Actor/Player',name+'.lua'));
  project=await Project.open(dir,path.join(dir,'data'),path.resolve('runtime/lua54.exe'));
 });

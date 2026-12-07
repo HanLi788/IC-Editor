@@ -27,7 +27,9 @@ function EventPicker({phase, value, paths, occupied, unsupported, onChange}:{
   return <div className="event-binding">
     <span>{label}</span>
     <button type="button" className="event-trigger" popoverTarget={id} aria-haspopup="dialog" aria-label={label} onClick={()=>setQuery('')}
-      title={value} aria-invalid={!!issue} disabled={unsupported}>{value || t('选择事件')} ▾</button>
+      title={value} aria-invalid={!!issue} disabled={unsupported}>
+      <span>{value || t('选择事件')}</span><span className="event-trigger-arrow" aria-hidden="true">▾</span>
+    </button>
     {value && <button type="button" aria-label={t('清除')+' '+label} onClick={()=>onChange()}>×</button>}
     {issue && <small role="status">{t(issue)}</small>}
     <div id={id} ref={popup} popover="auto" role="dialog" aria-label={label} className="event-popover"

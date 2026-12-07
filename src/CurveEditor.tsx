@@ -1,3 +1,4 @@
+import {useFieldPreview} from './DraftPreview';
 import HelpTip from './HelpTip';
 import {t} from './i18n';
 import {useEffect,useLayoutEffect,useId,useRef,useState} from 'react';
@@ -9,7 +10,8 @@ function nearbyGridLine(value:number,pixelsPerUnit:number){
  const tick=Math.round(value*10),line=tick/10;
  return tick>0&&tick<10&&Math.abs(value-line)*pixelsPerUnit<=6?line:null;
 }
-export default function CurveEditor({data,onChange,compact=false,readOnly=false,selected=0,onSelect=()=>{},fill=false,toolbarEnd}:{fill?:boolean;toolbarEnd?:React.ReactNode;data:any;onChange?:(v:any)=>void;compact?:boolean;readOnly?:boolean;selected?:number;onSelect?:(i:number)=>void}){
+export default function CurveEditor({data,onChange,previewDocument=false,compact=false,readOnly=false,selected=0,onSelect=()=>{},fill=false,toolbarEnd}:{previewDocument?:boolean;fill?:boolean;toolbarEnd?:React.ReactNode;data:any;onChange?:(v:any)=>void;compact?:boolean;readOnly?:boolean;selected?:number;onSelect?:(i:number)=>void}){
+ const preview=useFieldPreview(previewDocument?[]:undefined);
  const [draft,setDraft]=useState<any>(null),[hover,setHover]=useState(.5),[view,setView]=useState(readOnly?unit:editingView),[limited,setLimited]=useState(false),[boundaries,setBoundaries]=useState<string[]>([]);
  const svgRef=useRef<SVGSVGElement>(null),gesture=useRef<any>(null),clip=useId();
  const shown=draft||data,bezier=shown.ParentType==='Bezier',points=bezier?[shown.P1,shown.P2,shown.P3,shown.P4]:shown.Points;
@@ -54,9 +56,9 @@ export default function CurveEditor({data,onChange,compact=false,readOnly=false,
    const result=rotateTangent(g.result||g.data,g.index,g.pointerAngle,angle,(plotHeight/g.view.h)/(plotWidth/g.view.w));
    next=result.data;g.pointerAngle=angle;setLimited(result.limited);
   }
-  g.result=next;setDraft(next);
+  g.result=next;preview(next);setDraft(next);
  };
- const end=(e:any,cancel=false)=>{const g=gesture.current;gesture.current=null;if(!cancel&&g?.result)onChange?.(g.result);setDraft(null);setLimited(false);setBoundaries([]);if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);};
+ const end=(e:any,cancel=false)=>{const g=gesture.current;gesture.current=null;if(!cancel&&g?.result)onChange?.(g.result);preview(null);setDraft(null);setLimited(false);setBoundaries([]);if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);};
  if(!valid)return <div className="notice">{t('控制点无效，请在参数区修复。')}</div>;
  const xTicks=curveTicks(view.x,view.w),yTicks=curveTicks(view.y,view.h),xLabels=readOnly?2:Math.max(1,Math.ceil(26/(plotWidth*.1/view.w))),yLabels=readOnly?2:Math.max(1,Math.ceil(14/(plotHeight*.1/view.h)));
  // Use the actual constrained node position, not the pointer. These guides
@@ -66,7 +68,7 @@ export default function CurveEditor({data,onChange,compact=false,readOnly=false,
  const graph=Array.from({length:501},(_,i)=>{const x=i/500;return(i?'L':'M')+pos(x,curveY(shown,x));}).join(' ');
  return <div className={'curve-editor '+(compact?'compact':'')} data-readonly={readOnly}>
   {!readOnly&&<div className="curve-tools"><HelpTip label={t('曲线操作说明')}>{t('拖动节点与切线手柄；Ctrl + 滚轮缩放，右键拖动平移。')}</HelpTip><button onClick={fit}>{t('适应曲线')}</button><button onClick={()=>setView(editingView)}>{t('重置视图')}</button>{!bezier&&<><button onClick={()=>add()}>{t('添加节点')}</button><button disabled={index===0||index===points.length-1} onClick={remove}>{t('删除选中节点')}</button></>}{toolbarEnd}</div>}
-  <svg ref={svgRef} viewBox={`0 0 ${size.width} ${size.height}`} data-view={JSON.stringify(view)} tabIndex={readOnly?undefined:0} role={readOnly?'img':undefined} aria-label={t(readOnly?'曲线只读预览':'曲线编辑图')} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>start(e,'pan')} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)} onLostPointerCapture={()=>{gesture.current=null;setDraft(null);setLimited(false);setBoundaries([]);}} onKeyDown={e=>{if((e.key==='Backspace'||e.key==='Delete')&&!readOnly){e.preventDefault();remove();}if(e.key==='Escape'&&gesture.current){e.preventDefault();e.stopPropagation();gesture.current=null;setDraft(null);setLimited(false);setBoundaries([]);}}} onDoubleClick={e=>{if(!readOnly&&!bezier&&!(e.target as Element).closest('[data-control-point],[data-tangent]')){const v=valueAt(local(e.currentTarget,e));add(v.x,v.y);}}}>
+  <svg ref={svgRef} viewBox={`0 0 ${size.width} ${size.height}`} data-view={JSON.stringify(view)} tabIndex={readOnly?undefined:0} role={readOnly?'img':undefined} aria-label={t(readOnly?'曲线只读预览':'曲线编辑图')} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>start(e,'pan')} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)} onLostPointerCapture={()=>{gesture.current=null;preview(null);setDraft(null);setLimited(false);setBoundaries([]);}} onKeyDown={e=>{if((e.key==='Backspace'||e.key==='Delete')&&!readOnly){e.preventDefault();remove();}if(e.key==='Escape'&&gesture.current){e.preventDefault();e.stopPropagation();gesture.current=null;preview(null);setDraft(null);setLimited(false);setBoundaries([]);}}} onDoubleClick={e=>{if(!readOnly&&!bezier&&!(e.target as Element).closest('[data-control-point],[data-tangent]')){const v=valueAt(local(e.currentTarget,e));add(v.x,v.y);}}}>
    <defs><clipPath id={clip}><rect x={left} y={top} width={plotWidth} height={plotHeight}/></clipPath></defs>
    {!readOnly&&<rect className="curve-unit-region" clipPath={`url(#${clip})`} x={position(0,1).x} y={position(0,1).y} width={plotWidth/view.w} height={plotHeight/view.h} fill="color-mix(in srgb,var(--accent) 5%,transparent)"/>}
    {xTicks.map(value=>{const x=position(value,0).x;return <g key={'x'+value} data-tick-x={value}><path d={`M${x},${top} V${bottom}`} stroke={value===0?'var(--control-edge)':'var(--line)'} strokeWidth={value===0?1:.6}/>{Math.round(value*10)%xLabels===0&&<text x={x} y={bottom+(fill?17:25)}>{value.toFixed(1)}</text>}</g>;})}

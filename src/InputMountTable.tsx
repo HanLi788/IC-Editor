@@ -41,7 +41,7 @@ export default function InputMountTable({assetType,value,assets,onNavigate,onFie
  };
  const renameError=rename&&(!rename.text.trim()||(!root&&rename.text.includes('.'))?'名称无效':rename.text!==rename.name&&Object.hasOwn(map,rename.text)?'名称已存在':'');
  const write=(asset:any,key:string,next:any,base=key.split('.').reduce((v,k)=>v[k],asset.data))=>onLinkedField(asset.path,key.split('.'),next,base);
- const number=(asset:any,name:string,key:string,integer=false)=><NumericInput single name={name+'.'+key} value={{Value:key.split('.').reduce((v,k)=>v[k],asset.data)}}
+ const number=(asset:any,name:string,key:string,integer=false)=><NumericInput integer={integer} single name={name+'.'+key} value={{Value:key.split('.').reduce((v,k)=>v[k],asset.data)}}
   validate={(_:string,v:number)=>!Number.isFinite(v)?'请输入有限数值':integer&&!Number.isSafeInteger(v)?'请输入整数':''}
   onChange={(next:any)=>{if(root)pendingPriority.current=name;return write(asset,key,next.Value);}}/>;
  const check=(asset:any,name:string,key:string)=><CheckboxInput aria-label={name+'.'+key} value={key.split('.').reduce((v,k)=>v[k],asset.data)} onValueChange={(v:boolean)=>write(asset,key,v)}/>;
@@ -60,7 +60,7 @@ export default function InputMountTable({assetType,value,assets,onNavigate,onFie
   </div>;
  };
  return <section className="input-grid" ref={table}><div className="input-grid-heading"><h3>{t(root?'输入上下文':'映射通道')}</h3>{!inputLive&&<button disabled={copying} onClick={()=>setPicker(true)}>{t(root?'＋ 挂载上下文':'＋ 挂载映射')}</button>}</div>
-  <div className="range-table-scroll"><FixedTable columns={root?[228,115,145]:[200,335,228,98,inputLive?60:96]} className={'range-table input-mount-table '+(root?'context-table':'channel-table')}>
+  <div className="range-table-scroll"><FixedTable columns={root?[228,128,145]:[200,335,228,128,inputLive?60:96]} className={'range-table input-mount-table '+(root?'context-table':'channel-table')}>
    <thead><tr>{root?<><th>{t('IMC 资产')}</th><th aria-sort="descending">{t('优先级')} ↓</th><th>{t('清除时保持激活')}</th></>:
     ['映射资产','按键绑定','描述','优先级','操作'].map(label=><th key={label}>{t(label)}</th>)}</tr></thead>
    <tbody>{rows.map(({name,ref,asset})=>{

@@ -1,30 +1,17 @@
-@font-face{
- font-family:WindowLettering;
- src:local("Cambria Italic"),local("Cambria-Italic");
- unicode-range:U+0000-2E7F,U+A000-F8FF,U+FB00-FE0F,U+FE70-FEFF,U+FFF0-1FFFF;
-}
-@font-face{
- font-family:WindowLettering;
- src:local("STZhongsong"),local("华文中宋"),local("SimSun");
- unicode-range:U+2E80-9FFF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FFEF,U+20000-323AF;
-}
-:root{--title-height:max(30px,env(titlebar-area-height,30px));--frame-height:var(--title-height)}
-:root:has(.chrome-menubar){--frame-height:calc(var(--title-height) + 24px)}
-.window-chrome,.window-chrome .chrome-menubar button,.window-chrome kbd{
- font-family:WindowLettering,Cambria,SimSun,serif;font-weight:400;font-style:normal;font-synthesis:none;
-}
+:root{--title-height:max(2rem,30px,env(titlebar-area-height,30px));--frame-height:var(--title-height)}
+:root:has(.chrome-menubar){--frame-height:calc(var(--title-height) + max(24px,2rem))}
 .window-chrome{position:fixed;inset:0 0 auto;z-index:10001;background:#20252a;color:#e4e7ea;user-select:none}
 .window-title{
  margin-left:env(titlebar-area-x,0px);width:env(titlebar-area-width,calc(100% - 145px));
  height:var(--title-height);display:flex;align-items:center;gap:7px;padding:0 10px;
- box-sizing:border-box;-webkit-app-region:drag;font-size:13px;
+ box-sizing:border-box;-webkit-app-region:drag;font-size:1.08333rem;
 }
 .window-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chrome-menubar{display:flex;height:24px;align-items:stretch;padding:0 3px;background:#212121;border-bottom:1px solid #383d42}
+.chrome-menubar{display:flex;height:max(24px,2rem);align-items:stretch;padding:0 3px;background:#212121;border-bottom:1px solid #383d42}
 .chrome-root,.chrome-row{position:relative}
 .chrome-menubar button{
  display:flex;align-items:center;height:100%;margin:0;padding:0 8px;border:0;border-radius:2px;
- background:transparent;color:inherit;font-size:13px;white-space:nowrap;text-align:left;
+ background:transparent;color:inherit;font-size:1.08333rem;white-space:nowrap;text-align:left;
 }
 .chrome-menubar button:hover,.chrome-menubar button:focus-visible,.chrome-menubar button[aria-expanded=true]{background:#3c4955}
 .chrome-menubar button:disabled{opacity:.45}
@@ -34,7 +21,7 @@
 }
 .chrome-row>.chrome-popup{top:-4px;left:calc(100% - 1px)}
 .chrome-row>button{display:grid;grid-template-columns:15px 1fr auto;gap:6px;width:100%;min-height:25px;padding:2px 8px}
-.chrome-row kbd{margin-left:14px;font-size:12px;color:#bbc3cb}
+.chrome-row kbd{margin-left:14px;font-size:1rem;color:#bbc3cb}
 .chrome-divider{height:1px;margin:3px 6px;background:#474c52}
 .app-shell,.app-shell.standalone-editor{top:var(--frame-height);height:auto}
 .welcome{margin-top:var(--frame-height);height:calc(100vh - var(--frame-height))}

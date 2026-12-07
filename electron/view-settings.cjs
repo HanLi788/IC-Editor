@@ -28,4 +28,14 @@ function graphView(value){
  if(value.viewport){const {x,y,zoom}=value.viewport;if(![x,y,zoom].every(Number.isFinite)||Math.abs(x)>=1000000||Math.abs(y)>=1000000||zoom<.2||zoom>2)throw Error('视图位置无效');result.viewport={x,y,zoom};}
  return result;
 }
-module.exports={graphView};
+function wheelSetting({key,value,legacyKeys=[]}){
+ const validKey=key=>typeof key==='string'&&key.length>0&&key.length<=4096;
+ if(!validKey(key)||!Array.isArray(legacyKeys)||legacyKeys.length>12||!legacyKeys.every(validKey))throw Error('滚轮设置无效');
+ if(value===null)return {key,value,legacyKeys};
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('滚轮设置无效');
+ const {min,max,step}=value;
+ if([min,max,step].some(n=>n!==undefined&&!Number.isFinite(n))||
+    (min!==undefined&&max!==undefined&&min>max)||(step!==undefined&&step<=0))throw Error('滚轮设置无效');
+ return {key,value:{min,max,step},legacyKeys};
+}
+module.exports={graphView,wheelSetting};

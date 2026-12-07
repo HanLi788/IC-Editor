@@ -32,7 +32,6 @@ local Reference=require('DatabaseSystem.Core.Reference')
 local Index=require('DatabaseSystem.Storage.Index')
 local Workspace=require('CameraFramework.Editor.Workspace')
 local Documents=require('CameraFramework.Documents')
-local Journal=assert(load(init.journalScript,'EditorJournalBridge'))()
 local entries,raw,documents,parseErrors={},{},{},{}
 local sourceCache,sharedCache,rootErrors={},{},{}
 local baseline=false
@@ -86,7 +85,7 @@ local function validate(request)
   local allowed=id:match('%.sensitivity$') and {Type=true,bEnabled=true,EscapeCurve=true,ReturnCurve=true}
    or id:match('%.smooth$') and {Type=true,bEnabled=true,SpeedRange=true,MaxLag=true,ResponseCurve=true}
   if allowed then for name,node in pairs(value.Channels)do Validator.ValidateAllowedFields(node,allowed,id..'.Channels.'..name)end end
-  if id:match('%.effect$')then require('CameraFramework.Editor.GameplayCameraSystem.AssetLoading.Effects.AssetDefinition').ValidateOutputs(value.Outputs,id..'.Outputs',false,require('CameraFramework.Editor.Validation.EffectContract').ValidateDomain(value.Source,value.Domain,id))end
+  if id:match('%.effect$')then require('CameraFramework.Editor.GameplayCameraSystem.AssetLoading.Effects.AssetDefinition').ValidateOutputs(value.Outputs,id..'.Outputs',false,require('CameraFramework.Shared.BranchSource').ValidateDomain(value.Source,value.Domain,id))end
  end
  workspace.Loader.RawAssets=sourceCache
  workspace.Loader.SharedAssets=sharedCache
@@ -151,12 +150,8 @@ end
 for line in io.lines()do
  local ok,request=pcall(Json.Decode,line)
  if ok then
-  local isJournal=request.operation=='journal'
-  local success,result=pcall(isJournal and Journal.Handle or validate,request)
-  if not success then
-   if isJournal then result={error=tostring(result)}
-   else baseline=false;result={issues=array({{path='',severity='error',message=tostring(result)}}),checked=0}end
-  end
+  local success,result=pcall(validate,request)
+  if not success then baseline=false;result={issues=array({{path='',severity='error',message=tostring(result)}}),checked=0} end
   reply(request.id,result)
  else reply(0,{issues=array({{path='',severity='error',message=tostring(request)}}),checked=0})end
 end

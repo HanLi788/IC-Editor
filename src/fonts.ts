@@ -3,6 +3,7 @@ const ranges={western:'U+0000-2E7F,U+A000-F8FF,U+FB00-FE0F,U+FE70-FEFF,U+FFF0-1F
 // Separate families let each character range independently opt into synthesis.
 export function applyFonts(fonts:any){
  if(!fonts)return;
+ document.documentElement.style.fontSize=String(fonts.size??12)+'px';
  let style=document.getElementById('editor-font-faces') as HTMLStyleElement;
  if(!style){style=document.createElement('style');style.id='editor-font-faces';document.head.append(style);}
  style.textContent=Object.entries(ranges).map(([key,range])=>{

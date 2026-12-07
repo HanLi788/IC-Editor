@@ -34,7 +34,6 @@ class InputProject extends Project {
     const root = await fs.realpath(path.join(selected,'InputSystem'));
     const project = new InputProject(root,storage,runtime);
     project.module = 'input';
-    project.editorJournal = undefined;
     await project.snapshot();
     return project;
   }
