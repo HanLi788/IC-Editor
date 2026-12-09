@@ -8,7 +8,7 @@ before(async()=>{project=await fixture();});
 test('all rigs expose indexed input blends with navigable typed source references',async()=>{
  const snapshot=await project.snapshot(),{blendUsers,blendProblems}=await import('../src/inputBlend.mjs');
  const blends=snapshot.assets.filter(a=>a.type==='InputBlend'),rigs=snapshot.assets.filter(a=>a.type==='Rig');
- assert.equal(blends.length,rigs.length);assert.equal(blends.length,22);assert.deepEqual(snapshot.issues,[]);
+ assert.ok(rigs.length>0);assert.equal(blends.length,rigs.length);assert.deepEqual(snapshot.issues,[]);
  for(const blend of blends){
   const users=blendUsers(snapshot.assets,blend.path);assert.equal(users.length,1);
   assert.deepEqual(blendProblems(blend.data,snapshot.assets,users),[]);

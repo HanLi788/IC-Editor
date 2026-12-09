@@ -1,6 +1,8 @@
-import {useMemo,useState,type CSSProperties} from 'react';
+import {useId,useMemo,useState,type CSSProperties} from 'react';
 import Fields from './Fields';
-import Icon,{assetIcons} from './Icon';
+import CheckboxInput from './CheckboxInput';
+import Icon,{assetIcons,IconButton} from './Icon';
+import {distinguishingDirectory,documentId} from './assetPaths.mjs';
 import {t} from './i18n';
 import {filename,type Asset} from './types';
 import {buildPostTree,layoutRigTree} from './rigGraph.mjs';
@@ -16,7 +18,7 @@ const stageIcons:Record<string,string>={
 const graphSize={showGroups:true,width:204,height:32,step:264,gap:6,padding:20,top:20};
 const issues:Record<string,string>={missing:'引用不存在',cycle:'循环引用',limit:'更多引用'};
 const filterRelations:Record<string,string>={
- 'Processors.Filter.CurrentAssetKey':'初始滤镜',
+ 'Processors.Filter.CurrentAssetKey':'当前滤镜',
  'Processors.Filter.Blend.Curve':'混合曲线',
 };
 
@@ -61,6 +63,34 @@ function PostGraph({path,assets,onNavigate,hidden}:{
 
 export default function PostProcessingDocument(props:any){
  const [editing,setEditing]=useState(false);
+ const filterLabel=useId();
+ const {bEnabled,...fields}=props.value;
+ const showEnabled=bEnabled!==undefined||!fields.Processors?.VirtualInput;
+ const filter=fields.Processors?.Filter;
+ const mounts=Array.isArray(filter?.Assets)?filter.Assets:[];
+ const availableFilters=(props.assets as Asset[]).filter(asset=>asset.type==='Filter'&&asset.documentId&&
+  mounts.some((mount:any)=>documentId(mount?.Asset)===asset.documentId));
+ const selectedId=filter?.CurrentAssetKey===undefined?'':documentId(filter.CurrentAssetKey)||'#invalid';
+ const selected=availableFilters.find(asset=>asset.documentId===selectedId);
+ function changeFilter(id:string){
+  return props.onTransform((current:any)=>{
+   const settings=current?.Processors?.Filter;
+   if(!Array.isArray(settings?.Assets))throw Error(t('滤镜挂载已变化，请重试。'));
+   const mount=id?settings.Assets.find((item:any)=>documentId(item?.Asset)===id):undefined;
+   if(id&&!mount)throw Error(t('滤镜挂载已变化，请重试。'));
+   const next={...settings};
+   if(mount)next.CurrentAssetKey=mount.Asset;
+   else delete next.CurrentAssetKey;
+   return {...current,Processors:{...current.Processors,Filter:next}};
+  });
+ }
+ function changeEnabled(value:boolean){
+  if(bEnabled!==undefined)return props.onField(['bEnabled'],value,bEnabled);
+  return props.onTransform((current:any)=>{
+   if(current.bEnabled!==undefined&&current.bEnabled!==value)throw Error(t('该字段已被其他窗口修改，请重试'));
+   return {...current,bEnabled:value};
+  });
+ }
  async function switchView(next:boolean){
   if(next===editing)return;
   try{
@@ -70,7 +100,21 @@ export default function PostProcessingDocument(props:any){
   }catch(error){props.report(error);}
  }
  return <div className="rig-document">
-  <div className="rig-mode-toolbar">
+  <div className="rig-mode-toolbar post-mode-toolbar">
+   {Array.isArray(filter?.Assets)&&<div className="post-filter-control">
+    <label htmlFor={filterLabel}>{t('当前滤镜')}</label>
+    <select id={filterLabel} value={selectedId} onChange={event=>void changeFilter(event.target.value)}>
+     <option value="">{t('关闭滤镜')}</option>
+     {selectedId&&!selected&&<option value={selectedId} disabled>{t('当前滤镜不可用')}</option>}
+     {availableFilters.map(asset=>{
+      const directory=distinguishingDirectory(asset.path,availableFilters);
+      return <option key={asset.documentId} value={asset.documentId} title={asset.path}>
+       {filename(asset.path).replace(/\.filter$/,'')}{directory?' · '+directory:''}
+      </option>;
+     })}
+    </select>
+    <IconButton icon="open" label={t('打开当前滤镜')} disabled={!selected} onClick={()=>{if(selected)props.onNavigate(selected.path);}}/>
+   </div>}
    <div className="rig-mode-switch" role="group" aria-label={t('后处理视图')}>
     <button type="button" aria-pressed={!editing} onClick={()=>void switchView(false)}>{t('关系图')}</button>
     <button type="button" aria-pressed={editing} onClick={()=>void switchView(true)}>{t('完整编辑')}</button>
@@ -78,7 +122,11 @@ export default function PostProcessingDocument(props:any){
   </div>
   <PostGraph path={props.path} assets={props.assets} onNavigate={props.onNavigate} hidden={editing}/>
   {editing&&<div className="asset-form-scroll"><div className="asset-form">
-   <Fields {...props} assetType="PostProcessing" path="" parts={[]}/>
+   {showEnabled&&<div className="fields depth-0"><div className="field">
+    <label htmlFor="post-processing-enabled">{t('启用后处理系统')}</label>
+    <div className="field-control"><CheckboxInput id="post-processing-enabled" value={bEnabled!==false} onValueChange={changeEnabled}/></div>
+   </div></div>}
+   <Fields {...props} value={fields} assetType="PostProcessing" path="" parts={[]}/>
   </div></div>}
  </div>;
 }

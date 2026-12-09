@@ -34,6 +34,7 @@
     "directories": {
       "output": "release"
     },
+    "asarUnpack": ["electron/debugger/activation.lua"],
     "files": [
       "dist/**/*",
       "electron/**/*",

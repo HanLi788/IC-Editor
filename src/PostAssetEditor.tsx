@@ -14,8 +14,10 @@ export default function PostAssetEditor({value,path,assetType,catalog,assets,onN
  const map=assetType==='MapInput',idField=map?'MapId':assetType==='AreaInput'?'AreaId':undefined;
  if(idField)delete metadata[idField];
  if(map)delete metadata.AreaInputs;
- const eventPaths=(idField||assetType==='Filter')&&catalog?.eventPaths;
- if(eventPaths)delete metadata.Events;
+ const filter=assetType==='Filter';
+ const eventPaths=(idField||(filter&&catalog?.filterEvents))&&catalog?.eventPaths;
+ const staleFilterEvents=filter&&catalog?.filterEvents===false&&Object.hasOwn(value,'Events');
+ if(eventPaths||staleFilterEvents)delete metadata.Events;
  const areas=value.AreaInputs||[];
  const ownedElsewhere=new Set(map?assets.filter((a:any)=>a.type==='MapInput'&&a.path!==path)
   .flatMap((a:any)=>(a.data?.AreaInputs||[]).map((ref:any)=>assetFile(ref,assets))):[]);
@@ -29,6 +31,10 @@ export default function PostAssetEditor({value,path,assetType,catalog,assets,onN
    choiceFilter={availableArea} onChange={(next:any)=>onField(['AreaInputs'],next,areas)}/>}
   <Fields value={metadata} assetType={assetType} assets={assets} onNavigate={onNavigate} onField={onField}/>
   {eventPaths&&<AssetEvents paths={eventPaths} events={value.Events} onTransform={onTransform}/>}
+  {staleFilterEvents&&<div className="notice">
+   <span>{t('当前 Lua 工作区已移除滤镜事件绑定。')}</span>
+   <button type="button" onClick={()=>onTransform((asset:any)=>{const next={...asset};delete next.Events;return next;})}>{t('清除旧滤镜事件')}</button>
+  </div>}
   {numeric&&<EffectTable value={value} path="" catalog={catalog} onField={onField} onTransform={onTransform} assets={assets} onNavigate={onNavigate} presets={presets} setPresets={setPresets} post numericPost propertiesOnly/>}
   <PostChannelGroups key={path} channels={channels} outputs={value.Outputs||{}} numeric={numeric} domain={value.Domain}
    assets={assets} onNavigate={onNavigate} onField={onField} onTransform={onTransform}/>

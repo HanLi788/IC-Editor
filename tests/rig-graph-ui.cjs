@@ -11,7 +11,7 @@ const {fixture}=require('./framework-fixture.cjs');
  const shot=async name=>{await fs.mkdir('test-results',{recursive:true});await main.screenshot({path:'test-results/'+prefix+name+'.png'});};
  const base='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Dash/',file=base+'Dash.rig';
  try{
-  await main.getByRole('button',{name:'进入相机编辑',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1920,1080));
+  await main.getByRole('button',{name:'玩法相机系统',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1920,1080));
   const rig=await open(file),graph=rig.locator('[data-rig-graph]');await graph.locator('[data-graph-node=rig]').waitFor();assert.equal(await rig.locator('table').count(),0);await shot('graph-overview');
   assert.equal(await graph.locator('.graph-minimap').count(),0);
   assert.equal(await main.locator('.toolbar-rigs select').count(),2);

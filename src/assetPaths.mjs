@@ -1,4 +1,21 @@
 export const assetKey=p=>typeof p==='string'&&p.startsWith('Assets/')?p.slice(7):p;
+export const workbenchRoots={
+ input:['Assets'],
+ gameplay:['Assets/GameplayCameraSystem','Assets/Shared'],
+ post:['Assets/PostProcessingSystem','Assets/Shared'],
+};
+const directoryLabels={
+ 'Assets/GameplayCameraSystem':'玩法相机',
+ 'Assets/PostProcessingSystem':'后处理',
+ 'Assets/Shared':'共享资产',
+};
+export const directoryLabel=path=>directoryLabels[path]??path.split('/').at(-1);
+export const directoryBreadcrumbs=path=>path.split('/').map((_,index,parts)=>{
+ const directory=parts.slice(0,index+1).join('/');
+ return {path:directory,label:directoryLabel(directory)};
+});
+export const directoryParent=path=>path.slice(0,Math.max(0,path.lastIndexOf('/')));
+export const inDirectory=(path,directory)=>path===directory||path.startsWith(directory+'/');
 export const documentId=value=>value&&typeof value==='object'&&!Array.isArray(value)?value.$ref?.DocumentId:undefined;
 export const assetFile=(value,assets=[])=>{
  const id=documentId(value);

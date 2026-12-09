@@ -48,6 +48,11 @@ local performanceTypeIssue=performanceOk and '' or tostring(performanceTypes)
 if not performanceOk then performanceTypes={} end
 local issues={}
 if not ok then issues[#issues+1]={path='ObjectHostingSystem/ObjectHostingConfig.lua',severity='error',message=message} end
+local filterEvents=false
+if bundle.modules['CameraFramework.Shared.AssetEventFormat'] then
+    local formatOk,fields=pcall(function() return require('CameraFramework.Shared.AssetEventFormat').Fields end)
+    filterEvents=formatOk and type(fields)=='table' and fields.Filter~=nil
+end
 local eventPaths='null'
 if bundle.modules['CameraFramework.Shared.AssetEvents'] then
     local eventsOk,paths=pcall(function()
@@ -72,4 +77,4 @@ if bundle.modules['CameraFramework.Shared.AssetEvents'] then
     if eventsOk then eventPaths=encode(paths,'eventPaths')
     else issues[#issues+1]={path='EventBus/Events.lua',severity='error',message=tostring(paths)} end
 end
-io.write('EFFECT_CATALOG:{"references":'..encode(referenceOk and references or {})..',"referenceIssue":'..quote(referenceOk and '' or references)..',"branches":'..encode(ok and branches or {},'branches')..',"channels":'..encode(channels,'channels')..',"outputs":'..encode(outputs,'channels')..',"postProcessing":'..encode(postProcessing,'postProcessing')..',"filters":'..encode(filters,'filters')..',"performanceTypes":'..encode(performanceTypes,'performanceTypes')..',"performanceTypeIssue":'..quote(performanceTypeIssue)..',"eventPaths":'..eventPaths..',"issues":'..encode(issues,'issues')..'}\n')
+io.write('EFFECT_CATALOG:{"references":'..encode(referenceOk and references or {})..',"referenceIssue":'..quote(referenceOk and '' or references)..',"branches":'..encode(ok and branches or {},'branches')..',"channels":'..encode(channels,'channels')..',"outputs":'..encode(outputs,'channels')..',"postProcessing":'..encode(postProcessing,'postProcessing')..',"filters":'..encode(filters,'filters')..',"performanceTypes":'..encode(performanceTypes,'performanceTypes')..',"performanceTypeIssue":'..quote(performanceTypeIssue)..',"eventPaths":'..eventPaths..',"filterEvents":'..encode(filterEvents)..',"issues":'..encode(issues,'issues')..'}\n')

@@ -1,6 +1,7 @@
 const path=require('node:path');
 const {typeOf,assetKey,references,indexPath,documentId,documentReference}=require('./asset-protocol.cjs');
 const roots={Shared:'Assets/Shared/Framework.share',Camera:'Assets/GameplayCameraSystem/Framework.camera',PostProcessingSystem:'Assets/PostProcessingSystem/Framework.postProcessing'};
+const environmentTypes=new Set(['VirtualInput','MapInput','AreaInput']);
 const ownerOf=file=>/^Assets\/(Shared|GameplayCameraSystem|PostProcessingSystem)\//.exec(file)?.[1]?.replace('GameplayCameraSystem','Camera');
 function newIdentity(file){
  const owner=ownerOf(file);if(!owner)throw Error('资产必须位于 Shared、GameplayCameraSystem 或 PostProcessingSystem 所有权目录');
@@ -17,10 +18,13 @@ async function registerChanges(project,entries,snapshot,{moves={},copies={}}={})
  }
  const removed=index.Documents.filter(d=>changes.get('Assets/'+d.Path)===null&&!movedSources.has('Assets/'+d.Path));
  const removedIds=new Set(removed.map(d=>d.DocumentId));
+ const postProcessors=snapshot.assets.find(asset=>asset.path===roots.PostProcessingSystem)?.data?.Processors;
  index.Documents=index.Documents.filter(d=>!removedIds.has(d.DocumentId));
  for(const definition of index.Documents){const destination=moves['Assets/'+definition.Path];if(destination){if(!ownerOf(destination))throw Error('资产目标必须位于所有权目录');definition.Path=assetKey(destination);}}
  for(const [file,text] of entries){
-  if(text===null||!typeOf(file)||snapshot.assets.some(a=>a.path===file)||movedTargets.has(file))continue;
+  const type=typeOf(file);
+  if(text===null||!type||snapshot.assets.some(a=>a.path===file)||movedTargets.has(file))continue;
+  if(environmentTypes.has(type)&&!postProcessors?.VirtualInput)throw Error('当前工作区使用 UE 关卡体积管理环境后处理，无法新建此类资产');
   const identity=newIdentity(file);
   if(index.Documents.some(d=>d.DocumentId.toLowerCase()===identity.toLowerCase()))throw Error('文档身份已存在：'+identity+'；请选择其他文件名或目录');
   const definition={DocumentId:identity,Path:assetKey(file)};index.Documents.push(definition);created.push(definition);
@@ -56,7 +60,11 @@ async function registerChanges(project,entries,snapshot,{moves={},copies={}}={})
   if(Array.isArray(data.Assets)){const keep=data.Assets.filter(ref=>!removedIds.has(documentId(ref)));changed=keep.length!==data.Assets.length;data.Assets=keep;}
   if(Array.isArray(data.Rigs)){const keep=data.Rigs.filter(r=>!removedIds.has(documentId(r.Asset)));changed||=keep.length!==data.Rigs.length;data.Rigs=keep;}
   if(data.Processors)for(const stage of ['VirtualInput','Filter','Effects']){
-   const list=data.Processors[stage].Assets,keep=list.filter(m=>!removedIds.has(documentId(m.Asset)));changed||=keep.length!==list.length;data.Processors[stage].Assets=keep;
+   const processor=data.Processors[stage];
+   if(!Array.isArray(processor?.Assets))continue;
+   const keep=processor.Assets.filter(m=>!removedIds.has(documentId(m.Asset)));
+   changed||=keep.length!==processor.Assets.length;
+   processor.Assets=keep;
   }
   if(changed)documents.set(manifest,data);
  }

@@ -1,3 +1,9 @@
+.post-mode-toolbar{flex-wrap:wrap}
+.post-filter-control{display:flex;align-items:center;gap:8px;margin-inline-end:auto;min-width:0}
+.post-filter-control label{flex:none;white-space:nowrap}
+.post-filter-control select{width:16em;max-width:50vw;text-overflow:ellipsis}
+.post-filter-control button{display:grid;place-items:center;flex:none}
+
 .post-reference-graph{
  flex:1;min-height:0;min-width:0;overflow:auto;scrollbar-gutter:stable;
  background-color:var(--canvas);

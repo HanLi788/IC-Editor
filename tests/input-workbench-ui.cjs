@@ -22,11 +22,11 @@ const {startGame} = require('./game-host.cjs');
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     async function enter(module){
-      await page.getByRole('button',{name:module==='input'?'进入输入编辑':'进入相机编辑',exact:true}).click();
+      await page.getByRole('button',{name:module==='input'?'输入系统':'玩法相机系统',exact:true}).click();
       await page.locator('.asset-workbench-body').waitFor();
     }
     await fs.mkdir('test-results',{recursive:true});
-    await page.getByRole('button',{name:'进入输入编辑',exact:true}).waitFor();
+    await page.getByRole('button',{name:'输入系统',exact:true}).waitFor();
     await page.screenshot({path:'test-results/input-home.png'});
     await enter('input');
     const rootPath='Assets/System.Input';

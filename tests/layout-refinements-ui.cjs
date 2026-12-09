@@ -13,7 +13,7 @@ const {fixture}=require('./framework-fixture.cjs');
  const shot=async name=>{await fs.mkdir('test-results',{recursive:true});await editor.mouse.move(0,0);await editor.screenshot({path:'test-results/'+prefix+'layout-'+name+'.png'});};
  const picker=async control=>{await control.click();await until(async()=>await control.evaluate(node=>node.matches(':open')));const colors=await control.evaluate(node=>({appearance:getComputedStyle(node).appearance,background:getComputedStyle(node,'::picker(select)').backgroundColor,color:getComputedStyle(node,'::picker(select)').color}));assert.equal(colors.appearance,'base-select');assert.equal(colors.background,'rgb(43, 46, 49)');assert.equal(colors.color,'rgb(215, 218, 221)');};
  try{
-  await main.getByRole('button',{name:'进入相机编辑',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();
+  await main.getByRole('button',{name:'玩法相机系统',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();
   const base='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Dash/',rigPath=base+'Dash.rig';
   await main.evaluate(file=>window.cameraEditor.openFile({path:file}),rigPath);const rig=main.getByRole('tabpanel',{name:rigPath,exact:true});await rig.locator('[data-rig-group=Input]>header').dblclick();
   const tables=await rig.locator('.mount-table-section').evaluateAll(nodes=>nodes.map(node=>{const box=node.getBoundingClientRect();return {top:box.top,bottom:box.bottom};}));assert.equal(tables.length,3);assert.ok(Math.abs(tables[1].top-tables[0].bottom-20)<1);assert.ok(Math.abs(tables[2].top-tables[1].bottom-20)<1);await shot('spacing');await rig.getByRole('dialog').getByRole('button',{name:'关闭',exact:true}).click();

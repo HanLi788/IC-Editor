@@ -5,6 +5,8 @@ const {Documents}=require('./documents.cjs');
 const {openTab,selectTab,removeTab,moveTabs}=require('./workbench.cjs');
 const Font=require('./fonts.cjs');
 const {graphView,wheelSetting}=require('./view-settings.cjs');
+const {DebuggerSession}=require('./debugger/session.cjs');
+const {discover:findDebuggerWorkspace}=require('./debugger/project.cjs');
 const {productName}=require('../package.json');
 app.setName(productName);
 nativeTheme.themeSource='dark';
@@ -29,6 +31,8 @@ let fontSettings=Font.defaults(),fontInstalled=[],preferencesQueue=Promise.resol
 const ui=(zh,en)=>language==='en'?en:zh;
 const runtimeRoot=path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),'runtime');
 const runtime=()=>path.join(runtimeRoot,'lua54.exe');
+const debuggerSession=new DebuggerSession(runtime(),path.join(app.getPath('userData'),'debugger.json'),
+  (name,payload)=>send(main,'debugger-'+name,payload));
 const settingsPath=()=>path.join(app.getPath('userData'),'settings.json');
 async function settings(){try{return JSON.parse(await fs.readFile(settingsPath(),'utf8'));}catch{return {recent:[]};}}
 async function writeSettings(value){await fs.mkdir(app.getPath('userData'),{recursive:true});await fs.writeFile(settingsPath(),JSON.stringify(value,null,2));}
@@ -125,8 +129,9 @@ async function findRecentWorkspace(root,module){
     throw error;
   }
 }
-async function openProject(root, module='camera'){
+async function openProject(root, module='camera', cameraSystem){
   if(!['input','camera'].includes(module))throw Error('未知编辑模块');
+  if(cameraSystem!==undefined&&(module!=='camera'||!['gameplay','post'].includes(cameraSystem)))throw Error('未知相机子系统');
   if(workspaceLoading)throw Error('正在加载工作区，请稍后再试');
   await flushEditors();
   if(workspaceLoading)throw Error('正在加载工作区，请稍后再试');
@@ -140,13 +145,14 @@ async function openProject(root, module='camera'){
     const sameWorkspace=project && [project.workspaceRoot,project.root,path.join(project.workspaceRoot,'CameraFramework'),path.join(project.workspaceRoot,'InputSystem')].some(p=>p.toLowerCase()===selected.toLowerCase());
     if(!sameWorkspace && (dirty()||[...parked.values()].some(s=>hasDrafts(s.docs))))throw Error('请先保存当前工作区各模块的草稿');
     if(sameWorkspace && moduleOf(project)===module){
+      const meta=windows.get(main.webContents.id);
+      const showDetail=!cameraSystem||cameraSystem===meta.cameraSystem;
       if(module==='input'){
-        const meta=windows.get(main.webContents.id);
         const file=project.current.assets.find(asset=>asset.documentId==='System.Input')?.path;
         if(!file)throw Error('缺少 System.Input');
         await documents.ensure(file);pinInputRoot(meta,file);emitTabs(meta);
-      }
-      for(const entry of windows.values())if(entry.kind==='asset')entry.win.showInactive();
+      }else if(cameraSystem)await selectCameraSystem(meta,cameraSystem);
+      if(showDetail)for(const entry of windows.values())if(entry.kind==='asset')entry.win.showInactive();
       return project.getSnapshot();
     }
     const saved=sameWorkspace && parked.get(module);
@@ -155,10 +161,14 @@ async function openProject(root, module='camera'){
     nextWatchers=startWatching(next);
     await next.warmup();const snapshot=await next.getSnapshot();
     const nextDocs=saved?saved.docs:new Documents(next,state=>{if(project===next)publish(state);});
-    const rootFile=module==='input'?snapshot.assets.find(asset=>asset.documentId==='System.Input')?.path:undefined;
+    const nextMeta={kind:'main',tabs:[],file:'',rig:'',processor:'',processors:{},cameraSystem:'gameplay',...structuredClone(saved?.meta||{})};
     if(module==='input'){
+      const rootFile=snapshot.assets.find(asset=>asset.documentId==='System.Input')?.path;
       if(!rootFile)throw Error('缺少 System.Input');
       await nextDocs.ensure(rootFile);
+      pinInputRoot(nextMeta,rootFile);
+    }else if(cameraSystem){
+      await prepareCameraSystem(next,nextDocs,nextMeta,cameraSystem);
     }
     await preferences({},{root:next.workspaceRoot,legacy:next.root});
     const mainMeta=windows.get(main.webContents.id);
@@ -175,23 +185,23 @@ async function openProject(root, module='camera'){
     }
     if(secondary)secondary.win.destroy();
     project=next;watchers=nextWatchers;documents=nextDocs;
-    Object.assign(mainMeta,{tabs:[],file:'',rig:'',processor:'',processors:{},cameraSystem:'gameplay'},saved?.meta);
-    if(rootFile)pinInputRoot(mainMeta,rootFile);
+    Object.assign(mainMeta,nextMeta);
     adopted=true;
     if(saved){documents.preview?.resume();await documents.refresh();}
     send(main,'window-meta',windowMeta(mainMeta));
-    if(saved?.detail)createWindow(saved.detail);
+    if(saved?.detail)createWindow(saved.detail,!cameraSystem||cameraSystem===saved.meta.cameraSystem);
     publish(documents.state());broadcast('project',snapshot);return snapshot;
   }finally{
     if(!adopted){for(const watcher of nextWatchers)watcher.close();if(![...parked.values()].some(s=>s.project===next))next?.close();}
     workspaceLoading=false;broadcast('workspace-loading',false);
   }
 }
-function createWindow(meta={kind:'main',tabs:[],file:''}){
+function createWindow(meta={kind:'main',tabs:[],file:''},reveal=true){
   const win=new BrowserWindow({width:1540,height:980,minWidth:900,minHeight:680,titleBarStyle:'hidden',titleBarOverlay:{color:'#20252a',symbolColor:'#e4e7ea',height:30},backgroundColor:'#242628',show:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   win.setMenu(null);
   const entry={win,...meta};windows.set(win.webContents.id,entry);
-  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.session.setPermissionRequestHandler((_contents,_permission,allow)=>allow(false));win.once('ready-to-show',()=>win.show());
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.session.setPermissionRequestHandler((_contents,_permission,allow)=>allow(false));
+  if(reveal)win.once('ready-to-show',()=>win.show());
   let confirming=false;
   entry.finishClose=async()=>{
     if(confirming)return;if(documents?.busy)throw Error('正在保存，请稍后关闭窗口');
@@ -199,6 +209,8 @@ function createWindow(meta={kind:'main',tabs:[],file:''}){
     confirming=true;try{
       await flushEditors();
       if(dirty()||[...parked.values()].some(s=>hasDrafts(s.docs))){const r=await dialog.showMessageBox(win,{type:'question',title:ui('还有未保存的修改','Unsaved changes'),message:ui('退出将丢弃尚未保存的草稿。','Quitting will discard unsaved drafts.'),buttons:[ui('返回编辑','Return to editor'),ui('退出并丢弃草稿','Quit and discard drafts')],defaultId:0,cancelId:0});if(!r.response)return;}
+      const cleanupError=await debuggerSession.close();
+      if(cleanupError)console.warn(cleanupError);
       forceClose=true;win.destroy();app.quit();
     }finally{confirming=false;}
   };
@@ -211,14 +223,12 @@ function queueOpen(run){
  opening=task.catch(()=>{});
  return task;
 }
-const postRoot=()=>project?.current.assets.find(asset=>asset.documentId==='PostProcessingSystem/Framework.postProcessing');
-async function selectCameraSystem(meta,system){
- if(meta.kind!=='main'||!project||moduleOf(project)!=='camera'||!['gameplay','post'].includes(system))throw Error('无法切换相机子系统');
- if(documents.busy)throw Error('请等待保存完成');
+const postRoot=workspace=>workspace.current.assets.find(asset=>asset.documentId==='PostProcessingSystem/Framework.postProcessing');
+async function prepareCameraSystem(workspace,docs,meta,system){
  if(system==='post'){
-  const entry=postRoot();
+  const entry=postRoot(workspace);
   if(!entry)throw Error('缺少后处理系统入口');
-  await documents.ensure(entry.path);
+  await docs.ensure(entry.path);
   openTab(meta,{path:entry.path});
   Object.assign(meta.tabs.find(tab=>tab.path===entry.path),{pinned:true,cameraSystem:'post'});
  }else{
@@ -227,6 +237,11 @@ async function selectCameraSystem(meta,system){
   else meta.file='';
  }
  meta.cameraSystem=system;
+}
+async function selectCameraSystem(meta,system){
+ if(meta.kind!=='main'||!project||moduleOf(project)!=='camera'||!['gameplay','post'].includes(system))throw Error('无法切换相机子系统');
+ if(documents.busy)throw Error('请等待保存完成');
+ await prepareCameraSystem(project,documents,meta,system);
  emitTabs(meta);
 }
 function openFile(request){
@@ -234,7 +249,7 @@ function openFile(request){
   if(!project)throw Error('请先打开框架');
   const relative=request.path;if(!(project.module==='input'?project.current.assets.some(a=>a.path===relative):require('./asset-protocol.cjs').typeOf(relative)))throw Error('\u4ec5\u652f\u6301\u6253\u5f00\u8d44\u4ea7\u6587\u4ef6');await project.resolve(relative);await documents.ensure(relative);
   const mainMeta=windows.get(main.webContents.id);
-  if(moduleOf(project)==='camera'&&relative===postRoot()?.path){
+  if(moduleOf(project)==='camera'&&relative===postRoot(project)?.path){
    await selectCameraSystem(mainMeta,'post');if(main.isMinimized())main.restore();main.show();main.focus();return;
   }
   if(project.module!=='input'&&!relative.endsWith('.rig')){
@@ -266,7 +281,7 @@ async function closeTab(meta,relative){
   if(meta.kind==='asset'&&!meta.tabs.length){meta.win.close();return;}
   emitTabs(meta);
 }
-function handle(name,fn){ipcMain.handle('editor:'+name,(event,...args)=>{const meta=windows.get(event.sender.id);if(!meta||event.senderFrame!==event.sender.mainFrame)throw Error('非法 IPC 来源');if(workspaceLoading&&!['bootstrap','session-state','settings','finish-close','external'].includes(name))throw Error('正在加载工作区，请稍后再试');return fn(meta,...args);});}
+function handle(name,fn){ipcMain.handle('editor:'+name,(event,...args)=>{const meta=windows.get(event.sender.id);if(!meta||event.senderFrame!==event.sender.mainFrame)throw Error('非法 IPC 来源');if(workspaceLoading&&!['bootstrap','session-state','settings','finish-close','external','flushed'].includes(name))throw Error('正在加载工作区，请稍后再试');return fn(meta,...args);});}
 app.whenReady().then(async()=>{
   const [prefs,installed]=await Promise.all([settings(),Font.installedFonts()]);
   showPipelineAssets=prefs.showPipelineAssets===true;
@@ -278,7 +293,14 @@ app.whenReady().then(async()=>{
   handle('external',(_m,href)=>{const url=new URL(href);if(!['https:','http:'].includes(url.protocol))throw Error('不支持的链接');return shell.openExternal(url.href);});
   handle('finish-close',meta=>meta.finishClose());
   handle('settings',()=>settings());handle('open-project',(_m,root,module)=>openProject(root,module));
-  handle('home',async meta=>{if(meta.kind!=='main')return;await flushEditors();for(const entry of windows.values())if(entry.kind==='asset')entry.win.hide();return settings();});
+  handle('home',async meta=>{
+    if(meta.kind!=='main')return;
+    await flushEditors();
+    const debuggerError=await debuggerSession.close();
+    for(const entry of windows.values())if(entry.kind==='asset')entry.win.hide();
+    rebuildMenu();
+    return {...await settings(),debuggerError};
+  });
   function pickWorkspace(meta){
     return dialog.showOpenDialog(meta.win,{title:ui('选择 Lua 工作区目录','Choose Lua workspace folder'),properties:['openDirectory']});
   }
@@ -289,17 +311,42 @@ app.whenReady().then(async()=>{
       if(result.canceled)return null;
       root=result.filePaths[0];
     }
-    const selected=await findRecentWorkspace(root,'camera')||await findRecentWorkspace(root,'input');
-    if(!selected)throw Error(ui('目录中找不到相机或输入工作区','No camera or input workspace found in this folder'));
+    const selected=await findRecentWorkspace(root,'camera')||await findRecentWorkspace(root,'input')||await findDebuggerWorkspace(root).catch(()=>null);
+    if(!selected)throw Error(ui('目录中找不到相机、输入或调试工作区','No camera, input, or debugger workspace found in this folder'));
     const prefs=await preferences({},{root:selected,legacy:root});
     return prefs.recent;
   });
-  handle('choose-project',async (meta,module='camera',recentRoot)=>{
+  handle('choose-project',async (meta,module='camera',recentRoot,cameraSystem)=>{
     const available=await findRecentWorkspace(recentRoot,module);
-    if(available)return openProject(available,module);
+    if(available)return openProject(available,module,cameraSystem);
     const result=await pickWorkspace(meta);
-    return result.canceled?null:openProject(result.filePaths[0],module);
+    return result.canceled?null:openProject(result.filePaths[0],module,cameraSystem);
   });
+  function debuggerOnly(name,fn){
+    handle('debugger-'+name,(meta,...args)=>{
+      if(meta.kind!=='main'||!debuggerSession.root)throw Error(ui('请先打开调试工作区','Open a debugger workspace first'));
+      return fn(...args);
+    });
+  }
+  handle('debugger-open',async (meta,root,choose=false)=>{
+    if(meta.kind!=='main')throw Error(ui('请在主窗口选择工作区','Choose a workspace in the main window'));
+    let selected=!choose&&root&&await findDebuggerWorkspace(root).catch(()=>null);
+    if(!selected){
+      const result=await pickWorkspace(meta);
+      if(result.canceled)return null;
+      root=result.filePaths[0];
+      selected=await findDebuggerWorkspace(root);
+    }
+    const state=await debuggerSession.open(selected);
+    await preferences({},{root:selected,legacy:root});
+    rebuildMenu();
+    return state;
+  });
+  debuggerOnly('init',()=>debuggerSession.snapshot());
+  debuggerOnly('enter',identity=>debuggerSession.change(identity,true));
+  debuggerOnly('edit',payload=>debuggerSession.change(payload));
+  debuggerOnly('port',port=>debuggerSession.setPort(port));
+  debuggerOnly('clear-cache',()=>debuggerSession.clearCache());
   handle('snapshot',()=>refresh(true));handle('read',(_m,relative)=>project.read(relative));
   handle('ensure',async(_m,relative)=>{await documents.ensure(relative);return documents.state();});handle('open-file',(_meta,request)=>openFile(request));
   handle('flush-editors',meta=>flushEditors(meta));
@@ -354,8 +401,23 @@ app.whenReady().then(async()=>{
     await refresh(true);return result;
   });
   handle('validate',async()=>{const drafts=Object.fromEntries(documents.state().docs.filter(d=>d.text!==d.saved).map(d=>[d.path,d.text]));return project.serial(async()=>{const result=await project.validate(drafts);broadcast('project',await project.getSnapshot());documents.scheduleValidation();return result;});});
-  handle('reveal',async(_m,relative)=>{if(!project)throw Error('请先打开框架');const full=await project.resolve(relative);if(!(await fs.stat(full)).isFile())throw Error('请选择文件');if(main.isMinimized())main.restore();main.show();send(main,'locate',relative);main.focus();});handle('recovery',()=>shell.openPath(path.join(app.getPath('userData'),'recovery')));handle('preferences',(_m,patch)=>preferences(patch));
-  const command=cmd=>()=>{const win=BrowserWindow.getFocusedWindow()||main;if(['open','validate','toggle-browser','reset-layout'].includes(cmd)){main.focus();send(main,'command',cmd);}else send(win,'command',cmd);};
+  handle('reveal',(_m,relative)=>queueOpen(async()=>{
+    if(!project)throw Error('请先打开框架');
+    const full=await project.resolve(relative);
+    if(!(await fs.stat(full)).isFile())throw Error('请选择文件');
+    const file=project.current.assets.find(asset=>asset.path.toLowerCase()===relative.toLowerCase())?.path||relative;
+    const meta=windows.get(main.webContents.id);
+    let system='input';
+    if(moduleOf(project)==='camera'){
+      const target=file.startsWith('Assets/GameplayCameraSystem/')?'gameplay':file.startsWith('Assets/PostProcessingSystem/')?'post':meta.cameraSystem;
+      if(target!==meta.cameraSystem){await flushEditors();await selectCameraSystem(meta,target);}
+      system=meta.cameraSystem||'gameplay';
+    }
+    if(main.isMinimized())main.restore();
+    main.show();send(main,'locate',{path:file,workspaceRoot:project.workspaceRoot,system});main.focus();
+  }));
+  handle('recovery',()=>shell.openPath(path.join(app.getPath('userData'),'recovery')));handle('preferences',(_m,patch)=>preferences(patch));
+  const command=cmd=>()=>{const win=BrowserWindow.getFocusedWindow()||main;if(['open','validate','toggle-sidebar','toggle-browser','reset-layout'].includes(cmd)){main.focus();send(main,'command',cmd);}else send(win,'command',cmd);};
   handle('menu-action',(meta,id)=>{
     if(meta.kind!=='main'||typeof id!=='string'||!/^\d+(?:\.\d+){1,2}$/.test(id))return;
     let items=menuItems,item;
@@ -368,12 +430,17 @@ app.whenReady().then(async()=>{
     if(item.role==='togglefullscreen')win.setFullScreen(!win.isFullScreen());
     if(item.role==='toggleDevTools')win.webContents.toggleDevTools();
   });
-  rebuildMenu=()=>{menuItems=[
-    {label:ui('文件','File'),submenu:[{label:ui('打开工作区…','Open workspace…'),accelerator:'CmdOrCtrl+O',click:command('open')},{label:ui('保存','Save'),accelerator:'CmdOrCtrl+S',click:command('save')},{label:ui('保存全部','Save all'),accelerator:'CmdOrCtrl+Shift+S',click:command('save-all')},{type:'separator'},{label:ui('查看恢复副本','Recovery copies'),click:()=>shell.openPath(path.join(app.getPath('userData'),'recovery'))},{label:ui('关闭当前标签','Close current tab'),accelerator:'CmdOrCtrl+W',click:command('close-tab')},{role:'quit',label:ui('退出','Exit')}]},
-    {label:ui('编辑','Edit'),submenu:[{label:ui('撤销','Undo'),accelerator:'CmdOrCtrl+Z',click:command('undo')},{label:ui('重做','Redo'),accelerator:'CmdOrCtrl+Shift+Z',click:command('redo')},{type:'separator'},{role:'cut',label:ui('剪切','Cut')},{role:'copy',label:ui('复制','Copy')},{role:'paste',label:ui('粘贴','Paste')},{role:'selectAll',label:ui('全选','Select all')}]},
-    {label:ui('视图','View'),submenu:[{label:ui('主工作区','Main workspace'),click:()=>main.focus()},{label:ui('显示／隐藏目录','Toggle directory'),accelerator:'CmdOrCtrl+B',click:()=>send(main,'command','toggle-sidebar')},{label:ui('显示／隐藏内容浏览器','Toggle content browser'),accelerator:'CmdOrCtrl+J',click:command('toggle-browser')},{label:ui('显示管线资产','Show pipeline assets'),type:'checkbox',checked:showPipelineAssets,click:item=>preferences({showPipelineAssets:item.checked})},{label:ui('重置布局','Reset layout'),click:command('reset-layout')},{role:'togglefullscreen',label:ui('全屏','Full screen')},{role:'toggleDevTools',label:ui('开发者工具','Developer tools')}]},
+  rebuildMenu=()=>{
+    const debugging=!!debuggerSession.root;
+    const assetCommand=name=>({enabled:!debugging,click:command(name)});
+    menuItems=[
+    {label:ui('文件','File'),submenu:[{label:ui('打开工作区…','Open workspace…'),accelerator:'CmdOrCtrl+O',click:command('open')},{label:ui('保存','Save'),accelerator:'CmdOrCtrl+S',...assetCommand('save')},{label:ui('保存全部','Save all'),accelerator:'CmdOrCtrl+Shift+S',...assetCommand('save-all')},{type:'separator'},{label:ui('查看恢复副本','Recovery copies'),click:()=>shell.openPath(path.join(app.getPath('userData'),'recovery'))},{label:ui('关闭当前标签','Close current tab'),accelerator:'CmdOrCtrl+W',...assetCommand('close-tab')},{role:'quit',label:ui('退出','Exit')}]},
+    {label:ui('编辑','Edit'),submenu:[{label:ui('撤销','Undo'),accelerator:'CmdOrCtrl+Z',...assetCommand('undo')},{label:ui('重做','Redo'),accelerator:'CmdOrCtrl+Shift+Z',...assetCommand('redo')},{type:'separator'},{role:'cut',label:ui('剪切','Cut')},{role:'copy',label:ui('复制','Copy')},{role:'paste',label:ui('粘贴','Paste')},{role:'selectAll',label:ui('全选','Select all')}]},
+    {label:ui('视图','View'),submenu:[{label:ui('主工作区','Main workspace'),click:()=>main.focus()},{label:ui('显示／隐藏目录','Toggle directory'),accelerator:'CmdOrCtrl+B',...assetCommand('toggle-sidebar')},{label:ui('显示／隐藏内容浏览器','Toggle content browser'),accelerator:'CmdOrCtrl+J',...assetCommand('toggle-browser')},{label:ui('显示管线资产','Show pipeline assets'),type:'checkbox',checked:showPipelineAssets,enabled:!debugging,click:item=>preferences({showPipelineAssets:item.checked})},{label:ui('重置布局','Reset layout'),...assetCommand('reset-layout')},{role:'togglefullscreen',label:ui('全屏','Full screen')},{role:'toggleDevTools',label:ui('开发者工具','Developer tools')}]},
     {label:ui('外观','Appearance'),submenu:[{label:ui('基础字号','Base font size'),submenu:Font.sizes.map(size=>({label:size+' px',type:'radio',checked:fontSettings.size===size,click:()=>preferences({fonts:{size}}).catch(error=>broadcast('error',error.message))}))},{type:'separator'},...Object.entries(Font.families).map(([key,choices])=>({label:key==='chinese'?ui('中文字体','Chinese font'):ui('西文字体','Western font'),submenu:[...choices.map(family=>({label:key==='chinese'?ui(Font.chineseNames[family],family):family,type:'radio',checked:fontSettings[key].family===family,enabled:fontInstalled.includes(family),click:()=>preferences({fonts:{[key]:{family}}}).catch(error=>broadcast('error',error.message))})),{type:'separator'},{label:ui('斜体','Italic'),type:'checkbox',checked:fontSettings[key].italic,click:item=>preferences({fonts:{[key]:{italic:item.checked}}}).catch(error=>broadcast('error',error.message))}]})),{type:'separator'},{label:ui('恢复默认字体','Restore default fonts'),click:()=>preferences({fonts:Font.normalizeFonts(undefined,fontInstalled)}).catch(error=>broadcast('error',error.message))}]},
-    {label:ui('工具','Tools'),submenu:[{label:ui('校验项目与草稿','Validate project and drafts'),accelerator:'F7',click:command('validate')}]},
+    {label:ui('工具','Tools'),submenu:debugging?
+      [{label:ui('调试器设置','Debugger settings'),click:()=>send(main,'command','debugger-settings')}]:
+      [{label:ui('校验项目与草稿','Validate project and drafts'),accelerator:'F7',click:command('validate')}]},
     {label:ui('语言','Language'),submenu:[{label:'中文',type:'radio',checked:language==='zh',click:()=>changeLanguage('zh')},{label:'English',type:'radio',checked:language==='en',click:()=>changeLanguage('en')}]}
   ];menuView=describeMenu(menuItems);send(main,'window-menu',menuView);};
   async function changeLanguage(next){return preferences({language:next});}

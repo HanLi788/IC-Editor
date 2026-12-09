@@ -28,11 +28,15 @@ const { setTimeout: delay } = require('node:timers/promises');
         const state = await main.evaluate(()=>window.cameraEditor.sessionState());
         const doc = state.docs.find(doc=>doc.path===file);
         if(doc && matches(JSON.parse(doc.text),doc))return;
+        for(const page of app.windows()){
+          const error=page.getByRole('alertdialog',{name:'操作未完成'});
+          if(await error.isVisible())assert.fail(await error.innerText());
+        }
         assert.ok(Date.now()<deadline,'Document did not settle: '+file);
         await delay(60);
       }
     }
-    await main.getByRole('button',{name:'进入相机编辑',exact:true}).click();
+    await main.getByRole('button',{name:'玩法相机系统',exact:true}).click();
     await main.locator('.asset-workbench-body').waitFor();
     async function open(asset) {
       await main.evaluate(file=>window.cameraEditor.openFile({path:file}),asset.path);
@@ -77,12 +81,27 @@ const { setTimeout: delay } = require('node:timers/promises');
     await dialog.getByRole('searchbox').press('Enter');
     await waitDocument(rig.path,asset=>asset.Events.Enter===rig.data.Events.Enter);
     assert.deepEqual((await main.evaluate(()=>window.cameraEditor.validate())).issues,[]);
+    await main.keyboard.press('Control+s');
+    await waitDocument(rig.path,(asset,doc)=>asset.Events.Enter===rig.data.Events.Enter&&!doc.dirty);
     for(const type of ['MapInput','AreaInput','Filter']) {
       const asset=assets.find(asset=>asset.type===type);
+      if(!asset)continue;
       const post=await open(asset);
+      if(type==='Filter'&&!effectCatalog.filterEvents){
+        assert.equal(await post.getByRole('button',{name:'进入事件',exact:true}).count(),0);
+        const location=path.join(project.root,asset.path);
+        await fs.writeFile(location,JSON.stringify({...asset.data,Events:{Enter:'',Exit:''}},null,2));
+        await post.getByRole('button',{name:'清除旧滤镜事件',exact:true}).click();
+        await waitDocument(asset.path,(value,doc)=>!Object.hasOwn(value,'Events')&&doc.dirty);
+        const detail=app.windows().find(page=>page!==main);
+        await detail.getByRole('button',{name:'保存',exact:true}).click();
+        await waitDocument(asset.path,(value,doc)=>!Object.hasOwn(value,'Events')&&!doc.dirty);
+        assert.equal(Object.hasOwn(JSON.parse(await fs.readFile(location,'utf8')),'Events'),false);
+        continue;
+      }
       await post.getByRole('button',{name:'进入事件',exact:true}).waitFor();
       assert.equal(await post.getByRole('button',{name:'更新事件',exact:true}).count(),0);
-      if(type==='MapInput' && asset.data.Events?.Enter && asset.data.Events?.Exit) {
+      if(asset.data.Events?.Enter && asset.data.Events?.Exit) {
         await post.getByRole('button',{name:'清除 进入事件',exact:true}).click();
         await post.getByText('请同时选择进入和退出事件',{exact:true}).waitFor();
         await post.getByRole('button',{name:'清除 退出事件',exact:true}).click();

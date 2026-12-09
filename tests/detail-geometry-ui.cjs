@@ -5,7 +5,9 @@ const {fixture}=require('./framework-fixture.cjs');
  const env={...process.env,CAMERA_EDITOR_TEST_DATA:project.storage};delete env.ELECTRON_RUN_AS_NODE;
  const packaged=process.argv.includes('--packaged'),prefix=packaged?'packaged-':'';
  const app=await electron.launch(packaged?{executablePath:path.resolve(process.env.IC_EDITOR_TEST_EXE||'release/win-unpacked/IC-Editor.exe'),env}:{args:[path.resolve('.')],env}),main=await app.firstWindow(),errors=[];main.setDefaultTimeout(30000);main.on('pageerror',e=>errors.push(e.message));
- const file='Assets/PostProcessingSystem/Base/XinShouCun/Cave/Cave_1001.areaInput',base='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Dash/';
+ const legacyArea=project.current.assets.find(asset=>asset.path.endsWith('/Cave_1001.areaInput'));
+ const file=legacyArea?.path||project.current.assets.find(asset=>asset.path.endsWith('/Warm.filter')).path;
+ const base='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Dash/';
  const state=()=>main.evaluate(()=>window.cameraEditor.sessionState());
  let editor=main;
  const until=async callback=>{const end=Date.now()+20000;while(!await callback()){assert.ok(Date.now()<end,'UI did not settle');await new Promise(resolve=>setTimeout(resolve,40));}};
@@ -17,18 +19,18 @@ const {fixture}=require('./framework-fixture.cjs');
  };
  const save=async()=>{await editor.getByRole('button',{name:'保存',exact:true}).click();await until(async()=>{const s=await state();return !s.busy&&s.docs.every(d=>!d.dirty);});};
  const shot=async name=>{await fs.mkdir('test-results',{recursive:true});await editor.screenshot({path:'test-results/'+prefix+name+'.png'});};
- const measure=panel=>panel.evaluate(node=>{const table=node.querySelector('.post-value-table');return {table:table.getBoundingClientRect().width,labelGaps:[...node.querySelectorAll('.fields.depth-0>.field')].map(field=>{const label=field.querySelector(':scope>label'),control=field.querySelector(':scope>.field-control');return {gap:control.getBoundingClientRect().left-label.getBoundingClientRect().right,label:label.getBoundingClientRect().width,text:label.textContent};}),name:node.querySelector('[aria-label=Name]').getBoundingClientRect().width,priority:node.querySelector('[aria-label=Priority]').getBoundingClientRect().width,number:node.querySelector('[data-post-channel] .number-box').getBoundingClientRect().width};});
+ const measure=panel=>panel.evaluate(node=>{const table=node.querySelector('.post-value-table');return {table:table.getBoundingClientRect().width,labelGaps:[...node.querySelectorAll('.fields.depth-0>.field')].map(field=>{const label=field.querySelector(':scope>label'),control=field.querySelector(':scope>.field-control');return {gap:control.getBoundingClientRect().left-label.getBoundingClientRect().right,label:label.getBoundingClientRect().width,text:label.textContent};}),name:node.querySelector('[aria-label=Name]').getBoundingClientRect().width,priority:node.querySelector('[aria-label=Priority]')?.getBoundingClientRect().width??0,number:node.querySelector('[data-post-channel] .number-box').getBoundingClientRect().width};});
  try{
   const layout=main.locator('.home-layout');await layout.waitFor();
   const home=await layout.evaluate(el=>{
    const r=el.getBoundingClientRect(),area=el.parentElement.getBoundingClientRect();
-   return [r.width,Math.abs(r.left-area.left-(area.width-r.width)/2),Math.abs(r.top-area.top-(area.height-r.height)/2)];
+   return [r.left-area.left,r.top-area.top,area.right-r.right,area.bottom-r.bottom];
   });
-  assert.equal(home[0],960);assert.ok(home[1]<1&&home[2]<1);
-  await shot('home-centered');
-  await main.getByRole('button',{name:'进入相机编辑',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();const post=await open(file);
+  assert.ok(home.every(inset=>Math.abs(inset-16)<1));
+  await shot('home-full-window');
+  await main.getByRole('button',{name:'玩法相机系统',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();const post=await open(file);
   assert.deepEqual(await post.locator('.post-value-table').first().locator('thead th').allTextContents(),['通道','值','描述','']);
-  const initial=await measure(post);assert.equal(initial.name,200);assert.ok(initial.priority>30);assert.ok(initial.number>50&&initial.number<130);assert.ok(initial.labelGaps.every(x=>Math.abs(x.gap-8)<1));assert.ok(initial.labelGaps.find(x=>x.text==='名称').label<40);assert.ok(initial.table>=432);assert.equal(await post.locator('.post-value-table td').first().evaluate(node=>getComputedStyle(node).borderLeftWidth),'2px');
+  const initial=await measure(post);assert.equal(initial.name,200);if(legacyArea)assert.ok(initial.priority>30);assert.ok(initial.number>50&&initial.number<130);assert.ok(initial.labelGaps.every(x=>Math.abs(x.gap-8)<1));assert.ok(initial.labelGaps.find(x=>x.text==='名称').label<40);assert.ok(initial.table>=432);assert.equal(await post.locator('.post-value-table td').first().evaluate(node=>getComputedStyle(node).borderLeftWidth),'2px');
   const card=post.locator('[data-post-channel] .number-box').first();
   const dimensions=()=>card.evaluate(el=>[el.offsetHeight,parseFloat(getComputedStyle(el.querySelector('input')).fontSize)]);
   const originalSize=await dimensions();assert.equal(originalSize[0],22);assert.ok(originalSize[1]<=12);
@@ -82,7 +84,7 @@ const {fixture}=require('./framework-fixture.cjs');
   await post.evaluate(node=>node.style.zoom='1.25');assert.ok(Math.abs((await measure(post)).number-initial.number*1.25)<1);await post.evaluate(node=>node.style.zoom='');
   const value=await open(base+'ValueAssets/Focus/Character/Dash_Player.transitionValue');await value.getByLabel('AnchorLocOffset.Value.X',{exact:true}).waitFor();const tableWidth=await value.locator('.value-table').evaluate(el=>el.getBoundingClientRect().width);assert.ok(tableWidth>1000);assert.equal(await value.locator('.value-table').evaluate(el=>el.closest('.asset-form-scroll').scrollWidth>el.closest('.asset-form-scroll').clientWidth),true);await shot('detail-value-narrow');
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getFocusedWindow().setSize(1920,980));
-  const numericPath='Assets/PostProcessingSystem/Add/Actor/Characters/LuaPlayer/Movement/ViewpointVelocity/MovementSpeed.numEffect';
+  const numericPath=project.current.assets.find(asset=>asset.path.endsWith('/MovementSpeed.numEffect')).path;
   const numeric=await open(numericPath),dof=numeric.locator('[data-post-group=DepthOfField]');
   await dof.getByRole('button',{name:'添加通道'}).click();
   const aperture=editor.getByRole('dialog',{name:'景深 · 添加通道'});
@@ -95,6 +97,7 @@ const {fixture}=require('./framework-fixture.cjs');
   await apertureRow.getByRole('button',{name:'添加映射曲线'}).click();
   await apertureRow.getByRole('button',{name:'移除常量映射曲线'}).waitFor();await save();
   assert.ok(JSON.parse((await project.read(numericPath)).text).Outputs.FStop.Curve.$ref.DocumentId);
+  if(legacyArea){
   const mapPath='Assets/PostProcessingSystem/Base/XinShouCun/XinShouCun_10002.mapInput';
   const map=await open(mapPath);
   await map.getByLabel('MapId',{exact:true}).fill('71002');await save();
@@ -112,6 +115,18 @@ const {fixture}=require('./framework-fixture.cjs');
   await areaPanel.getByLabel('AreaId',{exact:true}).fill('72001');await save();
   assert.equal(JSON.parse((await project.read(file)).text).AreaId,72001);
   assert.equal(await (await open(mapPath)).getByLabel('MapId',{exact:true}).inputValue(),'71002');
+  }else{
+   const manifestPath='Assets/PostProcessingSystem/Framework.postProcessing';
+   const manifest=await open(manifestPath);
+   await manifest.getByRole('button',{name:'完整编辑',exact:true}).click();
+   const enabled=manifest.getByRole('checkbox',{name:'启用后处理系统'});
+   const nextEnabled=!(await enabled.isChecked());
+   await enabled.setChecked(nextEnabled);
+   await until(async()=>(await state()).docs.find(doc=>doc.path===manifestPath).dirty);
+   await save();
+   assert.equal(JSON.parse((await project.read(manifestPath)).text).bEnabled,nextEnabled);
+   assert.equal(await manifest.locator('[data-mount="Processors.VirtualInput.Assets"]').count(),0);
+  }
   assert.deepEqual((await project.validate()).issues,[]);assert.deepEqual(errors,[]);console.log('PASS intrinsic labels, fixed CSS pixel controls/tables, resizing/zoom/scroll, hover-wheel editing, single-burst undo, native hard bounds, precise Save and unchanged numeric effect expressions');
  }catch(error){await shot('detail-geometry-failure').catch(()=>{});throw error;}
  finally{project.close();await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}

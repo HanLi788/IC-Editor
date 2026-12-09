@@ -26,7 +26,9 @@ export function buildRigTree(assets,rigPath,maxNodes=1200){
   return buildReferenceTree(assets,rigPath,rigGroups,maxNodes);
 }
 export function buildPostTree(assets,path,maxNodes=1200){
-  return buildReferenceTree(assets,path,postGroups,maxNodes,true);
+  const processors=assets.find(asset=>key(asset.path)===key(path))?.data?.Processors;
+  const groups=processors?.VirtualInput?postGroups:postGroups.slice(1);
+  return buildReferenceTree(assets,path,groups,maxNodes,true);
 }
 function buildReferenceTree(assets,rootPath,groups,maxNodes,showEmptyGroups=false){
   const index=assetIndex(assets),nodes=new Map();let remaining=maxNodes;

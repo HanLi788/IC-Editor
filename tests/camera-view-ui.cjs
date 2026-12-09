@@ -12,7 +12,7 @@ const {fixture}=require('./framework-fixture.cjs'),{startGame}=require('./game-h
  const until=async callback=>{const end=Date.now()+20000;while(!await callback()){assert.ok(Date.now()<end,'UI did not settle');await new Promise(resolve=>setTimeout(resolve,40));}};
  const shot=async name=>{await fs.mkdir('test-results',{recursive:true});await editor.screenshot({path:'test-results/'+prefix+name+'.png'});};
  try{
-  await main.getByRole('button',{name:'进入相机编辑',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();await main.evaluate(file=>window.cameraEditor.openFile({path:file}),file);
+  await main.getByRole('button',{name:'玩法相机系统',exact:true}).click();await main.locator('.asset-workbench-body').waitFor();await main.evaluate(file=>window.cameraEditor.openFile({path:file}),file);
   await until(()=>app.windows().length===2);editor=app.windows().find(w=>w!==main);const panel=editor.getByRole('tabpanel',{name:file,exact:true});await panel.waitFor();
   await panel.getByLabel('Rows.0.Weights.FOV',{exact:true}).fill('2');await editor.getByRole('button',{name:'保存',exact:true}).click();
   await editor.getByText('保存完成 · 相机视图未收到游戏确认',{exact:true}).waitFor();
@@ -97,14 +97,15 @@ const {fixture}=require('./framework-fixture.cjs'),{startGame}=require('./game-h
   await main.evaluate(()=>window.cameraEditor.preferences({fonts:{size:12}}));
   await editor.mouse.move(1,1);assert.notEqual(await wheelState(),'ready');
   assert.equal((await project.read(smooth.path)).text,disk);
-  const area=project.current.assets.find(a=>a.path.endsWith('/Cave_1001.areaInput'));
+  const area=project.current.assets.find(a=>a.path.endsWith('/Cave_1001.areaInput'))||
+   project.current.assets.find(a=>a.path.endsWith('/Natural.filter'));
   const areaDisk=(await project.read(area.path)).text;
   await main.evaluate(path=>window.cameraEditor.openFile({path}),area.path);
   const post=editor.getByRole('tabpanel',{name:area.path,exact:true});
   await post.getByRole('navigation',{name:'后处理分组'}).getByRole('button',{name:/暗角/}).click();
   const group=post.locator('[data-post-group=Vignette]'),row=group.locator('[data-post-channel=VignetteSoftness]');
   const checkSoftness=async value=>assert.equal((await host.request('waitDocuments',{checks:[{
-   id:area.documentId,keys:['Outputs','VignetteSoftness'],value,pointer:'/AreaId',official:area.data.AreaId
+   id:area.documentId,keys:['Outputs','VignetteSoftness'],value,pointer:'/Name',official:area.data.Name
   }]})).Matched,true);
   await group.getByRole('button',{name:'添加通道'}).click();
   await editor.getByRole('dialog').getByRole('button',{name:'暗角柔和度',exact:true}).click();

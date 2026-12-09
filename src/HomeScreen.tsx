@@ -1,48 +1,57 @@
+import {Fragment} from 'react';
 import Icon from './Icon';
 import {t} from './i18n';
 import './homeScreen.css';
 
+export type AssetSystem = 'input' | 'gameplay' | 'post';
+export type HomeSystem = AssetSystem | 'debugger';
+
 type HomeProps = {
   recent: string[];
   disabled: boolean;
-  onEnter: (module: 'camera' | 'input') => void;
+  onEnter: (system: HomeSystem) => void;
   onSelect: (root?: string) => void;
 };
 
-const modules = [
-  {id: 'camera', title: '相机编辑器', action: '进入相机编辑'},
-  {id: 'input', title: '输入编辑器', action: '进入输入编辑'},
+const systems = [
+  {id: 'input', title: '输入系统', icon: 'keyboard-mouse'},
+  {id: 'gameplay', title: '玩法相机系统', icon: 'camera-frustum'},
+  {id: 'post', title: '后处理系统', icon: 'post-layers'},
+  {id: 'debugger', title: '通用调试器', icon: 'debug-wave'},
 ] as const;
 
 export default function HomeScreen({recent, disabled, onEnter, onSelect}: HomeProps) {
   const workspace = recent[0];
   return <div className="home-layout">
-    <h1>{t('工作台')}</h1>
-    <section className="home-workspace" aria-label={t('当前工作区')}>
+    <section className="home-workspace" aria-labelledby="home-workspace-heading">
       <div className="home-current">
-        <span>{t('当前工作区')}</span>
-        <span className="home-path" title={workspace}>{workspace || t('未选择工作区')}</span>
+        <h1 id="home-workspace-heading"><Icon name="folderOpen"/>{t('当前工作区')}</h1>
+        <div className={'home-path'+(workspace?'':' home-path-empty')} title={workspace}>
+          {workspace ? workspace.split(/([\\/])/).map((part,index)=>
+            index%2 ? <Fragment key={index}>{part}<wbr/></Fragment> : part) : t('未选择工作区')}
+        </div>
       </div>
-      <label className="home-history">
-        <span>{t('最近工作区')}</span>
-        <select disabled={disabled || !recent.length} value={workspace || ''}
-          aria-label={t('最近工作区')} onChange={e=>onSelect(e.target.value)}>
-          {!workspace && <option value="">—</option>}
-          {recent.map(root=><option value={root} key={root}>{root}</option>)}
-        </select>
-      </label>
-      <button className="home-browse" disabled={disabled} onClick={()=>onSelect()}>{t('浏览…')}</button>
+      <div className="home-workspace-actions">
+        <label className="home-history">
+          <span>{t('最近工作区')}</span>
+          <select disabled={disabled || !recent.length} value={workspace || ''}
+            onChange={event=>onSelect(event.target.value)}>
+            {!workspace && <option value="">—</option>}
+            {recent.map(root=><option value={root} key={root}>{root}</option>)}
+          </select>
+        </label>
+        <button className="home-browse" disabled={disabled} onClick={()=>onSelect()}>
+          <Icon name="folder"/>{t('浏览…')}
+        </button>
+      </div>
     </section>
-    <div className="home-modules">
-      {modules.map(({id, title, action}) => <button key={id} className={'home-module home-'+id}
-        disabled={disabled} aria-label={t(action)} onClick={()=>onEnter(id)}>
-        <span className="home-art" aria-hidden="true"/>
-        <span className="home-module-footer">
-          <Icon name={id}/>
-          <span>{t(title)}</span>
-          <span className="home-arrow" aria-hidden="true">→</span>
-        </span>
+    <nav className="home-modules" aria-label={t('编辑系统')}>
+      {systems.map(({id, title, icon})=><button key={id} className={'home-module home-'+id}
+        disabled={disabled} onClick={()=>onEnter(id)}>
+        <span className="home-module-icon"><Icon name={icon}/></span>
+        <span className="home-module-title">{t(title)}</span>
+        <Icon name="chevron" className="home-arrow" size={20}/>
       </button>)}
-    </div>
+    </nav>
   </div>;
 }

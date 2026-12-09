@@ -2,11 +2,21 @@ const {test,before}=require('node:test'),assert=require('node:assert/strict');
 const {fixture}=require('./framework-fixture.cjs'),{encode}=require('../electron/project.cjs');
 let project,labels;
 before(async()=>{project=await fixture();labels=await import('../src/postProcessingLabels.mjs');});
-const post='Assets/PostProcessingSystem/Add/Actor/Characters/LuaPlayer/Movement/ViewpointVelocity/MovementSpeed.numEffect';
+const root='Assets/PostProcessingSystem/Framework.postProcessing';
 test('three framework manifests and all independent post asset types are recognized',async()=>{
- const s=await project.snapshot();for(const kind of ['Share','Camera','PostProcessing','MapInput','AreaInput','Filter','NumEffect'])assert.ok(s.assets.some(a=>a.type===kind),kind);assert.deepEqual((await project.validate()).issues,[]);assert.ok(s.effectCatalog.branches.some(b=>b.name==='CameraViewpoint'));
+ const s=await project.snapshot();for(const kind of ['Share','Camera','PostProcessing','Filter','NumEffect'])assert.ok(s.assets.some(a=>a.type===kind),kind);assert.deepEqual((await project.validate()).issues,[]);assert.ok(s.effectCatalog.branches.some(b=>b.name==='CameraViewpoint'));
+});
+test('filter event capability matches the workspace Lua validator',async()=>{
+ const {assets,effectCatalog}=await project.snapshot();
+ const filter=assets.find(asset=>asset.type==='Filter');
+ const candidate=encode({...filter.data,Events:{Enter:'',Exit:''}});
+ const {issues}=await project.validate({[filter.path]:candidate});
+ assert.equal(typeof effectCatalog.filterEvents,'boolean');
+ if(effectCatalog.filterEvents)assert.deepEqual(issues,[]);
+ else assert.ok(issues.some(issue=>issue.severity==='error'&&issue.message.includes(filter.documentId)&&issue.message.includes('不支持字段 Events')));
 });
 test('numeric effects save current source/domain/smoothing and reject obsolete event fields',async()=>{
+ const post=project.current.assets.find(asset=>asset.type==='NumEffect').path;
  const doc=await project.read(post),data=JSON.parse(doc.text);data.Domain='[0,1000]';data.Outputs={ExposureCompensation:{Range:'{2}'}};data.SmoothTime=.2;
  const saved=await project.save({...doc,text:encode(data)});assert.deepEqual(JSON.parse(saved.text),data);for(const field of ['Events','Mode','Priority']){await assert.rejects(()=>project.save({...saved,text:encode({...data,[field]:field==='Events'?[]:1})}));}await project.save({...saved,text:doc.text});
 });
@@ -51,16 +61,28 @@ test('first boolean effect can be created without a pre-existing template and is
  await project.mutate({kind:'delete',sourcePath:destination,sourceRevision:(await project.read(destination)).revision,snapshotRevision:(await project.snapshot()).snapshotRevision});
 });
 
-test('maps mount at the root, own their areas and retain scoped IDs across copies',async()=>{
+test('environment assets follow the workspace post-processing protocol',async()=>{
  const base='Assets/PostProcessingSystem/Base/';
  const original=base+'XinShouCun/XinShouCun_10002.mapInput';
  const map=base+'EditorTest.mapInput',area=base+'EditorTest.areaInput';
- const root='Assets/PostProcessingSystem/Framework.postProcessing';
  const read=async file=>JSON.parse((await project.read(file)).text);
  const save=async(file,data)=>project.save({...await project.read(file),text:encode(data)});
  const mutate=async request=>project.mutate({...request,snapshotRevision:(await project.snapshot()).snapshotRevision});
  const ref=async file=>({$ref:{DocumentId:(await project.snapshot()).assets.find(a=>a.path===file).documentId,Pointer:''}});
  const rootMounts=async()=>(await read(root)).Processors.VirtualInput.Assets;
+
+ const manifest=await read(root);
+ if(!manifest.Processors.VirtualInput){
+  for(const [type,path] of [['MapInput',map],['AreaInput',area]]){
+   await assert.rejects(()=>mutate({kind:'create-asset',type,path}),/UE 关卡体积/);
+   await assert.rejects(()=>project.read(path),{code:'ENOENT'});
+  }
+  const saved=await save(root,{...manifest,bEnabled:false});
+  assert.equal(JSON.parse(saved.text).bEnabled,false);
+  await save(root,manifest);
+  await assert.rejects(()=>save(root,{...manifest,Processors:{...manifest.Processors,VirtualInput:{Assets:[]}}}),/VirtualInput/);
+  return;
+ }
 
  await mutate({kind:'create-asset',type:'MapInput',path:map,sourcePath:original});
  await mutate({kind:'create-asset',type:'AreaInput',path:area});

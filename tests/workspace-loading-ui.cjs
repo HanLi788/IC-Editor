@@ -14,7 +14,7 @@ const {fixture}=require('./framework-fixture.cjs');
  const shot=async name=>{await fs.mkdir('test-results',{recursive:true});await main.screenshot({path:'test-results/'+prefix+name+'.png'});};
  const rig='Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Dash/Dash.rig';
  try{
-  const enter=main.getByRole('button',{name:'进入相机编辑',exact:true});
+  const enter=main.getByRole('button',{name:'玩法相机系统',exact:true});
   await app.evaluate(({dialog},root)=>{
    globalThis.welcomePickerCalls=0;
    dialog.showOpenDialog=async()=>++globalThis.welcomePickerCalls===1
@@ -60,9 +60,59 @@ const {fixture}=require('./framework-fixture.cjs');
   await history.selectOption(first.workspaceRoot);
   await main.waitForFunction(root=>document.querySelector('.home-path')?.title===root,first.workspaceRoot);
   assert.equal((await state()).settings.recent[0],first.workspaceRoot);
-  for(const art of await main.locator('.home-art').all()){
-    assert.ok((await art.boundingBox()).height>150,'module artwork must fill its grid row');
-  }
+  assert.equal(await main.locator('.home-path').textContent(),first.workspaceRoot);
+  const pathFonts=await main.locator('.home-workspace').evaluate(panel=>{
+   const typography=selector=>{
+    const {fontFamily,fontStyle,fontSize}=getComputedStyle(panel.querySelector(selector));
+    return {fontFamily,fontStyle,fontSize};
+   };
+   return ['.home-path','.home-history select'].map(typography);
+  });
+  assert.match(pathFonts[0].fontFamily,/EditorWestern, EditorChinese/);
+  assert.deepEqual(pathFonts[0],pathFonts[1]);
+  const cards=main.locator('.home-module');
+  assert.deepEqual(await cards.allTextContents(),['输入系统','玩法相机系统','后处理系统','通用调试器']);
+  const assertCompactHome=async()=>{
+   const {insets,panels,spacing,pathWidth,boxes,room,overflow}=await main.locator('.home-screen').evaluate(screen=>{
+    const rect=selector=>screen.querySelector(selector).getBoundingClientRect();
+    const viewport=screen.getBoundingClientRect(),layout=rect('.home-layout');
+    const workspace=rect('.home-workspace'),systems=rect('.home-modules');
+    return {
+     insets:[layout.left-viewport.left,layout.top-viewport.top,viewport.right-layout.right,viewport.bottom-layout.bottom],
+     panels:[workspace.width,systems.width],
+     spacing:[systems.top-workspace.bottom,layout.bottom-systems.bottom],
+     pathWidth:rect('.home-path').width,
+     boxes:[...screen.querySelectorAll('.home-module')].map(card=>card.getBoundingClientRect().height),
+     room:systems.bottom-rect('.home-module:last-child').bottom,
+     overflow:screen.scrollWidth-screen.clientWidth,
+    };
+   });
+   assert.ok(insets.every(inset=>Math.abs(inset-16)<1));
+   assert.ok(Math.abs(panels[0]-panels[1])<1);
+   assert.deepEqual(spacing,[12,0]);
+   assert.ok(pathWidth>260,'The current path should have room to expand');
+   assert.ok(boxes.every(height=>Math.abs(height-88)<1));
+   assert.ok(room>80,'The entrance cards should stay near the top');
+   assert.equal(overflow,0);
+  };
+  await assertCompactHome();
+  const normalSize=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getSize());
+  const normalViewport=await main.evaluate(()=>innerWidth);
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(900,680));
+  await main.waitForFunction(()=>innerWidth<=910&&innerHeight<=690);
+  await assertCompactHome();
+  await shot('workspace-welcome-compact-minimum');
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.35));
+  await main.waitForFunction(()=>innerWidth<=740);
+  const narrow=await main.locator('.home-screen').evaluate(screen=>{
+   const path=screen.querySelector('.home-path').getBoundingClientRect();
+   const actions=screen.querySelector('.home-workspace-actions').getBoundingClientRect();
+   return {pathOnOwnRow:path.bottom<=actions.top&&Math.abs(path.width-actions.width)<1,overflow:screen.scrollWidth-screen.clientWidth};
+  });
+  assert.deepEqual(narrow,{pathOnOwnRow:true,overflow:0});
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+  await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setSize(...size),normalSize);
+  await main.waitForFunction(width=>innerWidth===width,normalViewport);
   await enter.click();await main.locator('.asset-workbench-body').waitFor();
   assert.equal(await app.evaluate(()=>globalThis.welcomePickerCalls),3);
   await main.evaluate(file=>window.cameraEditor.openFile({path:file}),rig);await main.getByRole('tabpanel',{name:rig,exact:true}).waitFor();

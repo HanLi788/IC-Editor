@@ -32,8 +32,7 @@
 .asset-workbench .status-message{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:1050px){.asset-workbench .toolbar{padding-inline:8px;height:44px;background:var(--header-face)}.asset-workbench .statusbar{gap:8px;padding-inline:9px}}
 
-.camera-toolbar-context,.camera-toolbar-context label,.toolbar-rigs{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.camera-toolbar-context{gap:clamp(8px,1vw,16px);margin-inline:8px}
+.toolbar-rigs{display:flex;align-items:center;gap:8px;white-space:nowrap;margin-inline:8px}
 .toolbar-rigs{gap:clamp(8px,1vw,16px)}.toolbar-rigs select{width:clamp(82px,8vw,150px)}
 .document-panels[hidden]{display:none}
 .app-shell.standalone-editor{display:flex;flex-direction:column;height:100vh}.standalone-editor>.asset-document{flex:1;min-height:0}
