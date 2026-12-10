@@ -1,0 +1,27 @@
+.post-workbench-form{display:grid;gap:12px;container-type:inline-size}
+.post-workbench-grid{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(14rem,1fr);align-items:start;gap:clamp(10px,3vw,36px);max-width:88rem}
+.post-mount-section{min-width:0}
+.post-mount-heading{display:flex;align-items:center;min-height:30px;margin-bottom:6px;padding:3px 6px;border:1px solid var(--line);border-radius:3px;background:var(--header-face)}
+.post-mount-heading h3{flex:1;margin:0;text-align:center;font-size:1rem;font-weight:600}
+.post-mount-heading button{width:24px;height:22px;padding:2px}
+.post-mount-scroll{overflow-x:auto}
+.post-mount-table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums;background:var(--table-body)}
+.post-filter-table{min-width:40rem}
+.post-radio-col,.post-action-col{width:2.5rem}
+.post-duration-col,.post-weight-col{width:8rem}
+.post-curve-col{width:13rem}
+.post-mount-table :is(th,td){height:32px;padding:4px 6px;border:1px solid var(--table-line);text-align:center;font-weight:400}
+.post-mount-table thead{background:var(--header-face)}
+.post-mount-table th[scope=row]{padding:0;text-align:start}
+.post-mount-table tr[data-selected=true]{color:var(--selection-text);background:var(--selection)}
+.post-mount-table input[type=radio]{vertical-align:middle;margin:0;accent-color:var(--accent)}
+.post-asset-name,.post-no-filter,.post-missing-filter{width:100%;min-height:31px;display:flex;align-items:center;gap:7px;padding:4px 8px;text-align:start}
+button.post-asset-name{border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit}
+.post-asset-name:hover,.post-no-filter:hover{background:var(--surface-hover)}
+.post-asset-name :is(span,small),.post-mount-curve{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post-asset-name small{color:var(--text-muted)}
+.post-no-filter{cursor:pointer}
+.post-mount-table td:last-child button{padding:2px;background:transparent;box-shadow:none;border:0;color:var(--text-muted)}
+.post-mount-table td:last-child button:hover{color:var(--danger)}
+.post-mount-empty{padding:7px;border:1px solid var(--line);color:var(--text-muted)}
+@container(max-width:57rem){.post-workbench-grid{grid-template-columns:minmax(0,1fr)}.post-effect-mount{max-width:24rem}}

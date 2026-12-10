@@ -1,10 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {EffectOutput,EffectSetField} from './EffectFields';
 import HelpTip from './HelpTip';
 import Icon from './Icon';
 import PostValueInput from './PostValueInput';
-import {matchesPostChannel,postChannelLabel,postGroupIcon,postGroupLabel} from './postProcessingLabels.mjs';
+import {matchesPostChannel,postChannelLabel,postGroupLabel} from './postProcessingLabels.mjs';
 import {postChannelHelp,postChannelSummary} from './postChannelHelp.mjs';
 import {t,useLanguage,type Language} from './i18n';
 import './postChannelGroups.css';
@@ -41,42 +40,20 @@ function ChannelPicker({group,available,language,onAdd,onClose}:{
  </dialog>,document.body);
 }
 
-export default function PostChannelGroups({channels,outputs,numeric,domain,assets,onNavigate,onField,onTransform}:{
- channels:Channel[];outputs:Record<string,any>;numeric:boolean;domain:any;assets:any[];onNavigate:Function;onField:Function;onTransform:Function;
+export default function PostChannelGroups({channels,outputs,onField,onTransform,showHeading=true}:{
+ channels:Channel[];outputs:Record<string,any>;onField:Function;onTransform:Function;showHeading?:boolean;
 }){
  const language=useLanguage();
- const [active,setActive]=useState(''),[picker,setPicker]=useState('');
- const body=useRef<HTMLDivElement>(null);
- const nav=useRef<HTMLElement>(null);
+ const [picker,setPicker]=useState('');
  const grouped=new Map<string,Channel[]>();
  for(const channel of channels){
   if(!grouped.has(channel.group))grouped.set(channel.group,[]);
   grouped.get(channel.group)!.push(channel);
  }
- const selection=active||channels[0]?.group;
- useEffect(()=>{
-  const rail=nav.current,button=rail?.querySelector<HTMLElement>('[aria-current]');
-  if(!rail||!button)return;
-  const item=button.getBoundingClientRect(),bounds=rail.getBoundingClientRect();
-  if(item.top<bounds.top)rail.scrollTop+=item.top-bounds.top;
-  else if(item.bottom>bounds.bottom)rail.scrollTop+=item.bottom-bounds.bottom;
- },[selection]);
- function locate(group:string){
-  const section=Array.from(body.current!.children).find(el=>el.getAttribute('data-post-group')===group) as HTMLElement;
-  body.current!.scrollTop=section.offsetTop;
-  setActive(group);
- }
- function followScroll(){
-  const container=body.current!;
-  const sections=Array.from(container.children) as HTMLElement[];
-  const current=sections.filter(section=>section.offsetTop<=container.scrollTop+2).at(-1);
-  if(current)setActive(current.dataset.postGroup!);
- }
  function add(channel:Channel){
   onTransform((current:any)=>{
    if(Object.hasOwn(current.Outputs||{},channel.name))return;
-   const initial=numeric?{Range:'{0}'}:channel.default;
-   return {...current,Outputs:{...current.Outputs,[channel.name]:initial}};
+   return {...current,Outputs:{...current.Outputs,[channel.name]:channel.default}};
   });
   setPicker('');
  }
@@ -90,28 +67,19 @@ export default function PostChannelGroups({channels,outputs,numeric,domain,asset
  }
  if(!grouped.size)return null;
  return <div className="post-groups">
-  <nav ref={nav} className="post-group-nav" aria-label={t('后处理分组')}>
-   {Array.from(grouped,([group,items])=><button key={group} type="button" aria-current={selection===group?'location':undefined}
-    onClick={()=>locate(group)}><Icon name={postGroupIcon(group)}/><span>{postGroupLabel(group,language)}</span>
-    <small>{items.filter(c=>Object.hasOwn(outputs,c.name)).length}</small></button>)}
-  </nav>
-  <div className="post-group-list" ref={body} onScroll={followScroll}>
+  <div className="post-group-list">
    {Array.from(grouped,([group,items])=>{
     const enabled=items.filter(c=>Object.hasOwn(outputs,c.name));
-    return <section key={group} className="post-group" data-post-group={group} aria-label={postGroupLabel(group,language)}>
-     <h3>{postGroupLabel(group,language)}</h3>
-     {!!enabled.length&&<div className="post-table-wrap"><table className={'range-table '+(numeric?'post-numeric-table':'post-value-table')}>
-      <thead><tr><th>{t('通道')}</th><th>{t(numeric?'增量值域':'值')}</th>{numeric&&<th>{t('映射曲线')}</th>}<th>{t('描述')}</th><th aria-label={t('移除通道')}/></tr></thead>
+    return <section key={group} className="post-group" data-post-group={group} data-detail-section={postGroupLabel(group,language)} aria-label={postGroupLabel(group,language)}>
+     {showHeading&&<h3>{postGroupLabel(group,language)}</h3>}
+     {!!enabled.length&&<div className="post-table-wrap"><table className="range-table post-value-table">
+      <thead><tr><th>{t('通道')}</th><th>{t('值')}</th><th>{t('描述')}</th><th aria-label={t('移除通道')}/></tr></thead>
       <tbody>{enabled.map(channel=>{
        const name=channel.name,label=postChannelLabel(channel,language),output=outputs[name];
        const removeLabel=t('移除通道')+' · '+label;
        return <tr key={name} data-post-channel={name}>
         <th scope="row"><span title={name}>{label}</span></th>
-        {numeric?<><td><EffectSetField path={'Outputs.'+name+'.Range'} domain={domain} value={output?.Range}
-         onChange={(range:string)=>onField(['Outputs',name,'Range'],range,output?.Range)}/></td>
-         <td>{output&&<EffectOutput hideRange path={'Outputs.'+name} domain={domain} value={output} assets={assets} onNavigate={onNavigate}
-          onChange={(next:any)=>onField(['Outputs',name],next,output)}/>}</td></>:
-         <td><PostValueInput channel={channel} value={output} onValue={(next:number,base:any)=>onField(['Outputs',name],next,base)}/></td>}
+        <td><PostValueInput channel={channel} value={output} onValue={(next:number,base:any)=>onField(['Outputs',name],next,base)}/></td>
         <td className="post-channel-description">{postChannelSummary(channel,language)}<ChannelHelp channel={channel} language={language}/></td>
         <td><button type="button" className="post-remove" aria-label={removeLabel} title={removeLabel} onClick={()=>remove(name)}><Icon name="trash"/></button></td>
        </tr>;

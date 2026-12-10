@@ -49,7 +49,8 @@ test('graph merges exact document identities and keeps references separate from 
 });
 test('overview preserves empty stages and missing inputs remain replaceable without schema fields',()=>{
  const original=JSON.stringify(rig.data),overview=graph.buildRigGraph(rig,assets);
- assert.ok(overview.nodes.some(node=>node.section==='Effects'&&node.bindings.length===0));assert.ok(overview.nodes.some(node=>node.section==='Render'));
+ assert.equal(overview.nodes.find(node=>node.section==='Effects').bindings.length,1);
+ assert.ok(overview.nodes.some(node=>node.section==='Render'&&node.bindings.length===0));
  assert.equal(JSON.stringify(rig.data),original);
  const copy=structuredClone(rig);delete copy.data.Processors.Input.Enter;
  const model=graph.buildRigGraph(copy,assets),placeholder=model.nodes.find(node=>node.kind==='asset'&&!node.asset);
@@ -63,6 +64,10 @@ test('staging and reroutes are visual, while each drop binding identifies its ac
  const view=graph.buildRigGraph(rig,assets,expandedInputs(),[loose.documentId,loose.documentId]);
  const node=view.nodes.find(n=>n.asset?.path===loose.path);
  assert.ok(node);assert.deepEqual(node.incoming,[]);
+ const effectStage=view.nodes.find(n=>n.section==='Effects');
+ const effectBinding=effectStage.bindings[0];
+ assert.equal(appendSlot(effectStage,'Effects',rig),null);
+ assert.equal(acceptsAsset(assets.find(a=>a.type==='Effect'),effectBinding,assets),false);
  const target=view.edges.find(edge=>edge.binding?.parts[0]==='ValueAssets');
  const map=new Map(view.nodes.map(n=>[n.id,n]));
  const binding=target.binding,consumer=map.get(target.source),provider=map.get(target.target);

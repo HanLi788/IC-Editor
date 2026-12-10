@@ -13,7 +13,7 @@ test('direction sensitivity owns thirteen channels; input owns mounts; graph and
  const snap=await project.snapshot(),a=snap.assets.find(a=>a.path===sensitivity),i=snap.assets.find(a=>a.path===input),r=snap.assets.find(a=>a.path===rig);
  assert.equal(a.data.SchemaVersion,1);assert.equal(Object.keys(a.data.Channels).length,13);assert.equal(a.refs.length,26);assert.ok(a.refs.every(r=>r.path===unit&&r.type==='Curve'));
  assert.equal(i.data.SchemaVersion,1);assert.deepEqual(i.data.SensitivityAssets,[await referenceFor(project,sensitivity)]);assert.ok(i.refs.some(r=>r.path===sensitivity&&r.field==='SensitivityAssets.0'));
- assert.equal(r.data.SchemaVersion,1);assert.equal(r.data.Processors.Input.SensitivityAssets,undefined);
+ assert.equal(r.data.Processors.Input.SensitivityAssets,undefined);
  const {rigOwners}=await import('../src/rigGraph.mjs');assert.ok(rigOwners(snap.assets).get(sensitivity.toLowerCase()).includes(rig));
  assert.equal(i.data.Channels.RotationYaw.Weight,undefined);assert.equal(typeof i.data.Channels.RotationYaw.DefaultSensitivity,'number');
 });

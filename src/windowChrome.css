@@ -7,7 +7,15 @@
  box-sizing:border-box;-webkit-app-region:drag;font-size:1.08333rem;
 }
 .window-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chrome-menubar{display:flex;height:max(24px,2rem);align-items:stretch;padding:0 3px;background:#212121;border-bottom:1px solid #383d42}
+.chrome-menu-strip{display:flex;justify-content:space-between;align-items:stretch;height:max(24px,2rem);padding:0 3px;background:#212121;border-bottom:1px solid #383d42}
+.chrome-menubar,.chrome-actions{display:flex;align-items:stretch}
+.chrome-actions{align-items:center;gap:2px}
+.chrome-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:100%;min-width:26px;padding:0 5px;color:inherit;background:transparent;border:0;box-shadow:none}
+.chrome-actions button:hover:not(:disabled),.chrome-actions button:focus-visible{background:#3c4955}
+.chrome-actions button:disabled{opacity:.4}
+.chrome-actions>span{height:55%;margin:0 3px;border-left:1px solid var(--line)}
+.chrome-actions kbd{color:var(--text-muted);font-size:.85rem}
+.command-feedback{position:fixed;z-index:9;right:8px;top:calc(var(--frame-height) + 5px);max-width:min(75vw,60rem);padding:5px 9px;color:var(--text);background:var(--surface-raised);border:1px solid var(--line);border-radius:3px;pointer-events:none}
 .chrome-root,.chrome-row{position:relative}
 .chrome-menubar button{
  display:flex;align-items:center;height:100%;margin:0;padding:0 8px;border:0;border-radius:2px;
@@ -23,6 +31,6 @@
 .chrome-row>button{display:grid;grid-template-columns:15px 1fr auto;gap:6px;width:100%;min-height:25px;padding:2px 8px}
 .chrome-row kbd{margin-left:14px;font-size:1rem;color:#bbc3cb}
 .chrome-divider{height:1px;margin:3px 6px;background:#474c52}
-.app-shell,.app-shell.standalone-editor{top:var(--frame-height);height:auto}
+.app-shell{top:var(--frame-height);height:auto}
 .welcome{margin-top:var(--frame-height);height:calc(100vh - var(--frame-height))}
 .workspace-loading{top:var(--frame-height)}

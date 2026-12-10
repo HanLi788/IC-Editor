@@ -7,9 +7,10 @@ export function curveY(data,x){
   const p=data.Points;if(!Array.isArray(p)||p.length<2)return NaN;
   if(x<=p[0].X)return p[0].Y;if(x>=p.at(-1).X)return p.at(-1).Y;
   const i=p.findIndex((n)=>n.X>=x);const a=p[Math.max(0,(i<0?p.length-1:i)-1)],b=p[Math.max(1,i<0?p.length-1:i)];const dx=b.X-a.X,t=(x-a.X)/dx;
+  if(data.ParentType==='LinearPolyline')return a.Y+(b.Y-a.Y)*t;
   return (2*t**3-3*t*t+1)*a.Y+(t**3-2*t*t+t)*dx*a.Tangent+(-2*t**3+3*t*t)*b.Y+(t**3-t*t)*dx*b.Tangent;
 }
-export function curveTemplate(parentType){return parentType==='Bezier'?{SchemaVersion:1,ParentType:parentType,P1:{X:0,Y:0},P2:{X:1/3,Y:1/3},P3:{X:2/3,Y:2/3},P4:{X:1,Y:1}}:{SchemaVersion:1,ParentType:parentType,Points:[{X:0,Y:0,Tangent:0},{X:1,Y:1,Tangent:0}]};}
+export {curveTemplate} from '../electron/curve-template.mjs';
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // Integer tick indices keep the 0.1 grid anchored while panning and avoid -0.
 export function curveTicks(start,size){
@@ -46,16 +47,18 @@ export function movePoint(data,index,axis,value){
  return next;
 }
 export function insertPoint(data,x,y){
- if(data.ParentType!=='CubicHermiteSpline')return null;
+ const spline=data.ParentType==='CubicHermiteSpline';
+ if(!spline&&data.ParentType!=='LinearPolyline')return null;
  const pts=data.Points;if(!Array.isArray(pts)||pts.length<2)return null;
  if(x===undefined){let i=0;for(let j=1;j<pts.length-1;j++)if(pts[j+1].X-pts[j].X>pts[i+1].X-pts[i].X)i=j;x=(pts[i].X+pts[i+1].X)/2;}
  const i=pts.findIndex(p=>p.X>x);if(i<1||x-pts[i-1].X<.0001||pts[i].X-x<.0001)return null;
  const a=pts[i-1],b=pts[i],w=b.X-a.X,u=(x-a.X)/w;
- const tangent=((6*u*u-6*u)*a.Y+(-6*u*u+6*u)*b.Y)/w+(3*u*u-4*u+1)*a.Tangent+(3*u*u-2*u)*b.Tangent;
- const next=structuredClone(data);next.Points.splice(i,0,{X:x,Y:clamp(y??curveY(data,x),0,1),Tangent:tangent});return {data:next,index:i};
+ const point={X:x,Y:clamp(y??curveY(data,x),0,1)};
+ if(spline)point.Tangent=((6*u*u-6*u)*a.Y+(-6*u*u+6*u)*b.Y)/w+(3*u*u-4*u+1)*a.Tangent+(3*u*u-2*u)*b.Tangent;
+ const next=structuredClone(data);next.Points.splice(i,0,point);return {data:next,index:i};
 }
 export function removePoint(data,index){
- if(data.ParentType!=='CubicHermiteSpline'||index<=0||index>=data.Points.length-1)return data;
+ if(!['CubicHermiteSpline','LinearPolyline'].includes(data.ParentType)||index<=0||index>=data.Points.length-1)return data;
  const next=structuredClone(data);next.Points.splice(index,1);return next;
 }
 // Exact segment extrema, including overshoot between sampled graph points.

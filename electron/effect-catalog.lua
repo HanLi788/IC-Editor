@@ -22,6 +22,27 @@ local function encode(value,key)
     else for k,v in pairs(value) do parts[#parts+1]=quote(k)..':'..encode(v,k) end end
     return (array and '[' or '{')..table.concat(parts,',')..(array and ']' or '}')
 end
+-- Read the workspace's constructors once per Lua revision. Persisted assets never
+-- supply defaults for newly created documents.
+local templates={}
+for kind,directory in pairs({Range="Ranges",Smooth="Smoothing",Sensitivity="Sensitivity",Value="Values",
+    Occlusion="Occlusion",Input="Inputs",InputBlend="InputBlending"}) do
+    local ok,asset=pcall(function()
+        local definition=require("CameraFramework.Editor.GameplayCameraSystem.AssetLoading."..directory..".AssetDefinition")
+        if kind=="Input" then return definition.NewUserInput("New","IMC") end
+        return definition.New("New")
+    end)
+    if ok then
+        asset.Id,asset.Type=nil,nil
+        if kind=="Input" then
+            for _,node in pairs(asset.Channels) do
+                node.bEnabled=false
+                node.MappingName=node.Type=="Vector" and {"","",""} or ""
+            end
+        end
+        templates[kind]=asset
+    end
+end
 local branches,channels,outputs,postProcessing,filters={},{},{},{},{}
 local ok,message=pcall(function()
     for _,definition in ipairs(require('CameraFramework.GameplayCameraSystem.Core.EffectOutputCatalog').GetOutputs()) do
@@ -47,8 +68,22 @@ local performanceOk,performanceTypes=pcall(readPerformanceNames,bundle.modules['
 local performanceTypeIssue=performanceOk and '' or tostring(performanceTypes)
 if not performanceOk then performanceTypes={} end
 local issues={}
+local sectionOk,definitions=pcall(function()
+    if bundle.legacyRigSections then return assert(load(bundle.legacyRigSections))() end
+    return require('CameraFramework.Editor.RigSections')
+end)
+if not sectionOk then
+    issues[#issues+1]={path='Editor/RigSections.lua',severity='error',message=tostring(definitions)}
+end
+local schema=sectionOk and definitions or {}
+local rigSections=encode({declared=not bundle.legacyRigSections, basicName=schema.BasicName,
+    basicFields=schema.BasicFields, definitions=schema.Definitions or schema})
 if not ok then issues[#issues+1]={path='ObjectHostingSystem/ObjectHostingConfig.lua',severity='error',message=message} end
 local filterEvents=false
+local definitionOk,postDefinition=pcall(require,'CameraFramework.Editor.PostProcessingSystem.AssetLoading.AssetDefinition')
+local filterTransitions=definitionOk and postDefinition.FILTER_TRANSITIONS==true
+local postTypesOk,postTypes=pcall(require,'CameraFramework.PostProcessingSystem.AssetTypes')
+local noneFilterId=postTypesOk and postTypes.NoneFilterAsset
 if bundle.modules['CameraFramework.Shared.AssetEventFormat'] then
     local formatOk,fields=pcall(function() return require('CameraFramework.Shared.AssetEventFormat').Fields end)
     filterEvents=formatOk and type(fields)=='table' and fields.Filter~=nil
@@ -77,4 +112,4 @@ if bundle.modules['CameraFramework.Shared.AssetEvents'] then
     if eventsOk then eventPaths=encode(paths,'eventPaths')
     else issues[#issues+1]={path='EventBus/Events.lua',severity='error',message=tostring(paths)} end
 end
-io.write('EFFECT_CATALOG:{"references":'..encode(referenceOk and references or {})..',"referenceIssue":'..quote(referenceOk and '' or references)..',"branches":'..encode(ok and branches or {},'branches')..',"channels":'..encode(channels,'channels')..',"outputs":'..encode(outputs,'channels')..',"postProcessing":'..encode(postProcessing,'postProcessing')..',"filters":'..encode(filters,'filters')..',"performanceTypes":'..encode(performanceTypes,'performanceTypes')..',"performanceTypeIssue":'..quote(performanceTypeIssue)..',"eventPaths":'..eventPaths..',"filterEvents":'..encode(filterEvents)..',"issues":'..encode(issues,'issues')..'}\n')
+io.write('EFFECT_CATALOG:{"rigSections":'..rigSections..',"templates":'..encode(templates)..',"references":'..encode(referenceOk and references or {})..',"referenceIssue":'..quote(referenceOk and '' or references)..',"branches":'..encode(ok and branches or {},'branches')..',"channels":'..encode(channels,'channels')..',"outputs":'..encode(outputs,'channels')..',"postProcessing":'..encode(postProcessing,'postProcessing')..',"filters":'..encode(filters,'filters')..',"performanceTypes":'..encode(performanceTypes,'performanceTypes')..',"performanceTypeIssue":'..quote(performanceTypeIssue)..',"eventPaths":'..eventPaths..',"filterEvents":'..encode(filterEvents)..',"filterTransitions":'..encode(filterTransitions)..',"noneFilterId":'..(noneFilterId and quote(noneFilterId) or 'null')..',"issues":'..encode(issues,'issues')..'}\n')

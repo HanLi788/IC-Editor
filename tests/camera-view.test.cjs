@@ -31,7 +31,7 @@ test('PIE publishes mixed fields, referenced assets, shared and post documents i
   try {
     const initial = await game.ready;
     const fov = initial.FOV === 75 ? 65 : 75;
-    const ids=['Shared/CurveAssets/Bezier/EaseIn.curve',project.current.assets.find(a=>a.type==='NumEffect').documentId,
+    const ids=['Shared/CurveAssets/Bezier/EaseIn.curve',project.current.assets.find(a=>a.type==='PostEffect').documentId,
       'Camera/ActionCamera/Dash/SmoothAssets/Dash_Default.smooth'];
     const changes = await Promise.all([
       edit(project,idleRig,d=>{d.Defaults.FOV=fov; d.Defaults.Distance=415; d.Defaults.AnchorLocOffset=[1,2,3];}),
@@ -204,7 +204,12 @@ test('registered draft documents preview references, membership and large batche
     }
     change(c,d=>{d.P3.Y=0.47;},' '.repeat(120000));
     change(s,d=>{d.Channels.Distance.ResponseCurve.$ref.DocumentId=curve;});
-    change(g,d=>{d.Processors.Filter.Assets.pop();});
+    change(g,d=>{
+      const filter=d.Processors.Filter,none=p.current.effectCatalog.noneFilterId;
+      const index=filter.Assets.findLastIndex(({Asset})=>Asset.$ref.DocumentId!==none&&Asset.$ref.DocumentId!==filter.CurrentAssetKey?.$ref.DocumentId);
+      assert.ok(index>=0);
+      filter.Assets.splice(index,1);
+    });
     await expect(checks(0.47,0.47,oldCount-1));
     assert.deepEqual(await logs(p),before);
     for(const d of [c,s,g])assert.equal((await p.read(d.path)).text,d.saved);

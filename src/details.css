@@ -135,7 +135,6 @@
 .browser-tile>b,.browser-tile>small{flex:none;display:block;line-height:1.16667rem;min-height:14px;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .browser-tile>small{line-height:1rem;min-height:12px}.browser-thumbnail{height:40px;min-height:0;flex:none;overflow:hidden}
 .curve-thumbnail{display:block;width:100%;height:100%;color:var(--accent);overflow:hidden;pointer-events:none}
-.browser-footer{white-space:nowrap}
 .curve-window{display:grid;grid-template-columns:minmax(0,1fr) clamp(180px,24%,280px);grid-template-rows:minmax(0,1fr);flex:1;min-width:0;min-height:0;overflow:hidden}
 .curve-window[data-inspector=false]{grid-template-columns:minmax(0,1fr)}
 .curve-window>.curve-editor{display:flex;flex-direction:column;min-width:0;min-height:0;padding:0}
@@ -171,9 +170,10 @@
 .asset-form .pipeline-table .sortable-row,.asset-form .pipeline-disabled-row{min-height:30px}.asset-form .pipeline-table .drag-handle{min-height:28px}
 .input-context{gap:8px}.curve-selection{display:flex;align-items:center;gap:8px}.curve-selection select{width:100px}
 
-.channel-switch-table th:first-child{position:sticky;left:0;z-index:1;box-shadow:inset -2px 0 var(--table-line)}
-.channel-switch-table thead th:first-child{z-index:2}
-.channel-switch-table .range-channel input{flex:none;margin:0 3px 0 1px}
+.channel-switch-table tr>:first-child,.channel-switch-table tr>:nth-child(2){position:sticky;z-index:1;box-shadow:inset -2px 0 var(--table-line)}
+.channel-switch-table tr>:first-child{left:0;min-width:var(--channel-enable-width);padding-inline:2px;text-align:center}
+.channel-switch-table tr>:nth-child(2){left:var(--channel-enable-width);text-align:left}
+.channel-switch-table thead tr>:nth-child(-n+2){z-index:2}
 
 .transition-pose-mode{order:3;display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:0.91667rem}
 .transition-pose-mode .select-input{min-width:72px}
@@ -233,6 +233,5 @@ td>.wheel-configurable:is(.numeric-input,.compound-numbers){width:100%}
 .curve-point-values .number-box{width:100%}
 .icon-size .number-box{width:9ch}
 .asset-document :is(.metadata-input input,.metadata-input textarea,.select-input select,.reference-input select,select,.asset-card){border-radius:4px}
-.adaptive-field :is(input:not([type=checkbox]),select),.editor-fonts :is(.metadata-preview,.file-tab,.toolbar button,.rig-mode-switch button){min-height:1.8em}
-.editor-fonts .asset-workbench .toolbar{height:auto;min-height:max(44px,3em);flex-wrap:wrap}
+.adaptive-field :is(input:not([type=checkbox]),select),.editor-fonts :is(.metadata-preview,.file-tab,.toolbar button){min-height:1.8em}
 .editor-fonts .directory-panel .tree-row,.editor-fonts .panel-heading{min-height:1.75em}

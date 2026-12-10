@@ -1,5 +1,6 @@
 const {writable}=require('./postprocessing.cjs');
 const fs=require('node:fs/promises'),path=require('node:path');
+const {ownsEffect,effectForRig}=require('./rig-effect.cjs');
 // Folder and non-asset file operations share the project's validation/backup boundary.
 async function mutateFiles(project,request,snap,{cleanRelative,extensions,references,encode}){
  const source=cleanRelative(request.sourcePath||''),folder=snap.directories.includes(source);
@@ -7,6 +8,14 @@ async function mutateFiles(project,request,snap,{cleanRelative,extensions,refere
  if(!source.startsWith('Assets/'))throw Error('只允许操作 Assets 内的文件或文件夹');
  const files=folder?snap.files.filter(f=>f.path.startsWith(source+'/')):snap.files.filter(f=>f.path===source);
  if(!folder&&!files.length)throw Error('文件不存在');
+ const selected=new Set(files.map(file=>file.path));
+ if(snap.assets.some(asset=>asset.type==='PostEffect'&&selected.has(asset.path)))throw Error('文件夹包含后处理系统固定使用的效果资产');
+ const noneFilterId=snap.effectCatalog?.noneFilterId;
+ if(noneFilterId&&request.kind!=='copy'&&snap.assets.some(asset=>asset.documentId===noneFilterId&&selected.has(asset.path)))
+  throw Error('文件夹包含后处理系统的固定滤镜 None.filter');
+ for(const rig of snap.assets.filter(ownsEffect)){
+  if(selected.has(rig.path)!==selected.has(effectForRig(rig,snap).path))throw Error('请将装置与其专属效果资产一起操作：'+rig.path);
+ }
  if(!folder&&request.sourceRevision!==(await project.read(source)).revision)throw Error('文件已变化，请重试');
  for(const file of files)writable(file.path);
  const removing=request.kind==='delete',copying=request.kind==='copy';

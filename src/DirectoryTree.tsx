@@ -6,7 +6,6 @@ import Icon from './Icon';
 type DirectoryTreeProps={
  directories:string[];
  roots:string[];
- assetCount:number;
  dir:string;
  locate:{path:string}|null;
  expanded:string[];
@@ -14,7 +13,7 @@ type DirectoryTreeProps={
  onSelect:(path:string)=>void;
 };
 
-export default function DirectoryTree({directories,roots,assetCount,dir,locate,expanded,onExpand,onSelect}:DirectoryTreeProps){
+export default function DirectoryTree({directories,roots,dir,locate,expanded,onExpand,onSelect}:DirectoryTreeProps){
  const [search,setSearch]=useState('');
  const treeRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(locate)setSearch('');},[locate]);
@@ -41,14 +40,12 @@ export default function DirectoryTree({directories,roots,assetCount,dir,locate,e
  const query=search.trim().toLowerCase();
  const matches=query?directories.filter(path=>path.toLowerCase().includes(query)||t(directoryLabel(path)).toLowerCase().includes(query)):[];
 
- return <aside className="directory-panel folder-directory" onContextMenu={event=>event.preventDefault()}>
-  <div className="panel-heading">{t('资产目录')}<button aria-label={t('全部收起')} onClick={()=>onExpand([])}><Icon name="up" size={14}/></button></div>
+ return <aside className="directory-panel folder-directory" aria-label={t('资产目录')} onContextMenu={event=>event.preventDefault()}>
   <input className="tree-search" aria-label={t('搜索文件夹')} placeholder={t('搜索文件夹…')} value={search} onChange={event=>setSearch(event.target.value)}/>
   <div ref={treeRef} className="tree-scroll" role="tree" aria-label={t('文件夹')}>
    {query?matches.map(path=><button className="folder-search-result" key={path} onClick={()=>{onSelect(path);setSearch('');}} title={path}>
     <Icon name="folder"/>{directoryBreadcrumbs(path).map(({label})=>t(label)).slice(1).join('/')||t(directoryLabel(path))}
    </button>):roots.filter(root=>directories.includes(root)).map(root=>row(root,0))}
   </div>
-  <div className="directory-footer">{t('文件夹导航')} · {assetCount} {t('个资产')}</div>
  </aside>;
 }

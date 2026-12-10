@@ -35,9 +35,8 @@ async function until(check) {
     const main = await app.firstWindow();
     await main.getByRole('button',{name:'玩法相机系统',exact:true}).click();
     await main.locator('.asset-workbench-body').waitFor();
-    const child = app.waitForEvent('window');
     await main.evaluate(file=>window.cameraEditor.openFile({path:file}),file);
-    const editor = await child;
+    const editor = main;
     await editor.bringToFront();
     const field = editor.getByRole('textbox',{name:'Duration',exact:true});
     await field.waitFor();
@@ -87,9 +86,16 @@ async function until(check) {
     assert.equal(Object.values(await settings())[0].step,0.02);
 
     async function wheel(delta,expected,modifier,target=field) {
-      await editor.locator('.toolbar strong').click();
+      await editor.getByRole('tabpanel').locator('.detail-table-heading strong').first().click();
       await target.hover();
-      await until(()=>target.evaluate(el=>el.closest('.number-box').dataset.wheel==='ready'));
+      await until(async()=>{
+        const hover=await target.evaluate(el=>{
+          const box=el.closest('.number-box');
+          return {inside:box.matches(':hover'),ready:box.dataset.wheel==='ready'};
+        });
+        if(!hover.inside)await target.hover();
+        return hover.inside&&hover.ready;
+      });
       if(modifier)await editor.keyboard.down(modifier);
       try{await editor.mouse.wheel(0,delta);}
       finally{if(modifier)await editor.keyboard.up(modifier);}
@@ -111,7 +117,7 @@ async function until(check) {
     assert.deepEqual(await settings(),{});
     await wheel(-100,'0.39');
 
-    const cells=editor.locator('.value-table tbody tr[data-value-channel] > td:nth-child(3)');
+    const cells=editor.locator('.value-table tbody tr[data-value-channel] > td:has(.number-box)');
     const buttons=await cells.evaluateAll(cells=>cells.map(cell=>{
       const buttons=cell.querySelectorAll('.wheel-settings-trigger');
       const style=getComputedStyle(buttons[0]);

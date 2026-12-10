@@ -1,11 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
-import type {KeyboardEvent as ReactKeyEvent} from 'react';
+import type {KeyboardEvent as ReactKeyEvent,ReactNode} from 'react';
 import Icon from './Icon';
 import {t} from './i18n';
 
 export type MenuEntry={
  id:string;label?:string;type?:string;checked?:boolean;enabled?:boolean;role?:string;
- shortcut?:string;children?:MenuEntry[];
+ shortcut?:string;command?:string;children?:MenuEntry[];
 };
 
 function available(items:MenuEntry[]){return items.filter(item=>item.type!=='separator'&&item.enabled!==false);}
@@ -13,8 +13,8 @@ function adjacent(items:MenuEntry[],item:MenuEntry,step:number){
  return items[(items.indexOf(item)+step+items.length)%items.length];
 }
 
-export default function WindowChrome({title,menu,disabled,onError,onHome}:{
- onHome?:()=>void;title:string;menu:MenuEntry[];disabled:boolean;onError:(error:unknown)=>void;
+export default function WindowChrome({title,menu,disabled,onError,onHome,actions}:{
+ actions?:ReactNode;onHome?:()=>void;title:string;menu:MenuEntry[];disabled:boolean;onError:(error:unknown)=>void;
 }){
  const [opened,setOpened]=useState('');
  const bar=useRef<HTMLDivElement>(null),previousFocus=useRef<HTMLElement|null>(null);
@@ -79,7 +79,7 @@ export default function WindowChrome({title,menu,disabled,onError,onHome}:{
    if(e.key==='F10'&&!e.shiftKey){e.preventDefault();if(!e.repeat)toggleFocus();return;}
    const shortcut=[e.ctrlKey||e.metaKey?'Ctrl':'',e.altKey?'Alt':'',e.shiftKey?'Shift':'',e.key.toUpperCase()].filter(Boolean).join('+');
    const item=entries.find(entry=>entry.shortcut===shortcut);
-   if(!item||['cut','copy','paste','selectAll'].includes(item.role||''))return;
+   if(!item||item.enabled===false||['cut','copy','paste','selectAll'].includes(item.role||''))return;
    e.preventDefault();
    if(!e.repeat){if(bar.current?.contains(document.activeElement))close(true);window.cameraEditor.menuAction(item.id).catch(onError);}
   };
@@ -107,7 +107,7 @@ export default function WindowChrome({title,menu,disabled,onError,onHome}:{
  }
  return <div className="window-chrome">
   <div className="window-title"><Icon name="camera" size={15}/><span>{title}</span></div>
-  {!!menu.length&&<div ref={bar} className="chrome-menubar" role="menubar" onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))close();}}>
+  {!!menu.length&&<div className="chrome-menu-strip"><div ref={bar} className="chrome-menubar" role="menubar" onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))close();}}>
    {onHome&&<button className="chrome-home" aria-label={t('返回首页')} title={t('返回首页')} disabled={disabled} onClick={()=>{close();onHome();}}><Icon name="home"/></button>}
    {menu.map((item,index)=>{
     const expanded=opened.split('.')[0]===item.id;
@@ -118,6 +118,6 @@ export default function WindowChrome({title,menu,disabled,onError,onHome}:{
      {expanded&&popup(item)}
     </div>;
    })}
-  </div>}
+  </div>{actions}</div>}
  </div>;
 }

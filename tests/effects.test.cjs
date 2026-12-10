@@ -5,13 +5,12 @@ const {encode}=require('../electron/project.cjs');
 const {fixture,source}=require('./framework-fixture.cjs');
 const {Documents}=require('../electron/documents.cjs');
 
-const speedEffectId='Camera/EffectAssets/ViewpointVelocity/MovementSpeed.effect';
+const {speedEffect}=require('./effect-fixture.cjs');
 let project,sets,effectPath;
 before(async()=>{
   sets=await import('../src/effectSets.mjs');
   project=await fixture();
-  const effect=(await project.getSnapshot()).assets.find(asset=>asset.documentId===speedEffectId);
-  assert.ok(effect,'Missing speed effect: '+speedEffectId);
+  const effect=await speedEffect(project);
   effectPath=effect.path;
 });
 test('form set parsing agrees with Lua on boundaries, unions, constants and invalid expressions',async()=>{
@@ -41,6 +40,24 @@ test('new output templates handle singleton domains and projects without curves'
   assert.deepEqual(sets.effectOutputTemplate('[0,1]',[]),{Type:'Scalar',Range:'{0}'});
   assert.deepEqual(sets.effectOutputTemplate('[0,1]',curves),{Type:'Scalar',Range:'[0,1]',Curve:{$ref:{DocumentId:curves[0].documentId,Pointer:''}}});
 });
+test('gameplay effect saves independent bindings through the incremental validator',async()=>{
+  const original=await project.read(effectPath),assets=(await project.getSnapshot()).assets;
+  const {applyEffectBindings,channelEffect,effectBindings,effectChannelRow}=await import('../src/effectChannels.mjs');
+  const effect=channelEffect(JSON.parse(original.text),'Effect',assets);
+  const originalRow=effect.Outputs.FOV;
+  const [first]=effectBindings(originalRow);
+  const second={...first,Domain:'[0,300] or (400,600]',Curve:{ParentType:'LinearPolyline',Points:[{X:0,Y:0},{X:.4,Y:.7},{X:1,Y:1}]}};
+  effect.Outputs.FOV=applyEffectBindings(originalRow,[first,second],true);
+  effect.Outputs.Distance={...effectChannelRow({name:'Distance',type:'Scalar'},'Effect'),bWrite:true,
+    Source:{Branch:'CameraViewpoint',Filter:'#2',Interface:'GetSpeedValue',Params:['Horizontal']}};
+  const saved=await project.save({...original,text:encode(effect)});
+  assert.deepEqual(JSON.parse(saved.text),effect);
+  const invalid=structuredClone(effect);invalid.Outputs.FOV.Bindings[1].Curve.Points[1].X=0;
+  await assert.rejects(()=>project.save({...saved,text:encode(invalid)}));
+  assert.deepEqual((await project.validate()).issues,[]);
+  await project.save({...saved,text:original.text});
+});
+
 test('version one effects save constant outputs and copy as valid typed assets',async()=>{
   const original=await project.read(effectPath),data=JSON.parse(original.text);
   assert.equal(data.SchemaVersion,1);assert.equal(data.Weight,undefined);
@@ -48,10 +65,8 @@ test('version one effects save constant outputs and copy as valid typed assets',
   const saved=await project.save({...original,text:encode(data)});
   assert.deepEqual(JSON.parse(saved.text),data);
   const dest='Assets/GameplayCameraSystem/Custom/Constant.effect',snap=await project.snapshot();
-  await project.mutate({kind:'create-asset',type:'Effect',sourcePath:effectPath,path:dest,snapshotRevision:snap.snapshotRevision});
-  assert.deepEqual(JSON.parse((await project.read(dest)).text).Outputs,{
-    FOV:data.Outputs.FOV,'AnchorLocOffset.X':{...data.Outputs['AnchorLocOffset.X'],Reference:'World'}
-  });
+  await project.mutate({kind:'copy',sourcePath:effectPath,path:dest,snapshotRevision:snap.snapshotRevision});
+  assert.deepEqual(JSON.parse((await project.read(dest)).text).Outputs,data.Outputs);
   assert.deepEqual((await project.validate()).issues,[]);
   await project.save({...saved,text:original.text});
 });

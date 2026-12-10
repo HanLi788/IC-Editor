@@ -85,7 +85,7 @@ local function validate(request)
   local allowed=id:match('%.sensitivity$') and {Type=true,bEnabled=true,EscapeCurve=true,ReturnCurve=true}
    or id:match('%.smooth$') and {Type=true,bEnabled=true,SpeedRange=true,MaxLag=true,ResponseCurve=true}
   if allowed then for name,node in pairs(value.Channels)do Validator.ValidateAllowedFields(node,allowed,id..'.Channels.'..name)end end
-  if id:match('%.effect$')then require('CameraFramework.Editor.GameplayCameraSystem.AssetLoading.Effects.AssetDefinition').ValidateOutputs(value.Outputs,id..'.Outputs',false,require('CameraFramework.Shared.BranchSource').ValidateDomain(value.Source,value.Domain,id))end
+  if id:match('%.effect$') and not id:match('^PostProcessingSystem/') and value.SchemaVersion~=2 then require('CameraFramework.Editor.GameplayCameraSystem.AssetLoading.Effects.AssetDefinition').ValidateOutputs(value.Outputs,id..'.Outputs',false,require('CameraFramework.Shared.BranchSource').ValidateDomain(value.Source,value.Domain,id))end
  end
  workspace.Loader.RawAssets=sourceCache
  workspace.Loader.SharedAssets=sharedCache

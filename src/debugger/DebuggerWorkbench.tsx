@@ -42,7 +42,7 @@ function readPref<T>(key: string, standard: T): T {
 }
 type Frozen = {session:string;lastFrame:number;lastEvent:number;now:number};
 type Viewport = {scope:string;count:number;start?:number};
-export default function DebuggerWorkbench({api,settingsRequest,navigating}: {api:DebuggerApi; settingsRequest:number; navigating:boolean}) {
+export default function DebuggerWorkbench({api,settingsRequest,navigating,onInitialized}: {api:DebuggerApi; settingsRequest:number; navigating:boolean; onInitialized?:(error?:string)=>void}) {
   const [controlsCollapsed,setControlsCollapsed]=useState(()=>readPref<unknown>("csd-controls-collapsed",false)===true);
   const [clearedAt,setClearedAt]=useState(0);
   const [cacheVersion,setCacheVersion]=useState(0);
@@ -141,8 +141,9 @@ export default function DebuggerWorkbench({api,settingsRequest,navigating}: {api
         if (!mounted) return;
         update(s);
         if (s.initialError) setError(s.initialError);
+        onInitialized?.(s.initialError||undefined);
       })
-      .catch((e) => { if (mounted) setError(String(e)); });
+      .catch((e) => { if (mounted) { setError(String(e));onInitialized?.(String(e)); } });
     const id = setInterval(()=>setClock(Date.now()),500);
     return () => {
       mounted = false;
@@ -150,7 +151,7 @@ export default function DebuggerWorkbench({api,settingsRequest,navigating}: {api
       disposers.forEach((f) => f());
       clearInterval(id);
     };
-  }, [api,resetInspection]);
+  }, [api,resetInspection,onInitialized]);
   useEffect(() => {
     resetInspection();
   }, [ws?.root,ws?.port,ws?.project?.session,ws?.entered,resetInspection]);

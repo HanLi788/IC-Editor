@@ -12,7 +12,10 @@ end
 local view = {}
 function view:Query(address) return {Value=documents[address.DocumentId]} end
 function view:List() return index.Order end
-Workspace.Read(view)
+Workspace.Read(view, function(id)
+    local descriptor = index.Definitions[id]
+    return descriptor and descriptor.Path
+end)
 local units = require("InputSystem.MySignal.SignalUnits")
 local signals = Data.Array()
 local signalInfo = {}

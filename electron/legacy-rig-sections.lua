@@ -1,0 +1,20 @@
+-- Frozen layout for Lua workspaces predating explicit rig sections.
+return {
+    {Name="Basic", Label="基础配置"},
+    {Name="Pipelines", Label="管线", Type="Pipeline", Path={"Pipelines"}, Array=true, Single=true, Required=true},
+    {Name="Ranges", Label="范围", Type="Range", Path={"Ranges"}, Array=true},
+    {Name="UserInput", Label="用户输入", Type="Input", Processor="Input",
+        Path={"Processors","Input","Assets"}, Array=true, ExceptSpaces={"Roam"}},
+    {Name="Sensitivity", Label="用户输入灵敏度", Type="Sensitivity", Processor="Input",
+        Via={"Processors","Input","Assets"}, Path={"SensitivityAssets"}, Array=true, ExceptSpaces={"Roam"}},
+    {Name="Enter", Label="进入过渡虚拟输入", Type="TransitionInput", Processor="Input",
+        Path={"Processors","Input","Enter"}, ExceptSpaces={"Idle"}},
+    {Name="Exit", Label="退出过渡虚拟输入", Type="TransitionInput", Processor="Input",
+        Path={"Processors","Input","Exit"}, ExceptSpaces={"Idle"}},
+    {Name="Change", Label="变化过渡虚拟输入", Type="TransitionInput", Processor="Input",
+        Path={"Processors","Input","Change"}, ExceptSpaces={"Idle","Roam"}},
+    {Name="Blend", Label="输入混合", Type="InputBlend", Processor="Input", Path={"Processors","Input","Blend"}, Required=true},
+    {Name="Occlusion", Label="遮挡", Type="Occlusion", Processor="Occlusion", Path={"Processors","Occlusion"}, Array=true, Single=true},
+    {Name="Smooth", Label="平滑", Type="Smooth", Processor="Smooth", Path={"Processors","Smooth"}, Array=true},
+    {Name="Effects", Label="效果", Type="Effect", Processor="Effects", Path={"Processors","Effects"}, Array=true, OwnedSince=2},
+}

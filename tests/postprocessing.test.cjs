@@ -3,8 +3,13 @@ const {fixture}=require('./framework-fixture.cjs'),{encode}=require('../electron
 let project,labels;
 before(async()=>{project=await fixture();labels=await import('../src/postProcessingLabels.mjs');});
 const root='Assets/PostProcessingSystem/Framework.postProcessing';
+const postEffect='Assets/PostProcessingSystem/EffectAssets/PostProcessing.effect';
 test('three framework manifests and all independent post asset types are recognized',async()=>{
- const s=await project.snapshot();for(const kind of ['Share','Camera','PostProcessing','Filter','NumEffect'])assert.ok(s.assets.some(a=>a.type===kind),kind);assert.deepEqual((await project.validate()).issues,[]);assert.ok(s.effectCatalog.branches.some(b=>b.name==='CameraViewpoint'));
+ const s=await project.snapshot();for(const kind of ['Share','Camera','PostProcessing','Filter','PostEffect'])assert.ok(s.assets.some(a=>a.type===kind),kind);assert.deepEqual((await project.validate()).issues,[]);assert.ok(s.effectCatalog.branches.some(b=>b.name==='CameraViewpoint'));
+ const ref=s.assets.find(a=>a.path===root).refs.find(r=>r.field==='Processors.Effects.Assets.0.Asset');
+ const {referenceType}=await import('../src/assetPaths.mjs');
+ assert.equal(ref.path,postEffect);assert.equal(ref.type,'PostEffect');
+ assert.equal(referenceType({$ref:{DocumentId:ref.documentId,Pointer:''}}),'PostEffect');
 });
 test('filter event capability matches the workspace Lua validator',async()=>{
  const {assets,effectCatalog}=await project.snapshot();
@@ -15,10 +20,65 @@ test('filter event capability matches the workspace Lua validator',async()=>{
  if(effectCatalog.filterEvents)assert.deepEqual(issues,[]);
  else assert.ok(issues.some(issue=>issue.severity==='error'&&issue.message.includes(filter.documentId)&&issue.message.includes('不支持字段 Events')));
 });
+test('filter transition fields validate on their asset, including the referenced curve',async()=>{
+ const {assets,effectCatalog}=await project.snapshot();
+ if(!effectCatalog.filterTransitions)return;
+ const filter=assets.find(asset=>asset.type==='Filter'),doc=await project.read(filter.path);
+ const curve={$ref:{DocumentId:'Shared/CurveAssets/Bezier/Linear.curve',Pointer:''}};
+ const data={...filter.data,Blend:{Duration:0.75,Curve:curve},Weight:0.6};
+ const saved=await project.save({...doc,text:encode(data)});
+ assert.deepEqual(JSON.parse(saved.text),data);
+ for(const candidate of [{...data,Weight:1.1},{...data,Blend:{Duration:-1,Curve:curve}},
+  {...data,Blend:{Duration:0.75,Curve:{$ref:{DocumentId:filter.documentId,Pointer:''}}}}]){
+  await assert.rejects(()=>project.save({...saved,text:encode(candidate)}));
+ }
+ await project.save({...saved,text:doc.text});
+});
+test('None stays mounted and accepts transition edits while fixing weight and outputs',async()=>{
+ const snapshot=await project.snapshot(),id=snapshot.effectCatalog.noneFilterId;
+ const none=id&&snapshot.assets.find(asset=>asset.documentId===id);
+ if(!none)return;
+ const doc=await project.read(none.path),manifest=await project.read(root),data=JSON.parse(manifest.text);
+ const draft={...none.data,Blend:{...none.data.Blend,Duration:0.45}};
+ const saved=await project.save({...doc,text:encode(draft)});
+ assert.deepEqual(JSON.parse(saved.text),draft);
+ for(const invalid of [{...draft,Weight:.5},{...draft,Outputs:{ExposureCompensation:1}}]){
+  await assert.rejects(()=>project.save({...saved,text:encode(invalid)}),/None\.filter/);
+ }
+ const filter=data.Processors.Filter;
+ filter.CurrentAssetKey={$ref:{DocumentId:id,Pointer:''}};
+ filter.WeightOverride=.5;
+ await assert.rejects(()=>project.save({...manifest,text:encode(data)}),/None\.filter/);
+ delete filter.WeightOverride;
+ delete filter.CurrentAssetKey;
+ filter.Assets=filter.Assets.filter(({Asset})=>Asset.$ref.DocumentId!==id);
+ await assert.rejects(()=>project.save({...manifest,text:encode(data)}),/必须挂载 None\.filter/);
+ const revision=(await project.snapshot()).snapshotRevision;
+ await assert.rejects(()=>project.mutate({kind:'delete',sourcePath:none.path,sourceRevision:saved.revision,snapshotRevision:revision}),/固定滤镜/);
+ await assert.rejects(()=>project.mutate({kind:'move',sourcePath:none.path,path:none.path.replace('None.filter','Other.filter'),
+  sourceRevision:saved.revision,snapshotRevision:revision}),/固定滤镜/);
+ await project.save({...saved,text:doc.text});
+});
 test('numeric effects save current source/domain/smoothing and reject obsolete event fields',async()=>{
- const post=project.current.assets.find(asset=>asset.type==='NumEffect').path;
- const doc=await project.read(post),data=JSON.parse(doc.text);data.Domain='[0,1000]';data.Outputs={ExposureCompensation:{Range:'{2}'}};data.SmoothTime=.2;
- const saved=await project.save({...doc,text:encode(data)});assert.deepEqual(JSON.parse(saved.text),data);for(const field of ['Events','Mode','Priority']){await assert.rejects(()=>project.save({...saved,text:encode({...data,[field]:field==='Events'?[]:1})}));}await project.save({...saved,text:doc.text});
+ const doc=await project.read(postEffect),data={...JSON.parse(doc.text),SchemaVersion:1,Domain:'[0,1000]',SmoothTime:.2,
+  Source:{Branch:'CameraViewpoint',Filter:'CurrentViewpoint',Interface:'GetSpeedValue'},Outputs:{ExposureCompensation:{Range:'{2}'}}};
+ const saved=await project.save({...doc,text:encode(data)});assert.deepEqual(JSON.parse(saved.text),data);for(const field of ['Events','Mode','Priority','BlendIn','BlendOut']){await assert.rejects(()=>project.save({...saved,text:encode({...data,[field]:field==='Events'?[]:1})}));}await project.save({...saved,text:doc.text});
+});
+test('new numeric post effect retains private mappings on inactive channels',async()=>{
+ const doc=await project.read(postEffect),asset=JSON.parse(doc.text);
+ assert.equal(asset.SchemaVersion,2);
+ const source={Branch:'CameraViewpoint',Filter:'CurrentViewpoint',Interface:'GetSpeedValue',Params:['Horizontal']};
+ const {privateEffectCurve}=await import('../src/effectChannels.mjs');
+ asset.Outputs={ExposureCompensation:{bWrite:true,Bindings:[
+  {Source:source,Domain:'[0,700]',Range:'[0,2]',Curve:privateEffectCurve()},
+  {Source:{...source,Filter:'#2'},Domain:'(200,900]',Range:'[-1,1]',Curve:{ParentType:'LinearPolyline',Points:[{X:0,Y:0},{X:.5,Y:.8},{X:1,Y:1}]}}
+ ]},
+  BloomIntensity:{bWrite:false,Source:{...source,Filter:'#2'},Domain:'[0,900]',Range:'[0,4]',Curve:privateEffectCurve()}};
+ const saved=await project.save({...doc,text:encode(asset)});
+ assert.deepEqual(JSON.parse(saved.text),asset);
+ asset.Outputs.ExposureCompensation.Bindings[1].Curve={$ref:{DocumentId:'Shared/CurveAssets/Bezier/Linear.curve',Pointer:''}};
+ await assert.rejects(()=>project.save({...saved,text:encode(asset)}));
+ await project.save({...saved,text:doc.text});
 });
 test('filter rename preserves root mounts and selected document identity in one transaction',async()=>{
  const before=await project.read('Assets/PostProcessingSystem/Framework.postProcessing');const source='Assets/PostProcessingSystem/Filter/Natural.filter',destination='Assets/PostProcessingSystem/Filter/NaturalRenamed.filter',s=await project.snapshot();
@@ -54,11 +114,26 @@ test('all Lua postprocessing channels have bilingual labels and dedicated group 
  assert.equal(labels.postChannelLabel({name:'CustomField'},'en'),'Custom Field');
 });
 
-test('first boolean effect can be created without a pre-existing template and is registered',async()=>{
- const destination='Assets/PostProcessingSystem/Add/Editor/First.boolEffect';
- await project.mutate({kind:'create-asset',type:'BoolEffect',path:destination,snapshotRevision:(await project.snapshot()).snapshotRevision});
- const data=JSON.parse((await project.read(destination)).text);assert.equal(data.SchemaVersion,1);assert.equal(data.Events,undefined);assert.deepEqual((await project.validate()).issues,[]);
- await project.mutate({kind:'delete',sourcePath:destination,sourceRevision:(await project.read(destination)).revision,snapshotRevision:(await project.snapshot()).snapshotRevision});
+test('the post effect stays uniquely mounted at its canonical path',async()=>{
+ const snapshot=await project.snapshot(),doc=await project.read(root),effect=await project.read(postEffect);
+ assert.deepEqual(snapshot.assets.filter(asset=>asset.type==='PostEffect').map(asset=>asset.path),[postEffect]);
+ const manifest=JSON.parse(doc.text),[mount]=manifest.Processors.Effects.Assets;
+ for(const Assets of [[],[mount,mount],[manifest.Processors.Filter.Assets[0]]]){
+  const candidate=structuredClone(manifest);candidate.Processors.Effects.Assets=Assets;
+  await assert.rejects(()=>project.save({...doc,text:encode(candidate)}));
+ }
+ const rig=snapshot.assets.find(asset=>asset.type==='Rig'&&asset.path.endsWith('/Dash/Dash.rig'));
+ const rigData={...rig.data,SchemaVersion:1,Processors:{...rig.data.Processors,Effects:[mount.Asset]}};
+ const invalidRig=await project.validate({[rig.path]:encode(rigData)});
+ assert.ok(invalidRig.issues.some(issue=>issue.message.includes(rig.documentId)&&issue.message.includes('玩法相机效果资产')));
+ const destination='Assets/PostProcessingSystem/Extra.effect';
+ for(const kind of ['copy','move','delete'])await assert.rejects(()=>project.mutate({kind,path:destination,sourcePath:postEffect,sourceRevision:effect.revision,snapshotRevision:snapshot.snapshotRevision}),/固定的效果资产/);
+ await assert.rejects(()=>project.mutate({kind:'create-asset',type:'Effect',path:destination,snapshotRevision:snapshot.snapshotRevision}));
+ const index=structuredClone(snapshot.documentIndex);
+ index.Documents.find(entry=>entry.Path==='PostProcessingSystem/EffectAssets/PostProcessing.effect').Path='PostProcessingSystem/Extra.effect';
+ const renamed=await project.validate({'Assets/Documents.index.json':encode(index),[postEffect]:null,[destination]:effect.text});
+ assert.ok(renamed.issues.some(issue=>issue.path===destination));
+ assert.equal((await project.read(root)).text,doc.text);
 });
 
 test('environment assets follow the workspace post-processing protocol',async()=>{
@@ -84,8 +159,9 @@ test('environment assets follow the workspace post-processing protocol',async()=
   return;
  }
 
- await mutate({kind:'create-asset',type:'MapInput',path:map,sourcePath:original});
- await mutate({kind:'create-asset',type:'AreaInput',path:area});
+ const options={curveId:'Shared/CurveAssets/Bezier/EaseInOut.curve'};
+ await mutate({kind:'create-asset',type:'MapInput',path:map,options});
+ await mutate({kind:'create-asset',type:'AreaInput',path:area,options});
  const mapRef=await ref(map),areaRef=await ref(area);
  assert.ok((await rootMounts()).some(m=>m.Asset.$ref.DocumentId===mapRef.$ref.DocumentId&&m.Context==='World'));
  assert.ok(!(await rootMounts()).some(m=>m.Asset.$ref.DocumentId===areaRef.$ref.DocumentId));

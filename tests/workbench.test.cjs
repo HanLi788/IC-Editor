@@ -13,9 +13,14 @@ test('following mounts keeps rig and processor context and reuses each file tab'
  assert.equal(m.tabs.length,3);assert.equal(m.rig,'Assets/A.rig');assert.equal(m.processor,'Smooth');
  removeTab(m,m.file);assert.equal(m.file,'Assets/Shared/C.curve');assert.equal(m.processor,'Smooth');
 });
-test('each rig remembers its processor including the common settings view',()=>{
- const m={tabs:[]};openTab(m,{path:'A.rig',rig:true,processor:''});openTab(m,{path:'B.rig',rig:true,processor:'Render'});
- openTab(m,{path:'A.rig',rig:true});assert.equal(m.processor,'');openTab(m,{path:'B.rig',rig:true});assert.equal(m.processor,'Render');
+test('selecting a rig in the hierarchy stops at level three, explicit file opens select basic settings',()=>{
+ const m={tabs:[]};openTab(m,{path:'Framework.camera',section:'Rigs'});
+ openTab(m,{path:'Framework.camera',section:'Rig:A.rig'});
+ assert.deepEqual(m.tabs.map(tab=>tab.path),['Framework.camera']);
+ openTab(m,{path:'A.rig',rig:true,processor:'Ranges'});
+ selectTab(m,'A.rig','');assert.equal(m.tabs[1].section,'');assert.equal(m.processor,'');
+ openTab(m,{path:'A.rig',rig:true,processor:'Ranges'});
+ openTab(m,{path:'A.rig',rig:true});assert.equal(m.tabs[1].section,'');assert.equal(m.processor,'');
 });
 
 test('rig subpages reuse the physical file tab and restore after following assets or closing another rig',()=>{
@@ -77,4 +82,40 @@ test('missing or invalid pipeline metadata keeps every rig available for repair'
  const assets=[{type:'Rig',path:'Assets/GameplayCameraSystem/Custom/Broken.rig',data:{}},{type:'Rig',path:'Assets/GameplayCameraSystem/CameraAssets/IdleCamera/Default/Default.rig',data:{Pipelines:[ref('Shared/Invalid.pipeline')]}},{type:'Pipeline',path:'Assets/Shared/Invalid.pipeline',documentId:'Shared/Invalid.pipeline',data:{SpaceType:42}}];
  const groups=rigChoicesBySpace(assets);
  assert.deepEqual(groups.map(g=>g.space),['Idle','Unassigned']);assert.equal(groups[0].rigs[0].name,'Default');assert.equal(groups[1].rigs[0].name,'Broken');
+});
+
+
+test('each camera workbench keeps its pinned entry and reuses shared asset tabs',()=>{
+ const meta={kind:'main',cameraSystem:'gameplay',tabs:[]};
+ const game='Assets/GameplayCameraSystem/Framework.camera',post='Assets/PostProcessingSystem/Framework.postProcessing';
+ const curve='Assets/Shared/A.curve',filter='Assets/PostProcessingSystem/A.filter';
+ openTab(meta,{path:game,cameraSystem:'gameplay',pinned:true});
+ openTab(meta,{path:curve,cameraSystem:'shared'});
+ openTab(meta,{path:post,cameraSystem:'post',pinned:true});
+ openTab(meta,{path:filter,cameraSystem:'post'});
+ openTab(meta,{path:curve,cameraSystem:'shared'});
+ assert.equal(meta.cameraSystem,'post');
+ assert.equal(meta.tabs.filter(tab=>tab.path===curve).length,1);
+ removeTab(meta,curve);
+ assert.equal(meta.file,filter);
+ removeTab(meta,filter);
+ assert.equal(meta.file,post);
+ selectTab(meta,game);
+ assert.equal(meta.cameraSystem,'gameplay');
+ assert.deepEqual(meta.tabs.filter(tab=>tab.pinned).map(tab=>tab.path),[post,game]);
+});
+
+test('camera branches reuse the entry tab and preserve the selected rig category',()=>{
+ const meta={kind:'main',cameraSystem:'gameplay',tabs:[]};
+ const entry='Assets/GameplayCameraSystem/Framework.camera',rig='Assets/GameplayCameraSystem/Dash.rig';
+ openTab(meta,{path:entry,pinned:true,section:''});
+ openTab(meta,{path:entry,section:'Rigs'});
+ openTab(meta,{path:rig,rig:true,processor:'Ranges'});
+ openTab(meta,{path:entry,section:''});
+ assert.equal(meta.tabs[0].section,'');
+ selectTab(meta,rig);
+ assert.equal(meta.processor,'Ranges');
+ openTab(meta,{path:rig,rig:true,processor:''});
+ assert.equal(meta.tabs[1].section,'');
+ assert.equal(meta.tabs.length,2);
 });

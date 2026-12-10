@@ -1,4 +1,8 @@
 import {useLayoutEffect,useRef,useState} from 'react';
+import {canMountMapping,imcMappingDirectory} from '../electron/input-paths.mjs';
+import {useEditorApi} from './EditorApi';
+import {flushDocumentEdits} from './documentEdits.mjs';
+import {flushRangeEdits} from './rangeDrafts';
 import AssetPicker from './AssetPicker';
 import AssetSlot from './AssetSlot';
 import CheckboxInput from './CheckboxInput';
@@ -11,8 +15,19 @@ import NumericInput from './NumericInput';
 import {assetReference,documentId} from './assetPaths.mjs';
 import {t} from './i18n';
 
-export default function InputMountTable({assetType,value,assets,onNavigate,onField,onLinkedField,onDuplicateMapping,onLocate,inputCatalog,inputLive}:any){
+export default function InputMountTable({path,assetType,value,assets,onNavigate,onField,onLinkedField,onDuplicateMapping,onLocate,inputCatalog,inputLive}:any){
  const root=assetType==='InputSystem', field=root?'IMCs':'Mappings', type=root?'IMC':'Mapping';
+ const api=useEditorApi();
+ const [importError,setImportError]=useState('');
+ async function importMapping(){
+  try{
+   setImportError('');
+   await flushRangeEdits(path);
+   await flushDocumentEdits(path);
+   const result=await api.mutate({kind:'import-mapping',type:'Mapping',mappingMount:{ownerPath:path}});
+   if(result.path)setPicker(false);
+  }catch(error){setImportError(error.message);}
+ }
  const map=value[field], entries=Object.entries(map), byId=new Map<string,any>(assets.map(a=>[a.documentId,a]));
  const [picker,setPicker]=useState(false),[copying,setCopying]=useState(false);
  const [rename,setRename]=useState<{name:string,text:string}|null>(null);
@@ -32,7 +47,7 @@ export default function InputMountTable({assetType,value,assets,onNavigate,onFie
   lastOrder.current=next;
  });
  const used=new Set(assets.filter(a=>a.type===assetType).flatMap(a=>Object.values(a.data?.[field]||{}).map(documentId)));
- const available=assets.filter(a=>a.type===type&&!used.has(a.documentId));
+ const available=assets.filter(a=>a.type===type&&!used.has(a.documentId)&&(root||canMountMapping(path,a.path)));
  const update=(items:any[])=>onField([field],Object.fromEntries(items),map);
  const remove=(name:string)=>update(entries.filter(([key])=>key!==name));
  const duplicate=async(name:string,sourcePath:string)=>{
@@ -59,13 +74,15 @@ export default function InputMountTable({assetType,value,assets,onNavigate,onFie
    {edit('primary','编辑主序列')}
   </div>;
  };
- return <section className="input-grid" ref={table}><div className="input-grid-heading"><h3>{t(root?'输入上下文':'映射通道')}</h3>{!inputLive&&<button disabled={copying} onClick={()=>setPicker(true)}>{t(root?'＋ 挂载上下文':'＋ 挂载映射')}</button>}</div>
+ return <section className="input-grid" data-detail-section={t(root?'已挂载的输入上下文':'映射通道')} ref={table}><div className="input-grid-heading"><h3>{t(root?'输入上下文':'映射通道')}</h3>{!inputLive&&<button disabled={copying} onClick={()=>setPicker(true)}>{t(root?'＋ 挂载上下文':'＋ 挂载映射')}</button>}</div>
   <div className="range-table-scroll"><FixedTable columns={root?[228,128,145]:[200,335,228,128,inputLive?60:96]} className={'range-table input-mount-table '+(root?'context-table':'channel-table')}>
    <thead><tr>{root?<><th>{t('IMC 资产')}</th><th aria-sort="descending">{t('优先级')} ↓</th><th>{t('清除时保持激活')}</th></>:
     ['映射资产','按键绑定','描述','优先级','操作'].map(label=><th key={label}>{t(label)}</th>)}</tr></thead>
    <tbody>{rows.map(({name,ref,asset})=>{
     const base=asset?.path.split('/').pop().replace(/\.[^.]+$/,'');
     const mount=<AssetSlot compact hideExtension type={type} label={'Rows.'+name} value={ref} assets={assets} choices={asset?[asset,...available]:available}
+     mappingMount={root?undefined:{ownerPath:path,alias:name,expectedId:documentId(ref)}}
+     referenceWarning={root?undefined:!asset?t('找不到映射资产')+' · '+documentId(ref):!canMountMapping(path,asset.path)?t('映射目录不匹配')+' · '+imcMappingDirectory(path):undefined}
      subtitle={name!==base?t('挂载名')+' · '+name:undefined} onNavigate={onNavigate}
      {...!inputLive&&{onRename:()=>setRename({name,text:name}),onRemove:()=>remove(name),
        onChange:(next:any)=>update(entries.map(([k,v])=>[k,k===name?next:v]))}}/>;
@@ -83,11 +100,11 @@ export default function InputMountTable({assetType,value,assets,onNavigate,onFie
      </div></td>}</tr>;
    })}</tbody>
   </FixedTable></div>
-  {picker&&<AssetPicker type={type} choices={available} onClose={()=>setPicker(false)} onChoose={async(file:string)=>{
+  {picker&&<AssetPicker type={type} mountedPaths={rows.map(row=>row.asset?.path)} mount={root?undefined:{ownerPath:path}} choices={available} onClose={()=>setPicker(false)} onChoose={async(file:string)=>{
    const base=file.split('/').pop()!.replace(/\.[^.]+$/,'').replaceAll('.','_');let name=base;
    for(let n=2;Object.hasOwn(map,name);n++)name=base+'_'+n;
    if(await update([...entries,[name,assetReference(file,assets)]])!==undefined)setPicker(false);
-  }}/>}
+  }}>{!root&&<><button onClick={importMapping}>{t('挂载未登记的映射文件…')}</button>{importError&&<p role="alert">{importError}</p>}</>}</AssetPicker>}
   {rename&&<FieldDialog label={t('重命名挂载')} error={renameError&&t(renameError)} onCancel={()=>setRename(null)} onConfirm={async()=>{
    if(!renameError&&await update(entries.map(([k,v])=>[k===rename.name?rename.text:k,v]))!==undefined)setRename(null);
   }}><input aria-label={t('挂载名')} value={rename.text} onChange={e=>setRename({...rename,text:e.target.value})}/></FieldDialog>}

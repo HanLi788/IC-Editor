@@ -19,18 +19,10 @@ export const rigGroups=[
   ['Processors.Occlusion','遮挡'],
   ['Processors.Effects','效果'],['Processors.Smooth','平滑'],['ValueAssets','目标值'],
 ];
-const postGroups=[
- ['Processors.VirtualInput','环境输入'],['Processors.Filter','滤镜'],['Processors.Effects','效果'],
-];
 export function buildRigTree(assets,rigPath,maxNodes=1200){
   return buildReferenceTree(assets,rigPath,rigGroups,maxNodes);
 }
-export function buildPostTree(assets,path,maxNodes=1200){
-  const processors=assets.find(asset=>key(asset.path)===key(path))?.data?.Processors;
-  const groups=processors?.VirtualInput?postGroups:postGroups.slice(1);
-  return buildReferenceTree(assets,path,groups,maxNodes,true);
-}
-function buildReferenceTree(assets,rootPath,groups,maxNodes,showEmptyGroups=false){
+function buildReferenceTree(assets,rootPath,groups,maxNodes){
   const index=assetIndex(assets),nodes=new Map();let remaining=maxNodes;
   const visit=(path,id,ancestors,parent,edge='')=>{
     const asset=index.get(key(path)),canonical=asset?.path||path;
@@ -47,7 +39,7 @@ function buildReferenceTree(assets,rootPath,groups,maxNodes,showEmptyGroups=fals
       }
     };
     if(id==='root'){
-      const byGroup=new Map(showEmptyGroups?groups.map(([name,label])=>[name,{label,refs:[]}]):[]);
+      const byGroup=new Map();
       for(const ref of asset.refs||[]){const group=groups.find(([prefix])=>ref.field.startsWith(prefix+'.'))||['Other','其他引用'];if(!byGroup.has(group[0]))byGroup.set(group[0],{label:group[1],refs:[]});byGroup.get(group[0]).refs.push(ref);}
       for(const [groupKey,group] of byGroup){const child={id:'group:'+groupKey,kind:'group',label:group.label,parent:id,path:'',children:[]};nodes.set(child.id,child);append(child,group.refs);node.children.push(child);}
       node.children.sort((a,b)=>{const rank=n=>{const i=groups.findIndex(([k])=>n.id==='group:'+k);return i<0?99:i;};return rank(a)-rank(b);});

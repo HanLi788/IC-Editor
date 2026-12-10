@@ -3,6 +3,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {InputCatalog,inputIssues}=require('./input-catalog.cjs');
 const {EffectCatalog}=require('./effect-catalog.cjs');
+const {standardAsset,rigDocuments,creationPath}=require('./create-asset.cjs');
+const {ownsEffect,effectPathOf,effectForRig,ownerOfEffect}=require('./rig-effect.cjs');
 const {generated,writable}=require('./postprocessing.cjs');
 const {ValidationWorker}=require('./validation-worker.cjs');
 const {buildView}=require('./project-view.cjs');
@@ -203,7 +205,9 @@ class Project {
   mutate(request){return this.serial(async()=>{const result=await this.mutateCandidate(request);await this.snapshot();return result;});}
   async mutateCandidate(request){
     const snap=await this.snapshot();
-    if(request.sourcePath)writable(request.sourcePath);if(request.path)writable(request.path);
+    const creating=request.kind==='create-asset'||request.kind==='create-curve';
+    if(creating && request.directory!==undefined)request={...request,path:await creationPath(this,request.directory,request.type,request.name)};
+    if(!creating&&request.sourcePath)writable(request.sourcePath);if(request.path)writable(request.path);
     if(request.snapshotRevision!==snap.snapshotRevision)throw Error('资产文件已变化，请刷新后重试');
     if(request.kind==='create-directory') {
       const relative=cleanRelative(request.path);
@@ -214,63 +218,87 @@ class Project {
       try {await fs.mkdir(destination);} catch(e) {if(e.code==='EEXIST')throw Error('同名文件或文件夹已存在');throw e;}
       return {directory:relative};
     }
-    const entries=[];
-    const source=snap.assets.find(a=>a.path===request.sourcePath);
+    const entries=[],moves={},copies={};
+    const source=!creating&&snap.assets.find(a=>a.path===request.sourcePath);
+    if(source?.type==='PostEffect'||request.type==='PostEffect')throw Error('后处理系统使用固定的效果资产，请从后处理入口编辑');
+    const noneFilterId=snap.effectCatalog?.noneFilterId;
+    if(noneFilterId&&source?.documentId===noneFilterId&&['move','delete'].includes(request.kind))
+      throw Error('None.filter 是后处理系统的固定滤镜');
     if(['copy','move','delete'].includes(request.kind)&&!source)return require('./workspace-files.cjs').mutateFiles(this,request,snap,{cleanRelative,extensions,references,encode});
+    if(source?.type==='Effect'&&['copy','move','delete'].includes(request.kind)&&ownerOfEffect(source,snap))
+      throw Error('请通过所属装置复制、移动或删除专属效果资产');
+    const manifest=require('./manifest.cjs');
+    const {documentReference}=require('./asset-protocol.cjs');
+    const newPaths=new Set();
+    const reserve=async file=>{
+      if(await fs.stat(await this.resolve(file,true)).catch(error=>{if(error.code==='ENOENT')return null;throw error;}))
+        throw Error('目标文件已存在：'+file);
+      newPaths.add(file);
+    };
     let destination;
-    if(['copy','create-curve','create-asset'].includes(request.kind)) {
-      const creating=request.kind==='create-curve',type=creating?'Curve':source?.type||request.type;
-      const builtInPost=request.kind==='create-asset'&&!source&&['MapInput','AreaInput','BoolEffect'].includes(type);
-      if(!creating&&!source?.data&&!builtInPost)throw Error('请选择有效模板资产');
-      if(request.kind==='create-asset'&&source&&source.type!==request.type)throw Error('模板类型不匹配');
-      if(creating&&!['Bezier','CubicHermiteSpline'].includes(request.parentType))throw Error('不支持的曲线父类型');
+    if(creating || request.kind==='copy') {
+      const type=creating?(request.kind==='create-curve'?'Curve':request.type):source.type;
       destination=cleanRelative(request.path);
-      if(path.extname(destination)!==extensions[type])throw Error('新资产必须保留类型后缀');
-      if(await fs.stat(await this.resolve(destination,true)).catch(()=>null))throw Error('目标文件已存在');
-      const data=creating?{SchemaVersion:1,ParentType:request.parentType,...(request.parentType==='Bezier'?{P1:{X:0,Y:0},P2:{X:1/3,Y:1/3},P3:{X:2/3,Y:2/3},P4:{X:1,Y:1}}:{Points:[{X:0,Y:0,Tangent:0},{X:1,Y:1,Tangent:0}]})}:builtInPost?{SchemaVersion:1,Name:'NewEffect',Description:'',Reachability:'Always',BlendIn:{Duration:.2,Curve:'Shared/CurveAssets/Bezier/EaseInOut.curve'},BlendOut:{Duration:.2,Curve:'Shared/CurveAssets/Bezier/EaseInOut.curve'},Outputs:{}}:structuredClone(source.data);
-      if(builtInPost&&type==='MapInput')Object.assign(data,{MapId:1,AreaInputs:[],Priority:0});
-      if(builtInPost&&type==='AreaInput')Object.assign(data,{AreaId:1,Priority:0});
-      if(builtInPost){const curve=snap.assets.find(a=>a.type==='Curve'&&a.documentId==='Shared/CurveAssets/Bezier/EaseInOut.curve')||snap.assets.find(a=>a.type==='Curve');if(!curve)throw Error('创建后处理资产需要共享曲线');for(const blend of [data.BlendIn,data.BlendOut])blend.Curve=require('./asset-protocol.cjs').documentReference(curve.documentId);}
-      if(request.kind==='create-asset'&&type==='Value')data.bEnabled=true;
-      if(request.kind==='create-asset'&&type==='Effect'){
-        for(const axis of ['X','Y','Z']){
-          const mapping=data.Outputs?.['AnchorLocOffset.'+axis];
-          if(mapping && mapping.Reference===undefined)mapping.Reference='World';
-        }
+      if(path.extname(destination)!==extensions[type]||typeOf(destination)!==type)throw Error('新资产必须保留类型后缀及所属系统');
+      const name=path.posix.basename(destination,path.posix.extname(destination));
+      const options=request.options||{parentType:request.parentType};
+      const files=creating && type==='Rig'?rigDocuments(destination,name,snap,options):new Map([
+        [destination,creating?standardAsset(type,name,snap,options):structuredClone(source.data)]
+      ]);
+      if(!creating && ownsEffect(source)){
+        const target=effectPathOf(destination),effect=structuredClone(effectForRig(source,snap).data);
+        effect.Name=name;
+        files.get(destination).Processors.Effects=[documentReference(manifest.newIdentity(target))];
+        files.set(target,effect);
       }
-      if(request.kind==='create-asset'&&Object.hasOwn(data,'Name'))data.Name=path.posix.basename(destination,path.posix.extname(destination));
-      entries.push([destination,encode(data)]);
+      for(const [file,data] of files){await reserve(file);entries.push([file,encode(data)]);}
     } else if(request.kind==='move'||request.kind==='delete') {
       if(!source)throw Error('资产不存在');
       const doc=await this.read(source.path);if(request.sourceRevision!==doc.revision)throw Error('源文件已变化，请刷新后重试');
       const users=snap.assets.filter(a=>a.path!==source.path&&a.refs.some(r=>r.path.toLowerCase()===source.path.toLowerCase()));
       if(request.kind==='delete') {
-        const dependents=users.filter(a=>a.refs.some(ref=>ref.path.toLowerCase()===source.path.toLowerCase()&&!require('./manifest.cjs').isRegistration(a,ref)));
+        const dependents=users.filter(a=>a.refs.some(ref=>ref.path.toLowerCase()===source.path.toLowerCase()&&!manifest.isRegistration(a,ref)));
         if(dependents.length)throw Error('资产仍被引用：'+dependents.map(a=>a.path).join('、'));
       } else {
         destination=cleanRelative(request.path);
-        if(path.extname(destination)!==extensions[source.type])throw Error('目标必须保留类型后缀');
-        if(await fs.stat(await this.resolve(destination,true)).catch(()=>null))throw Error('目标已存在');
+        if(path.extname(destination)!==extensions[source.type]||typeOf(destination)!==source.type)throw Error('目标必须保留类型后缀及所属系统');
+        await reserve(destination);
         // A filesystem move keeps the document identity and all source references stable.
         entries.push([destination,doc.text]);
       }
+      if(ownsEffect(source)){
+        const effect=effectForRig(source,snap);
+        if(destination){
+          const target=effectPathOf(destination);
+          if(target!==effect.path){
+            await reserve(target);
+            const data={...effect.data,Name:path.posix.basename(destination,'.rig')};
+            entries.push([target,encode(data)],[effect.path,null]);
+            moves[effect.path]=target;
+          }
+        }else entries.push([effect.path,null]);
+      }
       entries.push([source.path,null]);
     } else throw Error('未知资产操作');
-    if(destination?.endsWith('.rig'))for(const folder of ['PipelineAssets','EffectAssets']) {
+    if(destination?.endsWith('.rig'))for(const folder of (ownsEffect(source)||creating&&snap.effectCatalog.ownedRigEffects)?['PipelineAssets']:['PipelineAssets','EffectAssets']) {
       const rel=path.posix.join(path.posix.dirname(destination),folder,'.gitkeep');
       if(!await fs.stat(await this.resolve(rel,true)).catch(()=>null))entries.push([rel,'']);
     }
-    await require('./manifest.cjs').registerChanges(this,entries,snap,{moves:request.kind==='move'?{[source.path]:destination}:{},copies:request.kind==='copy'||request.kind==='create-asset'&&source?{[source.path]:destination}:{}});
+    if(request.kind==='move')moves[source.path]=destination;
+    if(request.kind==='copy')copies[source.path]=destination;
+    await manifest.registerChanges(this,entries,snap,{moves,copies});
     const check=await this.validate(Object.fromEntries(entries));
     if(check.issues.some(i=>i.severity==='error'))throw Error(check.issues.filter(i=>i.severity==='error').map(i=>i.path+' '+i.message).join('\n'));
 
     await this.assertUnchanged(snap);
-    if(destination&&await fs.stat(await this.resolve(destination,true)).catch(()=>null))throw Error('校验期间目标文件被创建，已取消操作');
+    for(const file of newPaths)await reserve(file);
     const before=[];for(const [rel] of entries)before.push([rel,await this.read(rel).then(d=>d.text).catch(e=>{if(e.code==='ENOENT')return null;throw e;})]);
     const backup=await this.backup(before,request.kind);
     try{for(const [rel,text]of entries){if(text!==null)await this.atomic(rel,text);else await fs.unlink(await this.resolve(rel));}}
     catch(e){for(const [rel,text]of before){if(text!==null)await this.atomic(rel,text);else await fs.unlink(await this.resolve(rel,true)).catch(()=>{});}throw e;}
-    return {path:destination,backup,updated:entries.filter(([rel,text])=>text!==null&&rel!==destination).map(([rel])=>rel)};
+    const tabs=request.kind==='delete'?Object.fromEntries(entries.filter(([,text])=>text===null)):moves;
+    return {path:destination,backup,updated:entries.filter(([rel,text])=>text!==null&&rel!==destination).map(([rel])=>rel),
+      moves:Object.keys(tabs).length?tabs:undefined};
   }
 }
 module.exports={Project,extensions,hash,json,encode,references,cleanRelative};

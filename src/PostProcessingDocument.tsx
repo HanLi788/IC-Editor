@@ -1,132 +1,113 @@
-import {useId,useMemo,useState,type CSSProperties} from 'react';
+import {useId,useState} from 'react';
+import {DetailSection} from './AssetDetailLayout';
 import Fields from './Fields';
+import AssetPicker from './AssetPicker';
+import CurveAssetField from './CurveAssetField';
 import CheckboxInput from './CheckboxInput';
-import Icon,{assetIcons,IconButton} from './Icon';
-import {distinguishingDirectory,documentId} from './assetPaths.mjs';
+import {IconButton} from './Icon';
+import {assetFile,assetReference,distinguishingDirectory,documentId} from './assetPaths.mjs';
+import {filterCurveChoices,filterParameters} from './postFilter.mjs';
 import {t} from './i18n';
 import {filename,type Asset} from './types';
-import {buildPostTree,layoutRigTree} from './rigGraph.mjs';
-import {flushRangeEdits} from './rangeDrafts';
-import {flushDocumentEdits} from './documentEdits.mjs';
-import './postProcessingGraph.css';
+import './postProcessing.css';
 
-const stageIcons:Record<string,string>={
- 'group:Processors.VirtualInput':'input',
- 'group:Processors.Filter':'outputs',
- 'group:Processors.Effects':'effect',
-};
-const graphSize={showGroups:true,width:204,height:32,step:264,gap:6,padding:20,top:20};
-const issues:Record<string,string>={missing:'引用不存在',cycle:'循环引用',limit:'更多引用'};
-const filterRelations:Record<string,string>={
- 'Processors.Filter.CurrentAssetKey':'当前滤镜',
- 'Processors.Filter.Blend.Curve':'混合曲线',
-};
-
-function PostGraph({path,assets,onNavigate,hidden}:{
- path:string;assets:Asset[];onNavigate:(path:string)=>void;hidden:boolean;
-}){
- const layout=useMemo(()=>{
-  const tree=buildPostTree(assets,path);
-  return layoutRigTree(tree,new Set(tree.nodes.keys()),graphSize);
- },[assets,path]);
-
- return <div className="post-reference-graph" hidden={hidden} role="region" aria-label={t('后处理关系图')} tabIndex={0}>
-  <div className="post-reference-board" style={{width:layout.width,height:layout.height}}>
-   <svg className="post-reference-wires" width={layout.width} height={layout.height} aria-hidden="true">
-    {layout.links.map(({from,to})=>{
-     const x=from.x+from.width,y=from.y+from.height/2,end=to.y+to.height/2,mid=(x+to.x)/2;
-     return <path key={to.node.id} d={`M ${x} ${y} C ${mid} ${y}, ${mid} ${end}, ${to.x} ${end}`}/>;
-    })}
-   </svg>
-   {layout.nodes.map(({node,x,y,width,height})=>{
-    const style:CSSProperties={left:x,top:y,width,height};
-    if(node.kind==='group')return <div key={node.id} className="post-reference-node post-reference-stage" data-post-stage={node.id.split('.').at(-1)} style={style}>
-     <Icon name={stageIcons[node.id]||'link'}/><span>{t(node.label)}</span>{!node.children.length&&<small>{t('未挂载')}</small>}
-    </div>;
-    if(node.id==='root')return <div key={node.id} className="post-reference-node post-reference-root" data-asset-type="PostProcessing" style={style}>
-     <Icon name="outputs"/><span>{t('后处理入口')}</span>
-    </div>;
-    const label=node.path?filename(node.path):t(issues[node.issue]);
-    if(!node.asset)return <div key={node.id} className="post-reference-node post-reference-issue" title={node.path} style={style}>
-     <Icon name="warning"/><span>{label}</span>{node.path&&<small>{t(issues[node.issue])}</small>}
-    </div>;
-    const note=issues[node.issue]||filterRelations[node.edge];
-    return <button key={node.id} type="button" className="post-reference-node post-reference-asset" style={style} title={node.path}
-     data-asset-type={node.asset.type} data-post-node={node.path}
-     onDoubleClick={()=>onNavigate(node.path)} onClick={event=>{if(event.detail===0)onNavigate(node.path);}}>
-     <Icon name={assetIcons[node.asset.type]||'file'}/><span>{label}</span>{note&&<small>{t(note)}</small>}
-    </button>;
-   })}
-  </div>
- </div>;
+function AssetName({path,label,directory,onNavigate}:{path:string;label:string;directory?:string;onNavigate:(path:string)=>void}){
+ return <button type="button" className="post-asset-name" title={path}
+  onClick={event=>{if(event.detail===0)onNavigate(path);}} onDoubleClick={()=>onNavigate(path)}>
+  <span>{label}</span>{directory&&<small>{directory}</small>}
+ </button>;
 }
 
-export default function PostProcessingDocument(props:any){
- const [editing,setEditing]=useState(false);
- const filterLabel=useId();
- const {bEnabled,...fields}=props.value;
- const showEnabled=bEnabled!==undefined||!fields.Processors?.VirtualInput;
- const filter=fields.Processors?.Filter;
+export default function PostProcessingDocument({value,assets,onField,onTransform,onNavigate,onLinkedField,noneFilterId}:any){
+ const [adding,setAdding]=useState(false),filterGroup=useId();
+ const filter=value.Processors?.Filter;
  const mounts=Array.isArray(filter?.Assets)?filter.Assets:[];
- const availableFilters=(props.assets as Asset[]).filter(asset=>asset.type==='Filter'&&asset.documentId&&
-  mounts.some((mount:any)=>documentId(mount?.Asset)===asset.documentId));
- const selectedId=filter?.CurrentAssetKey===undefined?'':documentId(filter.CurrentAssetKey)||'#invalid';
- const selected=availableFilters.find(asset=>asset.documentId===selectedId);
- function changeFilter(id:string){
-  return props.onTransform((current:any)=>{
-   const settings=current?.Processors?.Filter;
-   if(!Array.isArray(settings?.Assets))throw Error(t('滤镜挂载已变化，请重试。'));
-   const mount=id?settings.Assets.find((item:any)=>documentId(item?.Asset)===id):undefined;
-   if(id&&!mount)throw Error(t('滤镜挂载已变化，请重试。'));
-   const next={...settings};
-   if(mount)next.CurrentAssetKey=mount.Asset;
-   else delete next.CurrentAssetKey;
-   return {...current,Processors:{...current.Processors,Filter:next}};
+ const findNone=(list:any[])=>noneFilterId?list.find(mount=>documentId(mount.Asset)===noneFilterId):undefined;
+ const noneMount=findNone(mounts);
+ const rows=noneMount?[noneMount,...mounts.filter((mount:any)=>mount!==noneMount)]:mounts;
+ const filters=(assets as Asset[]).filter(asset=>asset.type==='Filter'&&asset.documentId);
+ const curves=filterCurveChoices(assets);
+ const byId=new Map(filters.map(asset=>[asset.documentId,asset]));
+ const selected=documentId(filter?.CurrentAssetKey)??(noneMount?noneFilterId:'');
+ const mountedIds=new Set(mounts.map((mount:any)=>documentId(mount.Asset)));
+ const candidates=filters.filter(asset=>!mountedIds.has(asset.documentId));
+ const enabled=value.bEnabled;
+ const noFilter=t('无滤镜');
+
+ const editFilter=(update:(settings:any)=>void)=>onTransform((current:any)=>{
+  const settings=current.Processors?.Filter;
+  if(!Array.isArray(settings?.Assets))throw Error(t('滤镜挂载已变化，请重试。'));
+  const next={...settings};
+  update(next);
+  return {...current,Processors:{...current.Processors,Filter:next}};
+ });
+ const changeSelection=(settings:any,mount:any)=>{
+  if(mount)settings.CurrentAssetKey=mount.Asset;
+  else delete settings.CurrentAssetKey;
+  delete settings.WeightOverride;
+ };
+ const select=(id:string)=>editFilter(settings=>{
+  const mount=id?settings.Assets.find((item:any)=>documentId(item.Asset)===id):undefined;
+  if(id&&!mount)throw Error(t('滤镜挂载已变化，请重试。'));
+  changeSelection(settings,mount);
+ });
+ const unmount=(id:string)=>editFilter(settings=>{
+  if(noneFilterId&&id===noneFilterId)return;
+  settings.Assets=settings.Assets.filter((mount:any)=>documentId(mount.Asset)!==id);
+  if(documentId(settings.CurrentAssetKey)===id)changeSelection(settings,findNone(settings.Assets));
+ });
+ const mount=(file:string)=>{
+  const ref=assetReference(file,assets);
+  setAdding(false);
+  void editFilter(settings=>{
+   if(!settings.Assets.some((item:any)=>documentId(item.Asset)===documentId(ref)))settings.Assets=[...settings.Assets,{Asset:ref}];
   });
- }
- function changeEnabled(value:boolean){
-  if(bEnabled!==undefined)return props.onField(['bEnabled'],value,bEnabled);
-  return props.onTransform((current:any)=>{
-   if(current.bEnabled!==undefined&&current.bEnabled!==value)throw Error(t('该字段已被其他窗口修改，请重试'));
-   return {...current,bEnabled:value};
-  });
- }
- async function switchView(next:boolean){
-  if(next===editing)return;
-  try{
-   await flushRangeEdits(props.path);
-   await flushDocumentEdits(props.path);
-   setEditing(next);
-  }catch(error){props.report(error);}
- }
- return <div className="rig-document">
-  <div className="rig-mode-toolbar post-mode-toolbar">
-   {Array.isArray(filter?.Assets)&&<div className="post-filter-control">
-    <label htmlFor={filterLabel}>{t('当前滤镜')}</label>
-    <select id={filterLabel} value={selectedId} onChange={event=>void changeFilter(event.target.value)}>
-     <option value="">{t('关闭滤镜')}</option>
-     {selectedId&&!selected&&<option value={selectedId} disabled>{t('当前滤镜不可用')}</option>}
-     {availableFilters.map(asset=>{
-      const directory=distinguishingDirectory(asset.path,availableFilters);
-      return <option key={asset.documentId} value={asset.documentId} title={asset.path}>
-       {filename(asset.path).replace(/\.filter$/,'')}{directory?' · '+directory:''}
-      </option>;
-     })}
-    </select>
-    <IconButton icon="open" label={t('打开当前滤镜')} disabled={!selected} onClick={()=>{if(selected)props.onNavigate(selected.path);}}/>
-   </div>}
-   <div className="rig-mode-switch" role="group" aria-label={t('后处理视图')}>
-    <button type="button" aria-pressed={!editing} onClick={()=>void switchView(false)}>{t('关系图')}</button>
-    <button type="button" aria-pressed={editing} onClick={()=>void switchView(true)}>{t('完整编辑')}</button>
-   </div>
-  </div>
-  <PostGraph path={props.path} assets={props.assets} onNavigate={props.onNavigate} hidden={editing}/>
-  {editing&&<div className="asset-form-scroll"><div className="asset-form">
-   {showEnabled&&<div className="fields depth-0"><div className="field">
-    <label htmlFor="post-processing-enabled">{t('启用后处理系统')}</label>
-    <div className="field-control"><CheckboxInput id="post-processing-enabled" value={bEnabled!==false} onValueChange={changeEnabled}/></div>
-   </div></div>}
-   <Fields {...props} value={fields} assetType="PostProcessing" path="" parts={[]}/>
+ };
+ const changeEnabled=(next:boolean)=>enabled===undefined?
+  onTransform((current:any)=>{
+   if(current.bEnabled!==undefined&&current.bEnabled!==next)throw Error(t('该字段已被其他窗口修改，请重试'));
+   return {...current,bEnabled:next};
+  }):onField(['bEnabled'],next,enabled);
+
+ return <div className="post-workbench-form">
+  {(enabled!==undefined||!value.Processors?.VirtualInput)&&<div className="fields depth-0" data-detail-section={t('系统设置')}><div className="field">
+   <label htmlFor={filterGroup+'-enabled'}>{t('启用后处理系统')}</label>
+   <div className="field-control"><CheckboxInput id={filterGroup+'-enabled'} value={enabled!==false} onValueChange={changeEnabled}/></div>
   </div></div>}
+  {value.Processors?.VirtualInput&&<DetailSection title="环境输入"><Fields value={value.Processors.VirtualInput} path="Processors.VirtualInput" parts={['Processors','VirtualInput']} assetType="PostProcessing" assets={assets} onNavigate={onNavigate} onField={onField} onTransform={onTransform}/></DetailSection>}
+  <div className="post-workbench-grid">
+   <section data-detail-section={t('滤镜挂载')} className="post-mount-section" aria-labelledby={filterGroup}>
+    <div className="post-mount-heading"><h3 id={filterGroup}>{t('滤镜资产')}</h3>
+     <IconButton type="button" icon="plus" label={t('挂载滤镜')} disabled={!Array.isArray(filter?.Assets)} onClick={()=>setAdding(true)}/></div>
+    <div className="post-mount-scroll"><table className="post-mount-table post-filter-table" aria-labelledby={filterGroup}>
+     <colgroup><col className="post-radio-col"/><col/><col className="post-duration-col"/><col className="post-curve-col"/><col className="post-weight-col"/><col className="post-action-col"/></colgroup>
+     <thead><tr><th scope="col" aria-label={t('当前滤镜')}/><th scope="col">{t('资产')}</th><th scope="col">{t('过渡时长（秒）')}</th>
+      <th scope="col">{t('过渡曲线')}</th><th scope="col">{t('默认混合权重')}</th><th scope="col" aria-label={t('操作')}/></tr></thead>
+     <tbody>
+      {!noneMount&&<tr data-selected={!selected}>
+       <td><input type="radio" id={filterGroup+'-none'} name={filterGroup} value="" checked={!selected} onChange={()=>void select('')}/></td>
+       <th scope="row" colSpan={5}><label className="post-no-filter" htmlFor={filterGroup+'-none'}>{noFilter}</label></th>
+      </tr>}
+      {rows.map(({Asset}:any)=>{
+       const id=documentId(Asset),asset=byId.get(id),label=filename(asset?.path||assetFile(Asset,assets)||t('引用不存在'));
+       const fixed=!!noneFilterId&&id===noneFilterId;
+       const {Duration,Curve,Weight}=filterParameters(asset?.data,filter);
+       const curve=assetFile(Curve,assets);
+       return <tr key={id||label} data-selected={selected===id}>
+        <td><input type="radio" aria-label={label} name={filterGroup} value={id} checked={selected===id} disabled={!asset} onChange={()=>void select(id)}/></td>
+        <th scope="row">{asset?<AssetName label={label} path={asset.path} directory={distinguishingDirectory(asset.path,filters)} onNavigate={onNavigate}/>:<span className="post-missing-filter">{label}</span>}</th>
+        <td>{Duration}</td><td className="post-mount-curve">
+         <CurveAssetField label={t('过渡曲线')+' · '+label} value={curve} choices={curves} assets={assets} onNavigate={onNavigate}
+          onChoose={onLinkedField&&asset?.data?.Blend&&Object.hasOwn(asset.data.Blend,'Curve')?
+           path=>onLinkedField(asset.path,['Blend','Curve'],assetReference(path,assets),asset.data.Blend.Curve):undefined}/>
+        </td><td>{fixed?1:Weight}</td>
+        <td>{!fixed&&<IconButton type="button" icon="trash" label={t('移除挂载')+' · '+label} onClick={()=>void unmount(id)}/>}</td>
+       </tr>;
+      })}
+     </tbody>
+    </table></div>
+   </section>
+  </div>
+  {adding&&<AssetPicker type="Filter" mountedPaths={filters.filter(a=>mountedIds.has(a.documentId)).map(a=>a.path)} choices={candidates} onChoose={mount} onClose={()=>setAdding(false)}/>}
  </div>;
 }

@@ -57,8 +57,8 @@ function EventPicker({phase, value, paths, occupied, unsupported, onChange}:{
   </div>;
 }
 
-export default function AssetEvents({events={},paths,rigSpace,onTransform}:{
-  events?:Events; paths:string[]; rigSpace?:string; onTransform:(update:(asset:EventAsset)=>EventAsset)=>void;
+export default function AssetEvents({events={},paths,rigSpace,onTransform,phaseFilter}:{
+  events?:Events; paths:string[]; rigSpace?:string; phaseFilter?:string; onTransform:(update:(asset:EventAsset)=>EventAsset)=>void;
 }) {
   const phases:Phase[]=['Enter','Exit'];
   const canChange=rigSpace!=='Idle' && rigSpace!=='Roam';
@@ -73,8 +73,8 @@ export default function AssetEvents({events={},paths,rigSpace,onTransform}:{
       return result;
     });
   }
-  return <fieldset className="asset-events"><legend>{t('事件绑定')}</legend>
-    {phases.map(phase=><EventPicker key={phase} phase={phase} value={events?.[phase]??''} paths={paths}
+  return <fieldset className="asset-events" data-detail-section={t('事件绑定')}><legend>{t('事件绑定')}</legend>
+    {phases.filter(phase=>!phaseFilter||phaseFilter===phase).map(phase=><EventPicker key={phase} phase={phase} value={events?.[phase]??''} paths={paths}
       occupied={new Set(Object.entries(events??{}).filter(([key])=>key!==phase).map(([,path])=>path))}
       unsupported={phase==='Change' && !canChange} onChange={value=>update(phase,value)}/>)}
     {needsPair && <small role="status">{t('请同时选择进入和退出事件')}</small>}

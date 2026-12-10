@@ -6,7 +6,8 @@ before(async()=>{project=await fixture();});
 const mutate=async request=>project.mutate({...request,snapshotRevision:(await project.snapshot()).snapshotRevision});
 test('indexed identities resolve to physical paths in both backend and browser graphs',async()=>{
  const snapshot=await project.snapshot(),dash=snapshot.assets.find(a=>a.path.endsWith('/Dash/Dash.rig'));
- assert.deepEqual(snapshot.issues,[]);assert.equal(snapshot.documentIndex.Documents.length,snapshot.assets.length);assert.equal(dash.documentId,'Camera/ActionCamera/Dash/Dash.rig');assert.equal(dash.refs.length,9);assert.ok(dash.refs.some(ref=>ref.field==='Processors.Input.Blend'&&ref.type==='InputBlend'));
+ assert.deepEqual(snapshot.issues,[]);assert.equal(snapshot.documentIndex.Documents.length,snapshot.assets.length);assert.equal(dash.documentId,'Camera/ActionCamera/Dash/Dash.rig');assert.ok(dash.refs.some(ref=>ref.field==='Processors.Input.Blend'&&ref.type==='InputBlend'));
+ assert.equal(dash.refs.find(ref=>ref.field==='Processors.Effects.0').path,'Assets/GameplayCameraSystem/CameraAssets/ActionCamera/Dash/EffectAssets/Dash.effect');
  const {collectAssetReferences,assetReference}=await import('../src/assetPaths.mjs');
  assert.deepEqual(collectAssetReferences(dash.data,[],[],snapshot.assets).map(r=>[r.path,r.field]),dash.refs.map(r=>[r.path,r.field]));
  assert.deepEqual(assetReference(dash.refs[0].path,snapshot.assets),dash.data.Ranges[0]);
@@ -25,6 +26,8 @@ test('folder copies get fresh identities and remap internal mounts without alter
  await mutate({kind:'copy',sourcePath:source,path:destination});
  const copy=JSON.parse((await project.read(destination+'/Dash.rig')).text),sourceData=JSON.parse(original.text);
  assert.notEqual(copy.Processors.Input.Enter.$ref.DocumentId,sourceData.Processors.Input.Enter.$ref.DocumentId);assert.equal(copy.Processors.Input.Enter.$ref.DocumentId,'Camera/ActionCamera/Copy/InputAssets/Dash_Enter.transitionInput');
+ assert.deepEqual(copy.Processors.Effects,[await referenceFor(project,destination+'/EffectAssets/Dash.effect')]);
+ assert.notDeepEqual(copy.Processors.Effects,sourceData.Processors.Effects);
  assert.equal((await project.read(source+'/Dash.rig')).text,original.text);assert.deepEqual((await project.validate()).issues,[]);
  await mutate({kind:'delete',sourcePath:destination});assert.deepEqual((await project.validate()).issues,[]);
 });

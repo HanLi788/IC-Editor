@@ -1,4 +1,4 @@
-import {Fragment} from 'react';
+import {Fragment,useEffect,useRef,useState} from 'react';
 import Icon from './Icon';
 import {t} from './i18n';
 import './homeScreen.css';
@@ -10,17 +10,41 @@ type HomeProps = {
   recent: string[];
   disabled: boolean;
   onEnter: (system: HomeSystem) => void;
+  onSplit:(systems:HomeSystem[])=>void;
   onSelect: (root?: string) => void;
 };
 
-const systems = [
+export const systems = [
   {id: 'input', title: '输入系统', icon: 'keyboard-mouse'},
   {id: 'gameplay', title: '玩法相机系统', icon: 'camera-frustum'},
   {id: 'post', title: '后处理系统', icon: 'post-layers'},
   {id: 'debugger', title: '通用调试器', icon: 'debug-wave'},
 ] as const;
 
-export default function HomeScreen({recent, disabled, onEnter, onSelect}: HomeProps) {
+function ModulePicker({onSplit,onClose,disabled}:Pick<HomeProps,'onSplit'|'disabled'>&{onClose:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ const [selected,setSelected]=useState<HomeSystem[]>(()=>{
+  try{const saved=JSON.parse(localStorage.getItem('split-modules')||'null');
+   if(Array.isArray(saved)){const valid=systems.filter(s=>saved.includes(s.id)).map(s=>s.id);if(valid.length>=2)return valid;}
+  }catch{}
+  return ['gameplay','debugger'];
+ });
+ useEffect(()=>{dialog.current?.showModal();},[]);
+ function enter(){
+  const modules=systems.filter(s=>selected.includes(s.id)).map(s=>s.id);
+  localStorage.setItem('split-modules',JSON.stringify(modules));
+  onClose();
+  onSplit(modules);
+ }
+ return <dialog className="modal split-picker" ref={dialog} aria-label={t('选择协作模块')} onCancel={e=>{e.preventDefault();if(!disabled)onClose();}}>
+  <h2>{t('选择协作模块')}</h2><p>{t('选择 2 至 4 个模块')}</p>
+  {systems.map(s=><label key={s.id}><input type="checkbox" disabled={disabled} checked={selected.includes(s.id)}
+   onChange={e=>setSelected(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))}/><Icon name={s.icon}/>{t(s.title)}</label>)}
+  <div className="modal-actions"><button disabled={disabled} onClick={onClose}>{t('取消')}</button><button disabled={disabled||selected.length<2} onClick={enter}>{t('进入协作')}</button></div>
+ </dialog>;
+}
+export default function HomeScreen({recent, disabled, onEnter, onSelect,onSplit}: HomeProps) {
+  const [choosing,setChoosing]=useState(false);
   const workspace = recent[0];
   return <div className="home-layout">
     <section className="home-workspace" aria-labelledby="home-workspace-heading">
@@ -53,5 +77,7 @@ export default function HomeScreen({recent, disabled, onEnter, onSelect}: HomePr
         <Icon name="chevron" className="home-arrow" size={20}/>
       </button>)}
     </nav>
+    <button className="split-launch" disabled={disabled} onClick={()=>setChoosing(true)}>{t('分屏协作')}</button>
+    {choosing&&<ModulePicker onClose={()=>setChoosing(false)} onSplit={onSplit} disabled={disabled}/>}
   </div>;
 }

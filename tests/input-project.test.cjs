@@ -17,6 +17,17 @@ test('input asset copies, mounts, stable moves and validated offline saves', asy
     snapshotRevision:project.current.snapshotRevision,sourceRevision:get(source)?.revision,...extra});
   const save = (file,data) => project.saveMany([{path:file,revision:get(file).revision,text:JSON.stringify(data)}]);
 
+  const folder=type=>path.join(project.root,'Assets',type);
+  const create=(type,directory,options={})=>project.mutate({kind:'create-asset',type,directory,name:'FromScratch',options,snapshotRevision:project.current.snapshotRevision});
+  await assert.rejects(create('Mapping',path.dirname(project.workspaceRoot),{signal:'SpaceBar'}),/当前目录脱离工作区，请重新选择/);
+  await assert.rejects(create('Mapping',folder('IMC'),{signal:'SpaceBar'}),/Assets\/Mapping/);
+  await assert.rejects(create('Mapping',folder('Mapping')),/请选择主按键/);
+  const fresh=await create('Mapping',folder('Mapping'),{signal:'SpaceBar'});
+  assert.equal(get(fresh.path).data.KeyName,'[]+[SpaceBar]');
+  assert.equal(get(fresh.path).data.Description,'FromScratch');
+  assert.equal(get(fresh.path).data.GestureMeta.Tap.bEnabled,false);
+  const context=await create('IMC',folder('IMC'));
+  assert.deepEqual(get(context.path).data.Mappings,{});
   const imc='Assets/IMC/TestContext.imc';
   const original=get('Assets/IMC/CameraFramework.imc');
   await mutate('copy',imc,original.path);
@@ -46,6 +57,43 @@ test('input asset copies, mounts, stable moves and validated offline saves', asy
   const wal=path.join(project.root,'Assets/Editor.wal');
   await fs.appendFile(wal,'\n{}\n{}\n');
   await assert.rejects(save(original.path,original.data),/日志/);
+});
+
+test('mapping ownership follows indexed paths and only explicit mounts load', async t => {
+  const camera=await fixture();
+  camera.close();
+  const project=await InputProject.open(camera.workspaceRoot,camera.storage,camera.runtime);
+  t.after(()=>project.close());
+  const ownerPath='Assets/IMC/Ownership.imc', directory=path.join(project.root,'Assets/Mapping/Ownership');
+  const mutate=request=>project.mutate({...request,snapshotRevision:project.current.snapshotRevision});
+  await mutate({kind:'create-asset',type:'IMC',path:ownerPath});
+  const create={kind:'create-asset',type:'Mapping',directory,name:'LookUp',options:{signal:'SpaceBar'},mappingMount:{ownerPath}};
+  await assert.rejects(mutate({...create,directory:path.dirname(directory)}),/Ownership.imc.*Mapping\/Ownership/);
+  await assert.rejects(fs.stat(directory),{code:'ENOENT'});
+  const {path:created}=await mutate(create);
+  const owner=await project.read(ownerPath), data=JSON.parse(owner.text), ref=data.Mappings.LookUp;
+  const game=async()=>JSON.parse((await require('node:util').promisify(require('node:child_process').execFile)(
+    camera.runtime,['-e',`local s=require('InputSystem.DocumentStore').New({SourceRoot='InputSystem/Assets',bReadOnly=true}); local d=require('DatabaseSystem.Core.Data'); print(d.Encode(d.Object(s.Layout.Ownership.Mappings)))`],
+    {cwd:project.workspaceRoot,windowsHide:true})).stdout);
+  assert.equal((await game()).LookUp,ref.$ref.DocumentId);
+  const foreign='Assets/Mapping/Character/OwnedElsewhere.mapping';
+  await assert.rejects(mutate({kind:'move',sourcePath:created,path:foreign,sourceRevision:(await project.read(created)).revision}),/Ownership.imc.*Mapping\/Character/);
+  await project.saveMany([{...owner,text:JSON.stringify({...data,Mappings:{}})}]);
+  assert.equal((await game()).LookUp,undefined);
+  assert.ok((await fs.stat(path.join(project.root,created))).isFile());
+  const manual=created.replace('LookUp.mapping','Manual.mapping');
+  const originalText=(await project.read(created)).text;
+  await fs.writeFile(path.join(project.root,manual),originalText);
+  assert.equal((await game()).Manual,undefined);
+  await mutate({kind:'import-mapping',type:'Mapping',path:manual,mappingMount:{ownerPath}});
+  assert.equal((await game()).Manual,manual.slice(7));
+  assert.equal((await project.read(manual)).text,originalText);
+  await mutate({kind:'move',sourcePath:created,path:foreign,sourceRevision:(await project.read(created)).revision});
+  const invalid=JSON.stringify({...data,Mappings:{LookUp:ref}});
+  const result=await project.validate({[ownerPath]:invalid});
+  assert.match(result.issues[0].message,/Ownership.imc.*Mapping\/Character\/OwnedElsewhere.mapping/);
+  await fs.writeFile(path.join(project.root,ownerPath),invalid);
+  await assert.rejects(game(),/Ownership.imc.*Mapping\/Character\/OwnedElsewhere.mapping/);
 });
 
 test('duplicating an IMC row uses its source draft and skips occupied names', async t => {

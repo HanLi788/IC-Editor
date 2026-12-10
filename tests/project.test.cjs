@@ -73,28 +73,57 @@ test('reference discovery reads document identities and ignores Params and prose
  const refs=references({Description:'Shared/fake.curve',Source:{Params:['Shared/fake.curve']},Ranges:[documentReference('Camera/a.range')],Enter:documentReference('Camera/a.transitionInput'),ValueAssets:[documentReference('Camera/a.transitionValue')],PerformanceType:{BaseName:'PERFORMANCE_NPC',CodeName:'Shared/fake.curve'},CurrentAssetKey:documentReference('PostProcessingSystem/Filter/A.filter')});
  assert.deepEqual(refs.map(r=>r.type),['Range','TransitionInput','Value','Filter']);assert.ok(refs.every(r=>r.path.startsWith('Assets/')));
 });
-test('creating, copying and moving a rig reserves its pipeline and effect directories',async()=>{
+test('rig asset operations keep one independent effect with its owner',async()=>{
  const template=(await project.getSnapshot()).assets.find(asset=>asset.path.endsWith('/Dash/Dash.rig'));
  const parent='Assets/GameplayCameraSystem/CameraAssets/ActionCamera';
  const created=parent+'/NewScene/NewScene.rig';
  const copied=parent+'/CopyScene/CopyScene.rig';
- const moved=parent+'/MovedScene/CopyScene.rig';
- async function verifyDirectories(file){
+ const moved=parent+'/MovedScene/Renamed.rig';
+ const effectPath=file=>path.posix.join(path.posix.dirname(file),'EffectAssets',path.posix.basename(file,'.rig')+'.effect');
+ async function verifyOwner(file){
   const snapshot=await project.getSnapshot();
   for(const folder of ['PipelineAssets','EffectAssets']){
    assert.ok(snapshot.directories.includes(path.posix.join(path.posix.dirname(file),folder)));
   }
+  const rig=JSON.parse((await project.read(file)).text);
+  assert.equal(rig.SchemaVersion,2);
+  const ref=await referenceFor(project,effectPath(file));
+  assert.deepEqual(rig.Processors.Effects,[ref]);
+  return ref;
  }
- await mutate({kind:'create-asset',type:'Rig',sourcePath:template.path,path:created});
- await verifyDirectories(created);
+ await mutate({kind:'create-asset',type:'Rig',options:{pipelineId:template.data.Pipelines[0].$ref.DocumentId},path:created});
+ const clean=JSON.parse((await project.read(created)).text);
+ assert.equal(clean.Events,undefined);assert.deepEqual(clean.Processors.Input.Assets,[]);
+ assert.notDeepEqual(clean.Processors.Input.Blend,template.data.Processors.Input.Blend);
+ const originalRef=await verifyOwner(created);
+ assert.notDeepEqual(originalRef,template.data.Processors.Effects[0]);
+ const original=await project.read(effectPath(created)),effect=JSON.parse(original.text);
+ assert.deepEqual(effect.Outputs,{});
+ effect.Outputs.FOV={Type:'Scalar',bWrite:false,Domain:'{0}',Range:'{5}'};
+ await project.save({...original,text:encode(effect)});
  await mutate({kind:'copy',sourcePath:created,path:copied});
- await verifyDirectories(copied);
- await mutate({kind:'move',sourcePath:copied,path:moved,sourceRevision:(await project.read(copied)).revision});
- await verifyDirectories(moved);
+ const copyRef=await verifyOwner(copied);
+ assert.notDeepEqual(copyRef,originalRef);
+ const result=await mutate({kind:'move',sourcePath:copied,path:moved,sourceRevision:(await project.read(copied)).revision});
+ assert.equal(result.moves[effectPath(copied)],effectPath(moved));
+ assert.deepEqual(await verifyOwner(moved),copyRef);
+ await assert.rejects(()=>project.read(effectPath(copied)),{code:'ENOENT'});
+ const movedEffect=await project.read(effectPath(moved));
+ assert.deepEqual(JSON.parse(movedEffect.text),{...effect,Name:'Renamed'});
+ await project.save({...movedEffect,text:encode({...effect,Name:'Renamed',Outputs:{}})});
+ assert.deepEqual(JSON.parse((await project.read(effectPath(created))).text),effect);
+ const rigDoc=await project.read(moved);
+ for(const mounts of [[],[originalRef],[copyRef,originalRef]]){
+  const rig=JSON.parse(rigDoc.text);rig.Processors.Effects=mounts;
+  await assert.rejects(()=>project.save({...rigDoc,text:encode(rig)}));
+ }
+ const effectRevision=(await project.read(effectPath(moved))).revision;
+ await assert.rejects(()=>mutate({kind:'delete',sourcePath:effectPath(moved),sourceRevision:effectRevision}),/专属效果资产/);
  const manifest=JSON.parse((await project.read('Assets/GameplayCameraSystem/Framework.camera')).text);
  assert.ok(manifest.Rigs.some(r=>r.Name==='CopyScene'));
  for(const file of [created,moved]){
-  assert.deepEqual(JSON.parse((await project.read(file)).text).Processors.Effects,template.data.Processors.Effects);
-  await mutate({kind:'delete',sourcePath:file,sourceRevision:(await project.read(file)).revision});
+  const deletion=await mutate({kind:'delete',sourcePath:file,sourceRevision:(await project.read(file)).revision});
+  assert.equal(deletion.moves[effectPath(file)],null);
+  await assert.rejects(()=>project.read(effectPath(file)),{code:'ENOENT'});
  }
 });

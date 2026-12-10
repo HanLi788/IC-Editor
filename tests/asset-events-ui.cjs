@@ -40,10 +40,9 @@ const { setTimeout: delay } = require('node:timers/promises');
     await main.locator('.asset-workbench-body').waitFor();
     async function open(asset) {
       await main.evaluate(file=>window.cameraEditor.openFile({path:file}),asset.path);
-      const page = asset.type==='Rig' ? main : app.windows().find(page=>page!==main) || await app.waitForEvent('window');
+      const page = main;
       const panel = page.getByRole('tabpanel',{name:asset.path,exact:true});
       await panel.waitFor();
-      if(asset.type==='Rig')await panel.getByRole('button',{name:'完整编辑',exact:true}).click();
       return panel;
     }
     const panel = await open(rig);
@@ -93,7 +92,7 @@ const { setTimeout: delay } = require('node:timers/promises');
         await fs.writeFile(location,JSON.stringify({...asset.data,Events:{Enter:'',Exit:''}},null,2));
         await post.getByRole('button',{name:'清除旧滤镜事件',exact:true}).click();
         await waitDocument(asset.path,(value,doc)=>!Object.hasOwn(value,'Events')&&doc.dirty);
-        const detail=app.windows().find(page=>page!==main);
+        const detail=main;
         await detail.getByRole('button',{name:'保存',exact:true}).click();
         await waitDocument(asset.path,(value,doc)=>!Object.hasOwn(value,'Events')&&!doc.dirty);
         assert.equal(Object.hasOwn(JSON.parse(await fs.readFile(location,'utf8')),'Events'),false);

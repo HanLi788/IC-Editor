@@ -40,7 +40,7 @@ test('creating a transition value explicitly enables it while copying preserves 
  const disabled=await project.save({...source,text:encode({...JSON.parse(source.text),bEnabled:false})});
  for(const [kind,name,expected] of [['create-asset','New_Enabled',true],['copy','Copy_Disabled',false]]){
   const file=base+'ValueAssets/Focus/'+name+'.transitionValue';
-  await project.mutate({kind,type:'Value',sourcePath:source.path,path:file,snapshotRevision:(await project.snapshot()).snapshotRevision});
+  await project.mutate({kind,type:'Value',...(kind==='copy'?{sourcePath:source.path}:{options:{performanceType:'PERFORMANCE_PLAYER'}}),path:file,snapshotRevision:(await project.snapshot()).snapshotRevision});
   assert.equal(JSON.parse((await project.read(file)).text).bEnabled,expected);
  }
  await project.save({...disabled,text:source.text});

@@ -10,7 +10,7 @@ import InputMountTable from './InputMountTable';
 import {t} from './i18n';
 
 function FormCard({title,children}:{title:string;children:ReactNode}){
- return <section className="mapping-card"><h3>{t(title)}</h3><div className="mapping-card-body">{children}</div></section>;
+ return <section className="mapping-card" data-detail-section={t(title)}><h3>{t(title)}</h3><div className="mapping-card-body">{children}</div></section>;
 }
 
 function FormField({label,children}:{label:string;children:ReactNode}){
@@ -43,7 +43,7 @@ function KeyBinding({value,catalog,onChange}:any){
    onChange={v=>onChange(v,editing.value)} onClose={()=>setEditing(null)}/>}
  </FormCard>;
 }
-export default function InputSystemDocument({assetType,value,assets,onField,onLinkedField,onDuplicateMapping,onLocate,onNavigate,inputCatalog,inputLive}:any){
+export default function InputSystemDocument({path,assetType,value,assets,onField,onLinkedField,onDuplicateMapping,onLocate,onNavigate,inputCatalog,inputLive}:any){
  const get=(key:string)=>key.split('.').reduce((v,k)=>v?.[k],value);
  const write=(key:string,v:any)=>onField(key.split('.'),v,get(key));
  const num=(key:string,integer=false)=><NumericInput integer={integer} single name={key} value={{Value:get(key)}} validate={(_:string,v:number)=>!Number.isFinite(v)?'请输入有限数值':integer&&!Number.isSafeInteger(v)?'请输入整数':''} onChange={(v:any)=>write(key,v.Value)}/>;
@@ -51,14 +51,13 @@ export default function InputSystemDocument({assetType,value,assets,onField,onLi
  const select=(key:string,options:string[])=>choice(key,get(key),options,v=>write(key,v));
  let content;
  if(assetType==='IMC'||assetType==='InputSystem'){
-  content=<>{assetType==='IMC'&&<div className="input-system-settings"><label>IMC {t('优先级')}{inputLive?value.IMCPriority:num('IMCPriority',true)}</label><label>{inputLive?<input type="checkbox" checked={value.bKeepActiveOnClear} disabled/>:check('bKeepActiveOnClear')}{t('清除时保持激活')}</label></div>}
-   <InputMountTable {...{assetType,value,assets,onNavigate,onField,onLinkedField,onDuplicateMapping,onLocate,inputCatalog,inputLive}}/>
+  content=<>{assetType==='IMC'&&<div className="input-system-settings" data-detail-section={t('上下文设置')}><label>IMC {t('优先级')}{inputLive?value.IMCPriority:num('IMCPriority',true)}</label><label>{inputLive?<input type="checkbox" checked={value.bKeepActiveOnClear} disabled/>:check('bKeepActiveOnClear')}{t('清除时保持激活')}</label></div>}
+   <InputMountTable {...{path,assetType,value,assets,onNavigate,onField,onLinkedField,onDuplicateMapping,onLocate,inputCatalog,inputLive}}/>
   </>;
  }else{
   content=<div className="mapping-form">
    <KeyBinding value={value.KeyName} catalog={inputCatalog} onChange={(next:string,base:string)=>onField(['KeyName'],next,base)}/>
    <FormCard title="映射参数">
-    <FormField label="说明"><MetadataInput name="Description" value={value.Description} onChange={(v:string)=>write('Description',v)}/></FormField>
     <FormField label="映射优先级">{num('MappingPriority',true)}</FormField>
     <FormField label="激活键策略">{select('ActiveKeyPolicy',['InheritActiveState','RequireNewLifecycle'])}</FormField>
    </FormCard>

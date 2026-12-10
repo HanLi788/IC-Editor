@@ -2,6 +2,9 @@ import {assetFile} from './assetPaths.mjs';
 import {readAt,wireEnds} from './rigGraphModel.mjs';
 import {isSequenceInput,targetChoiceAllowed} from './transitionTargets.mjs';
 
+export const ownedEffectBinding=(rig,binding)=>rig?.type==='Rig'&&rig.data?.SchemaVersion===2&&
+ binding?.parts?.[0]==='Processors'&&binding.parts[1]==='Effects';
+
 export function appendSlot(node,section,rig){
  let owner=rig, parts, type, limit=Infinity;
  if(node.kind==='asset'){
@@ -11,6 +14,7 @@ export function appendSlot(node,section,rig){
   if(!field||field[0]!==section)return null;
   parts=[section];type=field[1];
  }else{
+  if(section==='Effects'&&rig.data?.SchemaVersion===2)return null;
   const types={Input:'Input',Ranges:'Range',Pipelines:'Pipeline',Effects:'Effect',Smooth:'Smooth',Occlusion:'Occlusion'};
   if(section==='Input'&&rig.documentId?.startsWith('Camera/RoamCamera/'))return null;
   type=types[section];
@@ -25,7 +29,7 @@ export function appendSlot(node,section,rig){
 export function acceptsAsset(asset,binding,assets){
  if(!asset||!binding||asset.type!==binding.type||asset.path===binding.owner)return false;
  const owner=assets.find(item=>item.path===binding.owner);
- if(!owner)return false;
+ if(!owner||ownedEffectBinding(owner,binding))return false;
  const parent=readAt(owner.data,binding.append?binding.parts:binding.parts.slice(0,-1));
  const index=binding.append?-1:Number(binding.parts.at(-1));
  if(Array.isArray(parent)&&parent.some((ref,i)=>i!==index&&assetFile(ref,assets)===asset.path))return false;

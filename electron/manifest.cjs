@@ -87,7 +87,7 @@ async function registerChanges(project,entries,snapshot,{moves={},copies={}}={})
    }
   }else if(owner==='Shared'||owner==='Camera')data.Assets.push(ref);
   else{
-   const kind=typeOf(file),stage=kind==='Filter'?'Filter':['MapInput','VirtualInput'].includes(kind)?'VirtualInput':['NumEffect','BoolEffect'].includes(kind)?'Effects':null;
+   const kind=typeOf(file),stage=kind==='Filter'?'Filter':['MapInput','VirtualInput'].includes(kind)?'VirtualInput':kind==='PostEffect'?'Effects':null;
    if(!stage)throw Error('后处理目录仅支持后处理资产');
    data.Processors[stage].Assets.push({Asset:ref,...(stage==='VirtualInput'?{Context:'World'}:{})});
   }

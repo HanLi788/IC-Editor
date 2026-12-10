@@ -16,6 +16,7 @@ test('migration previews without writes and applying requires a fresh backup out
 test('effect migration preserves per-axis scalar curves and splits vector outputs without aliases',()=>{
  const source={Outputs:{AnchorOffsetX:{Type:'Scalar',Range:'[0,20]',Curve:'X.curve'},AnchorOffsetZ:{Type:'Scalar',Range:'[-5,0]',Curve:'Z.curve'}}};
  const result=migrate(source,'Test.effect').data;
+ assert.deepEqual(migrate(source,'PostProcessingSystem/EffectAssets/PostProcessing.effect').data,source);
  assert.deepEqual(result.Outputs,{'AnchorLocOffset.X':source.Outputs.AnchorOffsetX,'AnchorLocOffset.Z':source.Outputs.AnchorOffsetZ});
  assert.deepEqual(source.Outputs.AnchorOffsetX,{Type:'Scalar',Range:'[0,20]',Curve:'X.curve'});
  const vector={Type:'Vector',Range:['[0,20]','{0}','{-5}'],Curve:{$ref:{DocumentId:'Linear.curve',Pointer:''}}};

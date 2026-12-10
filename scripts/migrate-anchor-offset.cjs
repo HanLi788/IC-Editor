@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Convert source assets only; Lua runtime/editor protocol must be upgraded together.
 const fs=require('node:fs'),path=require('node:path'),{isDeepStrictEqual:same}=require('node:util');
+const {typeOf}=require('../electron/asset-protocol.cjs');
 const axes=['AnchorOffsetX','AnchorOffsetY','AnchorOffsetZ'];
 function effectOutputs(outputs,file){
  if(!outputs||typeof outputs!=='object'||Array.isArray(outputs))return;
@@ -20,12 +21,15 @@ function effectOutputs(outputs,file){
 }
 function migrate(document,file,notes=[]){
  const data=structuredClone(document);
- if(file.endsWith('.effect'))effectOutputs(data.Outputs,file);
+ const type=typeOf(file.replaceAll('\\','/'));
+ if(type==='PostEffect')return {data,notes};
+ const effect=type==='Effect';
+ if(effect)effectOutputs(data.Outputs,file);
  function visit(value){
   if(!value||typeof value!=='object')return;
   if(axes.some(key=>Object.hasOwn(value,key))){
    if(Object.hasOwn(value,'AnchorLocOffset'))throw Error(file+': both old and new anchor channels exist');
-   const nodes=axes.map(key=>value[key]),effect=file.endsWith('.effect'),first=nodes.find(v=>v!==undefined);
+   const nodes=axes.map(key=>value[key]),first=nodes.find(v=>v!==undefined);
    if(!effect&&nodes.some(v=>v===undefined))throw Error(file+': incomplete anchor channels');
    let merged;
    if(typeof first==='number')merged=nodes;

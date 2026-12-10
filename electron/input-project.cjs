@@ -7,6 +7,23 @@ const indexFile = 'Assets/Documents.index.json';
 const types = {'.imc':'IMC', '.mapping':'Mapping', '.Input':'InputSystem'};
 const reference = id => ({$ref:{DocumentId:id, Pointer:''}});
 const protectedTypes = new Set(['InputSystem']);
+const {imcMappingDirectory,canMountMapping} = require('./input-paths.mjs');
+
+function mappingRegistration(owner,ownerDraft,mount,dest,id) {
+  const directory=imcMappingDirectory(owner.path);
+  if(!canMountMapping(owner.path,dest))throw Error(owner.path+' 只能挂载 '+directory+'/ 下的映射，当前目标为 '+dest);
+  const draft=ownerDraft?json(ownerDraft.text):owner.data;
+  const base=path.posix.basename(dest,'.mapping').replaceAll('.','_');
+  let alias=mount.alias??base;
+  if(mount.alias!==undefined){
+    if(draft.Mappings[alias]?.$ref?.DocumentId!==mount.expectedId||!mount.expectedId)throw Error('映射挂载已变化，请重试。');
+  }else{
+    for(let n=2;Object.hasOwn(owner.data.Mappings,alias)||Object.hasOwn(draft.Mappings,alias);n++)alias=base+'_'+n;
+  }
+  const attach=data=>encode({...data,Mappings:{...data.Mappings,[alias]:reference(id)}});
+  const saved=attach(owner.data);
+  return {path:owner.path,saved,revision:hash(saved),text:attach(draft)};
+}
 
 function runLua(project, args, input) {
   return new Promise((resolve,reject)=>{
@@ -168,11 +185,14 @@ class InputProject extends Project {
     }
   }
 
-  async commit(inv,changes,label) {
-    const check=await this.evaluate(inv,changes);
+  async commit(inv,changes,label,sources={}) {
+    const check=await this.evaluate(inv,{...sources,...changes});
     if(check.issues.length)throw Error(check.issues[0].message);
     if((await this.inventory()).revision!==inv.revision)throw Error('校验期间输入资产发生变化，请刷新后重试');
     await this.verifyJournals();
+    for(const [file,text] of Object.entries(sources)){
+      if((await this.read(file)).text!==text)throw Error('输入资产已被外部修改：'+file);
+    }
     const before=[];
     for(const file of Object.keys(changes)){
       const prior=file===indexFile?inv.index.text:inv.texts[file.slice(7)]??null;
@@ -259,22 +279,41 @@ class InputProject extends Project {
     return {path:dest,name:alias,text};
   });}
 
-  mutate(request){return this.serial(async()=>{
+  mutate(request,ownerDraft){return this.serial(async()=>{
     if(this.liveSession)throw Error('请切换到离线保存后再调整输入资产结构。');
     const inv=await this.inventory();
     if(inv.revision!==request.snapshotRevision)throw Error('输入资产已变化，请刷新后重试');
     const {kind}=request;
-    const source=inv.assets.find(a=>a.path===request.sourcePath);
+    const source=kind==='create-asset'?undefined:inv.assets.find(a=>a.path===request.sourcePath);
+    const mount=request.mappingMount;
+    const owner=mount&&inv.byPath.get(mount.ownerPath);
+    if(mount&&(!['create-asset','import-mapping'].includes(kind)||request.type!=='Mapping'||owner?.type!=='IMC'))throw Error('请选择输入上下文。');
+    if(ownerDraft&&owner?.revision!==ownerDraft.revision)throw Error('输入上下文已被外部修改，请刷新后重试。');
+    if(kind==='create-asset' && request.directory!==undefined)request={...request,path:await require('./create-asset.cjs').creationPath(this,request.directory,request.type,request.name,owner&&imcMappingDirectory(owner.path))};
     const dest=kind==='delete'?undefined:cleanRelative(request.path);
     if(dest && !dest.startsWith('Assets/'))throw Error('目标必须位于 Assets 内');
+    if(kind==='import-mapping'){
+      if(!owner)throw Error('请选择输入上下文。');
+      const id=dest.slice(7);
+      const edit=mappingRegistration(owner,ownerDraft,mount,dest,id);
+      const index=json(inv.index.text);
+      if(index.Documents.some(d=>d.Path.toLowerCase()===id.toLowerCase()))throw Error('此文件已登记，请从资产列表选择。');
+      if(index.Documents.some(d=>d.DocumentId.toLowerCase()===id.toLowerCase()))throw Error('文档身份已存在：'+id);
+      const file=await this.read(dest);
+      index.Documents.push({DocumentId:id,Path:id,SchemaVersion:1});
+      await this.commit(inv,{[indexFile]:encode(index),[owner.path]:edit.saved},'input-import-mapping',{[dest]:file.text});
+      return {path:dest,mountEdit:edit};
+    }
     if(kind==='create-directory'){await fs.mkdir(await this.resolve(dest,true));await this.snapshot();return {directory:dest};}
     if(!['copy','move','delete','create-asset'].includes(kind))throw Error('未知输入资产操作');
     if(['copy','move','delete'].includes(kind)&&(!source||protectedTypes.has(source.type)))throw Error('请选择一个 IMC 或映射资产');
     if(['move','delete'].includes(kind)&&source.revision!==request.sourceRevision)throw Error('源资产已变化');
     const index=json(inv.index.text), changes={};
+    let mountEdit;
     const descriptor=source&&index.Documents.find(d=>d.DocumentId===source.documentId);
     const type=kind==='create-asset'?request.type:source.type;
     if(!['IMC','Mapping'].includes(type))throw Error('不支持该输入资产类型');
+    if(kind==='create-asset' && !dest.startsWith('Assets/'+type+'/'))throw Error('请选择 InputSystem/Assets/'+type+' 下的目录。');
     if(dest && (types[path.extname(dest)]!==type || await fs.stat(await this.resolve(dest,true)).catch(e=>{if(e.code!=='ENOENT')throw e;})))throw Error('目标文件已存在或后缀错误');
     if(kind==='move'){descriptor.Path=dest.slice(7);changes[dest]=inv.texts[source.path.slice(7)];changes[source.path]=null;}
     else {
@@ -305,8 +344,17 @@ class InputProject extends Project {
             value.Mappings[alias]=reference(copyId);
           }
         }else{
-          if(source?.type!=='Mapping')throw Error('请选择映射模板');
-          value=source.data;
+          if(kind==='copy')value=source.data;
+          else {
+            const signal=request.options?.signal;
+            if(typeof signal!=='string'||!signal)throw Error('请选择主按键');
+            value={MappingPriority:0,KeyName:'[]+['+signal+']',ActiveKeyPolicy:'RequireNewLifecycle',Description:name,
+              GestureMeta:{Tap:{bEnabled:false,MaxPressDuration:0.25,MaxInterval:0.3},Hold:{bEnabled:false}}};
+          }
+        }
+        if(owner){
+          mountEdit=mappingRegistration(owner,ownerDraft,mount,dest,id);
+          changes[owner.path]=mountEdit.saved;
         }
         index.Documents.push({DocumentId:id,Path:id,SchemaVersion:1});changes[dest]=encode(value);
       }
@@ -314,7 +362,7 @@ class InputProject extends Project {
     }
     changes[indexFile]=encode(index);
     await this.commit(inv,changes,'input-'+kind);
-    return {path:dest||null};
+    return {path:dest||null,mountEdit};
   });}
 }
 module.exports={InputProject};

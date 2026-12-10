@@ -76,26 +76,33 @@ const {fixture}=require('./framework-fixture.cjs');
    const {insets,panels,spacing,pathWidth,boxes,room,overflow}=await main.locator('.home-screen').evaluate(screen=>{
     const rect=selector=>screen.querySelector(selector).getBoundingClientRect();
     const viewport=screen.getBoundingClientRect(),layout=rect('.home-layout');
-    const workspace=rect('.home-workspace'),systems=rect('.home-modules');
+    const workspace=rect('.home-workspace'),systems=rect('.home-modules'),launch=rect('.split-launch');
     return {
      insets:[layout.left-viewport.left,layout.top-viewport.top,viewport.right-layout.right,viewport.bottom-layout.bottom],
-     panels:[workspace.width,systems.width],
-     spacing:[systems.top-workspace.bottom,layout.bottom-systems.bottom],
+     panels:[workspace.width,systems.width,launch.width],
+     spacing:[systems.top-workspace.bottom,launch.top-systems.bottom,layout.bottom-launch.bottom],
      pathWidth:rect('.home-path').width,
      boxes:[...screen.querySelectorAll('.home-module')].map(card=>card.getBoundingClientRect().height),
-     room:systems.bottom-rect('.home-module:last-child').bottom,
+     room:systems.bottom-[...screen.querySelectorAll('.home-module')].at(-1).getBoundingClientRect().bottom,
      overflow:screen.scrollWidth-screen.clientWidth,
     };
    });
    assert.ok(insets.every(inset=>Math.abs(inset-16)<1));
-   assert.ok(Math.abs(panels[0]-panels[1])<1);
-   assert.deepEqual(spacing,[12,0]);
+   assert.ok(panels.every(width=>Math.abs(width-panels[0])<1));
+   assert.deepEqual(spacing,[12,12,0]);
    assert.ok(pathWidth>260,'The current path should have room to expand');
    assert.ok(boxes.every(height=>Math.abs(height-88)<1));
-   assert.ok(room>80,'The entrance cards should stay near the top');
+   assert.ok(room>=12,'The module list should preserve its bottom padding at normal zoom');
    assert.equal(overflow,0);
   };
   await assertCompactHome();
+  const launch=main.getByRole('button',{name:'分屏协作',exact:true});
+  const animation=()=>launch.evaluate(el=>getComputedStyle(el).animationName);
+  await main.mouse.move(0,0);await main.emulateMedia({reducedMotion:'no-preference'});
+  assert.equal(await animation(),'split-launch-breathe');
+  await launch.hover();assert.equal(await animation(),'none');
+  await main.mouse.move(0,0);await main.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await animation(),'none');await main.emulateMedia({reducedMotion:null});
   const normalSize=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getSize());
   const normalViewport=await main.evaluate(()=>innerWidth);
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(900,680));
@@ -110,6 +117,7 @@ const {fixture}=require('./framework-fixture.cjs');
    return {pathOnOwnRow:path.bottom<=actions.top&&Math.abs(path.width-actions.width)<1,overflow:screen.scrollWidth-screen.clientWidth};
   });
   assert.deepEqual(narrow,{pathOnOwnRow:true,overflow:0});
+  assert.ok(await launch.evaluate(el=>Math.abs(innerHeight-el.getBoundingClientRect().bottom-16)<1));
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
   await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setSize(...size),normalSize);
   await main.waitForFunction(width=>innerWidth===width,normalViewport);
@@ -134,14 +142,20 @@ const {fixture}=require('./framework-fixture.cjs');
   console.log('PASS initialization failure returns to the original workspace and blocks overlapping actions');
 
   await begin(second.workspaceRoot);await loading.waitFor();assert.equal((await finish()).ok,true);await loading.waitFor({state:'detached'});
-  const switched=await state();assert.equal(switched.project.workspaceRoot,second.workspaceRoot);assert.deepEqual(switched.meta.tabs,[]);assert.equal(switched.workspaceLoading,false);
+  const switched=await state();assert.equal(switched.project.workspaceRoot,second.workspaceRoot);
+  const entry=switched.project.assets.find(asset=>asset.type==='Camera').path;
+  assert.deepEqual(switched.meta.tabs.map(tab=>[tab.path,tab.pinned]),[[entry,true]]);assert.equal(switched.meta.file,entry);assert.equal(switched.workspaceLoading,false);
+  const openWorkspace=async()=>{
+   await main.getByRole('menuitem',{name:'文件',exact:true}).click();
+   await main.getByRole('menuitem',{name:'打开工作区…',exact:true}).click();
+  };
   await app.evaluate(({dialog},root)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[root]});},path.join(second.workspaceRoot,'MissingWorkspace'));
-  await main.getByRole('button',{name:'打开工作区',exact:true}).click();const failure=main.getByRole('alertdialog',{name:'操作未完成'});await failure.waitFor();
+  await openWorkspace();const failure=main.getByRole('alertdialog',{name:'操作未完成'});await failure.waitFor();
   assert.equal(await loading.count(),0);assert.equal((await state()).project.workspaceRoot,second.workspaceRoot);await failure.getByRole('button',{name:'关闭',exact:true}).click();
   // Directory selection cancellation must leave the editor visible without starting a load.
   await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:true,filePaths:[]});});
   assert.equal(await main.evaluate(()=>window.cameraEditor.chooseProject()),null);assert.equal(await loading.count(),0);
-  await main.getByRole('button',{name:'打开工作区',exact:true}).click();assert.equal(await loading.count(),0);
+  await openWorkspace();assert.equal(await loading.count(),0);
   assert.deepEqual(errors,[]);await shot('workspace-loading-complete');console.log('PASS successful switch and cancelled folder selection');
  }catch(error){await shot('workspace-loading-failure').catch(()=>{});throw error;}
  finally{first.close();second.close();await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}

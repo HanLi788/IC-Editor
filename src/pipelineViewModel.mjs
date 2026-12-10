@@ -9,6 +9,10 @@ export function rigSpace(rig,pipeline){
  return spaceOrder.includes(declared)?declared:directory||'Unassigned';
 }
 export const rigTransitionRoles=space=>space==='Idle'?[]:space==='Roam'?['Enter','Exit']:['Enter','Change','Exit'];
+export function rigStages(value,pipeline){
+ const names=list=>Array.isArray(list)?list.filter(name=>typeof name==='string'):[];
+ return [...new Set([...names(pipeline?.data?.Flow),...names(pipeline?.data?.Disabled),...Object.keys(value?.Processors||{})])];
+}
 export function rigChoicesBySpace(assets){
  const index=new Map(assets.map(a=>[a.path,a])),groups=new Map();
  for(const rig of assets.filter(a=>a.type==='Rig')){

@@ -26,13 +26,17 @@ class EffectCatalog {
   this.bundle=bundle;
   bundle={...bundle,modules:{...bundle.modules}};
   for(const [relative,source] of Object.entries(overrides))if(relative.endsWith('.lua')&&source!==null)bundle.modules['CameraFramework.'+relative.slice(0,-4).split('/').join('.')]=source;
+  if(!Object.hasOwn(bundle.modules,'CameraFramework.Editor.RigSections'))
+   bundle.legacyRigSections=await fs.readFile(path.join(__dirname,'legacy-rig-sections.lua'),'utf8');
   const payload=JSON.stringify(bundle),revision=crypto.createHash('sha256').update(payload).digest('hex');
   if(this.revision!==revision){
    this.revision=revision;
    this.pending=(async()=>{
     const performanceReader=await fs.readFile(path.join(__dirname,'performance-catalog.lua'),'utf8');
     const script='local readPerformanceNames=(function()\n'+performanceReader+'\nend)()\nlocal Json=assert(load('+literal(bundle.modules['Foundation.Serialization.JsonReader'])+'))()\nlocal bundle=Json.Decode('+literal(payload)+')\n'+await fs.readFile(path.join(__dirname,'effect-catalog.lua'),'utf8');
-    return {...await run(runtime,script),revision};
+    return {...await run(runtime,script),revision,channelBindings:!!bundle.modules['CameraFramework.Editor.Validation.EffectChannel'],
+     ownedRigEffects:!!bundle.modules['CameraFramework.GameplayCameraSystem.Core.OwnedRigEffect'],
+     multipleEffectBindings:!!bundle.modules['Foundation.Easing.LinearPolyline']};
    })();
   }
   const result=await this.pending;

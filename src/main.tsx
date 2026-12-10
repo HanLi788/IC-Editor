@@ -7,5 +7,6 @@ import './workbench.css';
 
 import './details.css';
 import './assetColors.css';
-import './rigGraph.css';
 import './windowChrome.css';
+import './assetDetailLayout.css';
+import './editorThemes.css';

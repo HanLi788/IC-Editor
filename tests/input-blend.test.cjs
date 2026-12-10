@@ -51,11 +51,11 @@ test('syncing changed rig inputs preserves contributions and validates the combi
  assert.ok(rebuilt.Rows.every(row=>blendChannels.every(([name])=>row.Weights[name]===1)));
 });
 
-test('new blend assets retain document references and register their identity transactionally',async()=>{
- const sourcePath=base+'InputBlendAssets/Run_Default.inputBlend',file=base+'InputBlendAssets/Run_Extra.inputBlend';
- const result=await project.mutate({kind:'create-asset',type:'InputBlend',sourcePath,path:file,snapshotRevision:(await project.snapshot()).snapshotRevision});
+test('new blend assets start empty and register their identity transactionally',async()=>{
+ const file=base+'InputBlendAssets/Run_Extra.inputBlend';
+ const result=await project.mutate({kind:'create-asset',type:'InputBlend',path:file,snapshotRevision:(await project.snapshot()).snapshotRevision});
  const snapshot=await project.snapshot(),created=snapshot.assets.find(a=>a.path===result.path);
- assert.equal(created.type,'InputBlend');assert.ok(created.documentId.endsWith('.inputBlend'));
+ assert.deepEqual(created.data.Rows,[]);assert.equal(created.type,'InputBlend');assert.ok(created.documentId.endsWith('.inputBlend'));
  assert.deepEqual(JSON.parse((await readReference(project,await referenceFor(project,file))).text),created.data);
  assert.deepEqual((await project.validate()).issues,[]);
 });
