@@ -244,11 +244,11 @@ function createWindow(){
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.session.setPermissionRequestHandler((_contents,_permission,allow)=>allow(false));
   win.once('ready-to-show',()=>win.show());
   let confirming=false;
-  entry.finishClose=async()=>{
+  entry.finishClose=async(hasShelfDrafts=false)=>{
     if(confirming)return;if(documents?.busy||split?.saving||[...parked.values()].some(s=>s.docs.busy))throw Error('正在保存，请稍后关闭窗口');
     confirming=true;try{
       await flushEditors();
-      if(dirty()||[...parked.values()].some(s=>hasDrafts(s.docs))){const r=await dialog.showMessageBox(win,{type:'question',title:ui('还有未保存的修改','Unsaved changes'),message:ui('退出将丢弃尚未保存的草稿。','Quitting will discard unsaved drafts.'),buttons:[ui('返回编辑','Return to editor'),ui('退出并丢弃草稿','Quit and discard drafts')],defaultId:0,cancelId:0});if(!r.response)return;}
+      if(hasShelfDrafts||dirty()||[...parked.values()].some(s=>hasDrafts(s.docs))){const r=await dialog.showMessageBox(win,{type:'question',title:ui('还有未保存的修改','Unsaved changes'),message:hasShelfDrafts?ui('退出将丢弃晾衣区和资产中的未保存草稿。','Quitting will discard unsaved drafts on the dialog shelf and in assets.'):ui('退出将丢弃尚未保存的草稿。','Quitting will discard unsaved drafts.'),buttons:[ui('返回编辑','Return to editor'),ui('退出并丢弃草稿','Quit and discard drafts')],defaultId:0,cancelId:0});if(!r.response)return;}
       const cleanupError=await debuggerSession.close();
       if(cleanupError)console.warn(cleanupError);
       forceClose=true;win.destroy();app.quit();
@@ -416,7 +416,7 @@ app.whenReady().then(async()=>{
     }finally{mode.saving=false;}
   });
   handle('external',(_m,href)=>{const url=new URL(href);if(!['https:','http:'].includes(url.protocol))throw Error('不支持的链接');return shell.openExternal(url.href);});
-  handle('finish-close',meta=>meta.finishClose());
+  handle('finish-close',(meta,hasShelfDrafts)=>meta.finishClose(hasShelfDrafts===true));
   async function enterAssetWorkbench(root,module,system){
     const snapshot=await openProject(root,module,system);
     assetWorkbenchOpen=true;

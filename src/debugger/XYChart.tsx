@@ -1,8 +1,9 @@
 import {t} from '../i18n';
+import {useEditorTheme} from '../editorTheme';
 import {useLayoutEffect, useMemo, useRef, useState} from "react";
 import {valueText,type Frame,type GameEvent,type Limits} from "./model";
 import {paddedRange,traceVertices,followRange,seriesLabel,type ScaleHistory,type Series} from "./xy";
-import {eventAt,eventColor,eventMarks} from "./eventMarks";
+import {eventAt,eventMarks} from "./eventMarks";
 
 import {axisGrid} from "./grid";
 import {wheelZoomFactor} from "./timeZoom";
@@ -12,7 +13,6 @@ import {frameAtTime} from "./frameWindow";
 import CursorHandle,{type Cursor} from "./CursorHandle";
 
 const tickText=(value:number)=>String(Number(value.toPrecision(5)));
-const pointColor="#ffad54";
 type Hit={px:number;py:number;frame:Frame;series:Series;value:number|boolean;note?:string};
 const sameFrame=(frame:Frame,selected?:Frame)=>frame.frame===selected?.frame && frame.session===selected.session;
 const plotLeft=64,plotRight=38;
@@ -38,6 +38,7 @@ type Props = {
   onResetZoom?: ()=>void;
 };
 export default function XYChart({frames, previous, cutoff, end, now, cmPadding, series, paused, focus, a, b, events, samples, index, onPick, onCursor, onMark, frameCount, firstFrameIndex, onZoom, onPan, onResetZoom}: Props) {
+  const theme=useEditorTheme();
   const canvas = useRef<HTMLCanvasElement>(null);
   const pan=usePlotPan<HTMLCanvasElement>(first=>onPan?.(first),!!onPan);
   const [size, setSize] = useState({w:0, h:0, ratio:1});
@@ -93,7 +94,8 @@ export default function XYChart({frames, previous, cutoff, end, now, cmPadding, 
     const styles=getComputedStyle(el);
     const palette=(token:string)=>styles.getPropertyValue(token).trim();
     const gridLine=palette('--line'), axisLine=palette('--text-dim');
-    ctx.fillStyle=palette('--surface-inset'); ctx.fillRect(0,0,w,h);
+    const plotBackground=palette('--surface-inset'),pointColor=palette('--warning');
+    ctx.fillStyle=plotBackground; ctx.fillRect(0,0,w,h);
     if (w < 120 || h < 80) { hit.current=[]; eventHit.current=undefined; pointHit.current=[]; return; }
     const left=plotLeft, right=w-plotRight, top=30, bottom=h-32;
     const boolY=series.length>0 && series.every(s=>s.schema?.Result==="boolean");
@@ -139,12 +141,12 @@ export default function XYChart({frames, previous, cutoff, end, now, cmPadding, 
       if(pointLabels.some(label=>Math.abs(label-py)<17)) continue;
       pointLabels.push(py);
       ctx.fillStyle=pointColor;ctx.fillRect(3,py-8,left-4,16);
-      ctx.textAlign="center";ctx.fillStyle="#1b2026";ctx.fillText(text,left/2,py,left-10);
+      ctx.textAlign="center";ctx.fillStyle=plotBackground;ctx.fillText(text,left/2,py,left-10);
     }
     ctx.save(); ctx.beginPath(); ctx.rect(left,top,right-left,bottom-top); ctx.clip();
     const marks=eventMarks(events,cutoff,end,X);
     eventHit.current={marks,top,bottom};
-    ctx.strokeStyle=eventColor;ctx.lineWidth=1.5;ctx.beginPath();
+    ctx.strokeStyle=palette('--debug-event');ctx.lineWidth=1.5;ctx.beginPath();
     for(const mark of marks) {ctx.moveTo(mark.x,top);ctx.lineTo(mark.x,bottom);}
     ctx.stroke();
     const hits:Hit[]=[];
@@ -160,7 +162,7 @@ export default function XYChart({frames, previous, cutoff, end, now, cmPadding, 
         }
       }
       ctx.stroke();
-      ctx.fillStyle=series.length===1?"#8cdbab":s.color;
+      ctx.fillStyle=s.color;
       ctx.beginPath();
       let lastDot: {px:number;py:number}|undefined;
       for(const p of screen) {
@@ -173,23 +175,24 @@ export default function XYChart({frames, previous, cutoff, end, now, cmPadding, 
       ctx.fill();
     }
     hit.current=hits;
-    ctx.strokeStyle="#ffc674"; ctx.lineWidth=2; ctx.beginPath();
+    ctx.strokeStyle=pointColor; ctx.lineWidth=2; ctx.beginPath();
     for(const p of hits) if(p.note) {
       ctx.moveTo(p.px+5,p.py);ctx.arc(p.px,p.py,5,0,2*Math.PI);
     }
     ctx.stroke();
-    for(const selected of [focus,a,b]) {
+    for(const [selected,ink] of [[focus,'--text'],[a,'--debug-cursor-a'],[b,'--debug-cursor-b']] as const) {
       if(!selected) continue;
       const marked=hits.filter(p=>sameFrame(p.frame,selected));
       const px=X(selected.time);
       if(px<left || px>right) continue;
-      ctx.strokeStyle="#cdd8e1";ctx.setLineDash([3,3]);ctx.beginPath();
+      const color=palette(ink);
+      ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.setLineDash([3,3]);ctx.beginPath();
       ctx.moveTo(px,top);ctx.lineTo(px,bottom);ctx.stroke();ctx.setLineDash([]);
-      ctx.fillStyle="#f2f6f8";
+      ctx.fillStyle=color;
       for(const p of marked) {ctx.beginPath();ctx.arc(p.px,p.py,4,0,2*Math.PI);ctx.fill();}
     }
     ctx.restore();
-  }, [traces,yTarget,now,series,paused,focus,a,b,size,events,cutoff,end,index]);
+  }, [theme,traces,yTarget,now,series,paused,focus,a,b,size,events,cutoff,end,index]);
   usePlotWheel(canvas,event=>{
     if(!canvas.current) return false;
     const position=plotPosition(canvas.current,event.clientX,event.clientY);

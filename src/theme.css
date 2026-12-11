@@ -25,6 +25,20 @@
  --danger-surface:#493032;
  --warning:#d8bd8f;
  --warning-surface:#443b2d;
+ --link:#8dc7ff;
+ --status-online:#7cd6a6;
+ --collaboration-green:#62c68a;
+ --scrollbar-track:var(--surface-inset);
+ --scrollbar-thumb:#707982;
+ --scrollbar-hover:color-mix(in srgb,var(--scrollbar-thumb) 45%,var(--text-muted));
+ --scrollbar-active:color-mix(in srgb,var(--scrollbar-thumb) 25%,var(--accent));
+ --overlay-ink:#101417;
+ --modal-backdrop:color-mix(in srgb,var(--overlay-ink) 63%,transparent);
+ --light-backdrop:color-mix(in srgb,var(--overlay-ink) 24%,transparent);
+ --debug-cursor-a:#ffbd76;
+ --debug-cursor-b:#9ec6f5;
+ --debug-event:#ff767c;
+ --debug-series-colors:#ff8279 #80c8ff #8cdbab #ebbd72 #cc9bf5 #5edace;
  --asset-curve:#b8abcd;
  --asset-input:#cebd99;
  --asset-range:#a7b5c6;
@@ -40,10 +54,16 @@
  color-scheme:dark;
 }
 
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--scrollbar-track)}
+::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-hover)}
+::-webkit-scrollbar-thumb:active{background:var(--scrollbar-active)}
+
 /* Style the browser's accessible select picker instead of the OS white popup. */
 select,select::picker(select){appearance:base-select}
 select{align-items:center;gap:4px}
-select::picker(select){background:var(--surface);color:var(--text);border:1px solid var(--control-edge);border-radius:2px;padding:2px;max-height:320px;box-shadow:var(--panel-shadow);scrollbar-color:var(--control-edge) var(--surface-inset)}
+select::picker(select){background:var(--surface);color:var(--text);border:1px solid var(--control-edge);border-radius:2px;padding:2px;max-height:320px;box-shadow:var(--panel-shadow);scrollbar-color:var(--scrollbar-thumb) var(--scrollbar-track)}
 select::picker-icon{color:var(--text-muted);font-size:0.75rem;margin-inline-start:auto;flex:none}
 select:open{border-color:var(--accent)}
 select option,select optgroup{background:var(--surface);color:var(--text);font:inherit}

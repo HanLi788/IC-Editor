@@ -1,6 +1,5 @@
 import type {GameEvent} from "./model";
 
-export const eventColor = "#ff5f66";
 type EventMark = {x:number;time:number;label:string};
 
 export function eventMarks(events:GameEvent[],start:number,end:number,project:(time:number)=>number):EventMark[] {

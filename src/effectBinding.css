@@ -4,13 +4,14 @@
 .effect-channel-list:not([data-post=true]) { min-width:30rem; }
 .effect-channel-list .effect-reference-col { width:27%; }
 .effect-channel-list .effect-post-channel-col { width:29%; }
+.effect-channel-list .effect-write-col { width:6rem; }
 .effect-channel-list .effect-action-col { width:8rem; }
 .effect-channel-list :is(th,td) { height:2.8rem; padding:4px 10px; border-block-end:1px solid var(--table-line); border-inline-end:1px solid var(--table-line); text-align:start; }
 .effect-channel-list :is(th,td):last-child { border-inline-end:0; }
 .effect-channel-list tr:last-child > * { border-block-end:0; }
 .effect-channel-list thead th { position:sticky; top:0; z-index:2; background:var(--header-face); }
 .effect-channel-list tbody th { font-weight:500; }
-.effect-channel-list th:nth-last-child(-n+2):not([scope=row]), .effect-channel-list td:is(.effect-channel-bind-cell,.effect-write) { text-align:center; }
+.effect-channel-list :is(.effect-channel-bind-cell,.effect-write) { text-align:center; }
 .effect-channel-list tbody tr:hover, .effect-channel-list tr[data-editing=true] { background:var(--selection); }
 .effect-channel-list :is(.effect-channel-bind,.effect-channel-bind:disabled) { display:inline-grid; place-items:center; width:2.25rem; height:2rem; padding:0; color:var(--text-muted); border:1px solid var(--line); border-radius:3px; }
 .effect-channel-list .effect-channel-bind[data-bound=true] { color:var(--selection-text); border-color:var(--accent-muted); background:var(--selection); }
@@ -23,7 +24,7 @@ dialog.effect-binding-dialog {
  width:min(1230px,calc(100vw - 36px)); max-width:none; max-height:calc(100vh - 24px); margin:auto; padding:0;
  color:var(--text); border:1px solid var(--control-edge); border-radius:6px; background:var(--surface); box-shadow:var(--panel-shadow);
 }
-.effect-binding-dialog::backdrop { background:#101417a0; }
+.effect-binding-dialog::backdrop { background:var(--modal-backdrop); }
 .effect-binding-dialog form { display:flex; flex-direction:column; max-height:calc(100vh - 26px); }
 .effect-binding-header,.effect-binding-footer { display:flex; align-items:center; gap:8px; padding:10px 15px; }
 .effect-binding-header { background:var(--header-face); border-block-end:1px solid var(--line); font-size:1.22rem; }

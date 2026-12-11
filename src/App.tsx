@@ -1,5 +1,5 @@
 import packageInfo from '../package.json';
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import SplitWorkspace,{type PaneControls} from './SplitWorkspace';
 import {EditorApi,useEditorApi} from './EditorApi';
@@ -17,24 +17,22 @@ import ContentBrowser from './ContentBrowser';
 import {assetHierarchy,identity} from './assetHierarchy.mjs';
 import AssetDocument from './AssetDocument';
 import WindowChrome,{type MenuEntry} from './WindowChrome';
+import {DialogTargetProvider,useDialogShelf} from './DialogShelf';
 import HomeScreen,{systems,type AssetSystem,type HomeSystem} from './HomeScreen';
 import DebuggerWorkbench from './debugger/DebuggerWorkbench';
 import type {DebuggerApi} from './debugger/model';
 import WorkspaceLoading from './WorkspaceLoading';
 import {applyFonts} from './fonts';
+import {applyTheme} from './editorTheme';
 import {cameraSelection} from './cameraCategories';
 import {rigChoicesBySpace} from './pipelineViewModel.mjs';
 import type {WheelSettings} from './WheelSettings';
-function applyTheme(id:string){
- if(id==='graphite')delete document.documentElement.dataset.editorTheme;
- else document.documentElement.dataset.editorTheme=id;
-}
 const desktop=window.cameraEditor;
 const debuggerApi:DebuggerApi=desktop.debugger;
 type DirectoryNavigation={directory:string;expanded:string[]};
 type LocatedAsset={path:string;key:string};
 const directoryKey=(workspace:string,system:AssetSystem)=>JSON.stringify([workspace.toLowerCase(),system]);
-function requireClosedField(){if(document.querySelector('.field-dialog'))throw Error('\u8bf7\u5148\u786e\u8ba4\u6216\u53d6\u6d88\u5f53\u524d\u5b57\u6bb5\u7f16\u8f91');}
+function requireClosedField(){if(Array.from(document.querySelectorAll('.field-dialog')).some(node=>node.checkVisibility()))throw Error('\u8bf7\u5148\u786e\u8ba4\u6216\u53d6\u6d88\u5f53\u524d\u5b57\u6bb5\u7f16\u8f91');}
 const errorText=(e:any)=>String(e?.message||e).replace(/^Error invoking remote method '[^']+': Error: /,'');
 export default function App({pane}:{pane?:PaneControls}={}){
  const api=useMemo(()=>pane?{...desktop,...desktop.paneApi(pane.id)}:desktop,[pane?.id]);
@@ -42,6 +40,7 @@ export default function App({pane}:{pane?:PaneControls}={}){
 }
 function Workbench({pane}:{pane?:PaneControls}){
  const api=useEditorApi();
+ const shelf=useDialogShelf();
  const [split,setSplit]=useState<{modules:HomeSystem[];root:string}|null>(null);
  const [preparingSplit,setPreparingSplit]=useState(false);
  const pendingPanes=useRef<Set<HomeSystem>|null>(null);
@@ -239,10 +238,23 @@ function Workbench({pane}:{pane?:PaneControls}){
   return api.history(meta.file,redo);
  }
  const workbenchActive=!!project&&!home&&!debugRoot;
+ useLayoutEffect(()=>shelf?.register(pane?.id||'main',async target=>{
+  if(split||preparingSplit)throw Error(t('请退出分屏协作后恢复此弹窗'));
+  requireClosedField();
+  await flushRangeEdits();await flushDocumentEdits();
+  if(pane){
+   if(project?.workspaceRoot.toLowerCase()!==target.workspace.toLowerCase())throw Error(t('无法恢复此弹窗的工作区'));
+   pane.focus();
+  }else if(!workbenchActive||project.workspaceRoot.toLowerCase()!==target.workspace.toLowerCase()||system!==target.system){
+   const next=await api.openProject(target.workspace,target.system==='input'?'input':'camera',target.system==='input'?undefined:target.system);
+   setProject(next);setHome(false);setDebugRoot('');setLocatedAsset(null);
+  }
+  await api.openFile({path:target.path,trail:target.trail,section:target.section});
+ }));
  const dialogOpen=()=>Array.from(document.querySelectorAll('.modal-overlay,dialog[open]')).some(node=>node.checkVisibility());
  const creationAsset=selection?.rig||asset;
  commands.current={
-  quit:()=>perform(async()=>{requireClosedField();await flushRangeEdits();await flushDocumentEdits();await api.finishClose();}),
+  quit:()=>perform(async()=>{requireClosedField();await flushRangeEdits();await flushDocumentEdits();await api.finishClose(shelf?.hasPending()===true);}),
   open:()=>perform(()=>!workbenchActive?selectWorkspace():chooseProject())
  };
  if(workbenchActive&&!workspaceLoading){
@@ -288,7 +300,16 @@ function Workbench({pane}:{pane?:PaneControls}){
  const errors=error&&<div className="modal-overlay"><div className="modal" role="alertdialog" aria-label={t('操作未完成')}><h2>{t('操作未完成')}</h2><pre>{error}</pre><div className="modal-actions"><button onClick={()=>setError('')}>{t('关闭')}</button></div></div></div>;
  const windowTitle=(dirtyCount?'● ':'')+packageInfo.productName+(pane?' · '+t('分屏协作'):'');
  useEffect(()=>{if(!split&&(!pane||pane.active))document.title=windowTitle;},[windowTitle,pane?.active,split]);
- const goHome=()=>perform(async()=>{requireClosedField();await flushRangeEdits();await flushDocumentEdits();const prefs=await api.home();setRecent(prefs.recent||[]);setDebugRoot('');setHome(true);setSplit(null);setShowIssues(false);setReferences('');setTabMenu(null);setLocatedAsset(null);if(prefs.debuggerError)report(prefs.debuggerError);});
+ const goHome=()=>perform(async()=>{
+  requireClosedField();
+  const discardSplit=!!split&&shelf?.hasPending(true);
+  if(discardSplit&&!window.confirm(t('返回首页将丢弃本次分屏协作中挂起的弹窗草稿，是否继续？')))return;
+  await flushRangeEdits();await flushDocumentEdits();
+  const prefs=await api.home();
+  if(discardSplit)shelf?.discardSplitDrafts();
+  setRecent(prefs.recent||[]);setDebugRoot('');setHome(true);setSplit(null);setShowIssues(false);setReferences('');setTabMenu(null);setLocatedAsset(null);
+  if(prefs.debuggerError)report(prefs.debuggerError);
+ });
  const quickAction=(command:string,icon:string,label:string,shortcut:string,enabled:boolean,caption=false)=>
   <IconButton icon={icon} label={t(label)} title={t(label)+' ('+shortcut+')'} disabled={disabled||workspaceLoading||!enabled}
    onClick={()=>commands.current[command]?.()}>{caption&&<>{t(label)} <kbd>{shortcut}</kbd></>}</IconButton>;
@@ -324,7 +345,11 @@ function Workbench({pane}:{pane?:PaneControls}){
    else {if(meta.kind==='main')setDir(directoryParent(file));open(file);}
  }}/>;
  const referenceDialog=references&&<div className="modal-overlay"><div className="modal reference-dialog" role="dialog" aria-label={t('资产引用')}><h2>{t('资产引用')}</h2><h3>{t('直接引用方')}</h3><div className="reference-results">{assets.filter(a=>a.refs.some(r=>r.path===references)).map(a=><button key={a.path} onClick={()=>{open(a.path);setReferences('');}}><Icon name={assetIcons[a.type]||'file'}/>{filename(a.path)} {distinguishingDirectory(a.path,assets)}</button>)}{!assets.some(a=>a.refs.some(r=>r.path===references))&&<small>{t('没有引用方')}</small>}</div><h3>{t('引用的资产')}</h3><div className="reference-results">{assets.find(a=>a.path===references)?.refs.map((r,i)=><button key={i} disabled={!r.path||!hierarchy.byPath.has(r.path)} onClick={()=>{open(r.path);setReferences('');}}><Icon name="link"/>{r.field} → {r.path?filename(r.path):t('引用不存在')} {r.path&&distinguishingDirectory(r.path,assets)}</button>)}</div><div className="modal-actions"><button onClick={()=>setReferences('')}>{t('关闭')}</button></div></div></div>;
- const documentPanels=project&&<div className="document-panels" hidden={!meta.file}>{meta.tabs.map((tab:any)=><FieldCreation.Provider key={tab.path} value={project.inputLive?null:{types:newTypes,start:(type,done,referencePath,mount)=>setCreation({type,locked:true,mountSpace:mount?.space,mappingMount:type==='Mapping'?mount:undefined,directory:fieldDirectory(project,mount?.ownerPath||tab.path,type,referencePath),onCreated:done})}}><AssetDocument fileTabs={meta.file===tab.path?fileTabs:null} cameraNav={tab.cameraSystem==='post'||tab.cameraSystem==='shared'&&postMode?null:cameraNav} hierarchy={hierarchy} wheelSettings={wheelSettings} key={tab.path} tab={tab} navigation={meta} active={meta.file===tab.path} doc={session.docs.find((d:any)=>d.path===tab.path)} assets={assets} effectCatalog={project.effectCatalog} inputCatalog={project.inputCatalog} inputLive={project.inputLive} open={open} report={report} workspace={project.workspaceRoot} module={project.module||'camera'}/></FieldCreation.Provider>)}</div>;
+ const documentPanels=project&&<div className="document-panels" hidden={!meta.file}>{meta.tabs.map((tab:any)=><FieldCreation.Provider key={tab.path} value={project.inputLive?null:{types:newTypes,start:(type,done,referencePath,mount)=>setCreation({type,locked:true,mountSpace:mount?.space,mappingMount:type==='Mapping'?mount:undefined,directory:fieldDirectory(project,mount?.ownerPath||tab.path,type,referencePath),onCreated:done})}}>
+  <DialogTargetProvider value={{workspace:project.workspaceRoot,system:tab.cameraSystem==='post'||tab.cameraSystem==='gameplay'?tab.cameraSystem:system,path:tab.path,trail:tab.trail,section:tab.section,pane:pane?.id}}>
+   <AssetDocument fileTabs={meta.file===tab.path?fileTabs:null} cameraNav={tab.cameraSystem==='post'||tab.cameraSystem==='shared'&&postMode?null:cameraNav} hierarchy={hierarchy} wheelSettings={wheelSettings} tab={tab} navigation={meta} active={meta.file===tab.path} doc={session.docs.find((d:any)=>d.path===tab.path)} assets={assets} effectCatalog={project.effectCatalog} inputCatalog={project.inputCatalog} inputLive={project.inputLive} open={open} report={report} workspace={project.workspaceRoot} module={project.module||'camera'}/>
+  </DialogTargetProvider>
+ </FieldCreation.Provider>)}</div>;
  const documentMenus=<>
   {showIssues&&<div className="modal-overlay"><div className="modal diagnostics" role="dialog" aria-label={t('项目诊断')}><h2>{t('项目诊断')}</h2>{!issues.length&&<p>{t('校验通过，没有发现问题。')}</p>}{issues.map((i,n)=><button className={'problem '+i.severity} key={n} onClick={()=>{if(i.path){open(i.path);setShowIssues(false);}}}><div><b>{i.message}</b><small>{filename(i.path||'')} {i.field}</small></div></button>)}<div className="modal-actions"><button onClick={()=>setShowIssues(false)}>{t('关闭')}</button></div></div></div>}
   {tabMenu&&<div className="menu-dismiss" onPointerDown={()=>setTabMenu(null)}><div className="context-menu tab-menu" role="menu" style={{left:tabMenu.left,top:tabMenu.top}} onPointerDown={e=>e.stopPropagation()}>

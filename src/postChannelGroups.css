@@ -25,7 +25,7 @@
 .post-group-add{display:flex;align-items:center;justify-content:center;gap:.45em;width:100%;padding:.45em;color:var(--accent);border:1px solid var(--line);background:var(--surface-inset)}
 .post-group-add:enabled:hover{background:var(--surface-hover)}
 .post-picker{width:min(32rem,90vw);padding:0;color:var(--text);background:var(--surface);border:1px solid var(--control-edge);box-shadow:var(--panel-shadow);font:inherit}
-.post-picker::backdrop{background:#0007}
+.post-picker::backdrop{background:var(--modal-backdrop)}
 .post-picker-body{display:grid;gap:.8em;padding:1em}
 .post-picker header{display:flex;justify-content:space-between;align-items:center}
 .post-picker input{width:100%}

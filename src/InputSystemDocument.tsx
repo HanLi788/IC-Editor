@@ -7,6 +7,7 @@ import {DoubleClickAssetNavigation} from './AssetSlot';
 import {IconButton} from './Icon';
 import KeySequencePicker,{bindingUnits,formatKeySequence,splitBinding,type SequenceSide} from './KeySequencePicker';
 import InputMountTable from './InputMountTable';
+import {useShelfLaunch} from './DialogShelf';
 import {t} from './i18n';
 
 function FormCard({title,children}:{title:string;children:ReactNode}){
@@ -23,6 +24,7 @@ function choice(label:string,current:string,options:string[],change:(v:string)=>
 }
 
 function KeyBinding({value,catalog,onChange}:any){
+ const launch=useShelfLaunch();
  const [editing,setEditing]=useState<{side:SequenceSide;value:string}|null>(null);
  const parsed=splitBinding(value);
  const field=(side:SequenceSide,label:string,action:string)=>{
@@ -30,7 +32,11 @@ function KeyBinding({value,catalog,onChange}:any){
   return <FormField label={label}>
    <div className="mapping-sequence">
     <output aria-label={t(label)}>{sequence}</output>
-    <IconButton label={t(action)} icon="edit" disabled={!parsed} onClick={()=>setEditing({side,value})}/>
+    <IconButton label={t(action)} icon="edit" disabled={!parsed} onClick={()=>{
+     if(launch)launch({id:side,kind:'sequence',title:t(action),render:close=><KeySequencePicker side={side} value={value} catalog={catalog}
+      onChange={next=>onChange(next,value)} onClose={close}/>});
+     else setEditing({side,value});
+    }}/>
    </div>
   </FormField>;
  };

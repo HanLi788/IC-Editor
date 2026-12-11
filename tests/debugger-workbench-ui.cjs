@@ -78,6 +78,19 @@ async function main() {
     await page.getByRole('button', { name: '暂停', exact: true }).click();
     await page.locator('.cursor-a').waitFor();
     await page.locator('.cursor-b').waitFor();
+    const cursors=page.locator('.cursor-handle');
+    const positions=()=>cursors.evaluateAll(nodes=>nodes.map(node=>node.style.left));
+    const pausedPositions=await positions();
+    await page.evaluate(()=>window.cameraEditor.preferences({theme:'glaze'}));
+    await waitFor(()=>{
+      const canvas=document.querySelector('.xyplot');
+      return [...canvas.getContext('2d').getImageData(0,0,1,1).data].join() === '240,244,238,255';
+    });
+    const colors=await cursors.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).backgroundColor));
+    assert.notEqual(colors[0],colors[1]);
+    assert.deepEqual(colors,await page.locator('.read-a,.read-b').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).color)));
+    assert.deepEqual(await positions(),pausedPositions);
+    await page.evaluate(()=>window.cameraEditor.preferences({theme:'graphite'}));
     await page.getByRole('button', { name: '继续', exact: true }).click();
     await page.getByRole('button', { name: '添加数据窗口', exact: true }).click();
     await page.getByLabel('窗口名称', { exact: true }).fill('FOV');

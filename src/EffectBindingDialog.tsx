@@ -1,4 +1,5 @@
-import {useId,useLayoutEffect,useRef,useState} from 'react';
+import {useId,useRef,useState} from 'react';
+import {ShelfDialogWindow,ShelfHeading} from './DialogShelf';
 import CallParams from './CallParams';
 import {DraftPreview} from './DraftPreview';
 import EffectMappingPlot from './EffectMappingPlot';
@@ -19,24 +20,18 @@ export const shownEffectSource=(source:any)=>{
  return {Branch:'CameraViewpoint',Interface:source.Interface,Filter:source.Filter??(source.Object==='CurrentTarget'?'CurrentTarget':'CurrentViewpoint'),Params:params};
 };
 
-function Dialog({title,onClose,onApply,children}:{title:string;onClose:()=>void;onApply:()=>void;children:React.ReactNode}){
- const ref=useRef<HTMLDialogElement>(null);
- useLayoutEffect(()=>{
-  const node=ref.current!;
-  const opener=document.activeElement;
-  node.showModal();
-  return ()=>{node.close();if(opener instanceof HTMLElement&&opener.isConnected)opener.focus();};
- },[]);
- return <dialog ref={ref} className="effect-binding-dialog field-dialog" aria-label={title}
-  onCancel={event=>{event.preventDefault();onClose();}} onKeyDown={event=>{if(event.key==='Escape')event.stopPropagation();}}>
+function Dialog({title,onClose,onApply,children,busy}:{title:string;onClose:()=>void;onApply:()=>void;children:React.ReactNode;busy:boolean}){
+ return <ShelfDialogWindow className="effect-binding-dialog field-dialog" label={title} onCancel={()=>{if(!busy)onClose();}}>
   <form onSubmit={event=>{event.preventDefault();onApply();}}>
-   <header className="effect-binding-header"><Icon name="link"/><strong>{title}</strong><span className="spacer"/>
-    <IconButton type="button" icon="close" label={t('关闭')} onClick={onClose}/></header>
+   <ShelfHeading className="effect-binding-header" disabled={busy}
+    actions={<IconButton type="button" icon="close" label={t('关闭')} disabled={busy} onClick={onClose}/>}>
+    <Icon name="link"/><strong>{title}</strong><span className="spacer"/>
+   </ShelfHeading>
    {children}
-   <footer className="effect-binding-footer"><button type="button" onClick={onClose}>{t('取消')}</button>
-    <button className="primary" type="submit">{t('应用绑定')}</button></footer>
+   <footer className="effect-binding-footer"><button type="button" disabled={busy} onClick={onClose}>{t('取消')}</button>
+    <button className="primary" type="submit" disabled={busy}>{t('应用绑定')}</button></footer>
   </form>
- </dialog>;
+ </ShelfDialogWindow>;
 }
 
 function BoundaryExpression({label,value,output=false,onChange}:{label:string;value:string;output?:boolean;onChange:(value:string)=>void}){
@@ -61,7 +56,7 @@ const curveTypes={Bezier:'贝塞尔',CubicHermiteSpline:'三次 Hermite 样条',
 
 export default function EffectBindingDialog({label,initial,catalog,post,onApply,onClose}:any){
  const [cards,setCards]=useState(()=> (initial.length?initial:[effectBinding()]).map((binding:any,id:number)=>({id,binding})));
- const [selected,setSelected]=useState(0),[error,setError]=useState('');
+ const [selected,setSelected]=useState(0),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const nextId=useRef(cards.length),draftCurves=useRef(new Map<number,Map<string,any>>());
  const card=cards.find((item:any)=>item.id===selected)!;
  const patch=(fields:any)=>{
@@ -84,7 +79,8 @@ export default function EffectBindingDialog({label,initial,catalog,post,onApply,
   saved.set(curve.ParentType,{Curve:curve,Direction});draftCurves.current.set(selected,saved);
   patch(saved.get(type)||{Curve:changeEffectCurve(curve,type,Direction),Direction:undefined});
  };
- function apply(){
+ async function apply(){
+  if(busy)return;
   for(const [index,item] of cards.entries()){
    try{
     const row=item.binding,domain=parseEffectSet(row.Domain),range=parseEffectSet(row.Range,true);
@@ -97,9 +93,13 @@ export default function EffectBindingDialog({label,initial,catalog,post,onApply,
     }
    }catch(reason){setSelected(item.id);setError(`${t('绑定')} ${index+1} · ${t((reason as Error).message)}`);return;}
   }
-  onApply(cards.map((item:any)=>({...item.binding,Curve:item.binding.Curve||privateEffectCurve()})));
+  setBusy(true);
+  try{
+   await onApply(cards.map((item:any)=>({...item.binding,Curve:item.binding.Curve||privateEffectCurve()})));
+  }catch(reason){setError(String(reason instanceof Error?reason.message:reason).replace(/^Error invoking remote method '[^']+': Error: /,''));}
+  finally{setBusy(false);}
  }
- return <Dialog title={t('接口绑定')+' · '+label} onClose={onClose} onApply={apply}>
+ return <Dialog title={t('接口绑定')+' · '+label} onClose={onClose} onApply={apply} busy={busy}>
   <div className="effect-binding-layout">
    <aside className="effect-binding-rail" aria-label={t('绑定列表')}>
     <div className="effect-binding-rail-header"><strong>{t('绑定')}</strong>
@@ -126,6 +126,7 @@ export default function EffectBindingDialog({label,initial,catalog,post,onApply,
 
 function BindingEditor({row,catalog,post,patch,changeType}:any){
  const [showFilters,setShowFilters]=useState(false),[point,setPoint]=useState(0);
+ const objectId=useId();
  const source=shownEffectSource(row.Source);
  const branches=catalog.branches||[],methods=branches.find((branch:any)=>branch.name===source.Branch)?.interfaces||[];
  const rawFilter=source.Filter||'CurrentViewpoint';
@@ -157,8 +158,8 @@ function BindingEditor({row,catalog,post,patch,changeType}:any){
     onChange={event=>setSource({Interface:event.target.value,Params:[]})}>
     <option value="" disabled>{t('请选择接口')}</option>{source.Interface&&!methods.includes(source.Interface)&&<option>{source.Interface}</option>}
     {methods.map((method:string)=><option key={method}>{method}</option>)}</select></label>
-   <div className="effect-binding-object"><label htmlFor="effect-current-object">{t('对象下标')}</label>
-    <div><select id="effect-current-object" disabled={filter!=='None'} value={filter==='None'?manualIndex:''} onChange={event=>{
+   <div className="effect-binding-object"><label htmlFor={objectId}>{t('对象下标')}</label>
+    <div><select id={objectId} disabled={filter!=='None'} value={filter==='None'?manualIndex:''} onChange={event=>{
      setManualIndex(event.target.value);setSource({Filter:event.target.value});
     }}>{filter!=='None'&&<option value="">{t('由过滤规则选择')}</option>}{indexes.map(index=><option key={index}>{index}</option>)}</select>
     <IconButton type="button" icon="filter" label={t('过滤规则')} aria-expanded={showFilters} onClick={()=>setShowFilters(value=>!value)}/></div></div>

@@ -57,9 +57,7 @@ export function seriesLabel(series:Series,index?:number,other?:number) {
   const shown=index ?? other;
   return shown===undefined ? series.label : `${series.label} #${shown}`;
 }
-const palette=["#ff8279","#80c8ff","#8cdbab","#ebbd72","#cc9bf5","#5edace"];
-export function fieldSeries(binding?:Source):Series[] {
-  if(!binding) return [];
+export function fieldSeries(binding:Source,palette:string[]):Series[] {
   const fields=binding.schema?.Result==="table" ? binding.schema.Fields : undefined;
   return (fields?Object.keys(fields).sort():[""]).map((key,i)=>{
     const style=binding.call.series?.[key];

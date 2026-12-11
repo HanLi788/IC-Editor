@@ -21,6 +21,13 @@
   --warning: #f6c775;
   --danger: #f59891;
   --link: #a9d5ff;
+  --status-online: #71d6a7;
+  --scrollbar-thumb: #6589a0;
+  --overlay-ink: #071827;
+  --debug-cursor-a: #ffd28d;
+  --debug-cursor-b: #83e2f5;
+  --debug-event: #f58e92;
+  --debug-series-colors: #ff9b92 #77d7f5 #80dcaf #f6c775 #bda8f3 #7adad7;
   --title-surface: #0c2136;
   --launch-surface: #1c4963;
   --camera-ink: #72d4cb;
@@ -60,6 +67,13 @@
   --warning: #875b1c;
   --danger: #9d343e;
   --link: #174e95;
+  --status-online: #246b48;
+  --scrollbar-thumb: #68887d;
+  --overlay-ink: #213b34;
+  --debug-cursor-a: #87501b;
+  --debug-cursor-b: #24568f;
+  --debug-event: #ad3547;
+  --debug-series-colors: #a73946 #24568f #287354 #87501b #674981 #086b63;
   --title-surface: #21433d;
   --launch-surface: #a03f33;
   --camera-ink: #19786a;
@@ -99,6 +113,13 @@
   --warning: #e8bc7a;
   --danger: #f99b9f;
   --link: #acd9ff;
+  --status-online: #a5c7b5;
+  --scrollbar-thumb: #98798c;
+  --overlay-ink: #201722;
+  --debug-cursor-a: #f4bd79;
+  --debug-cursor-b: #c8b4ef;
+  --debug-event: #f496a4;
+  --debug-series-colors: #f6a3a0 #a8c9ec #a5c7b5 #e8bc7a #c8a4db #80cdc5;
   --title-surface: #211a23;
   --launch-surface: #694333;
   --camera-ink: #a5c7b5;
@@ -130,7 +151,7 @@
   .chrome-menu-strip,.chrome-popup,.context-menu { background:var(--surface); color:var(--text); border-color:var(--line) }
   .chrome-row kbd { color:var(--text-muted) }
   .chrome-divider { background:var(--line) }
-  .chrome-menubar button:is(:hover,:focus-visible,[aria-expanded=true]),.chrome-actions button:enabled:hover { background:var(--surface-hover) }
+  .chrome-menubar button:is(:hover,:focus-visible,[aria-expanded=true]) { background:var(--surface-hover) }
   .chrome-actions .ui-icon,.chrome-home .ui-icon,.detail-path button .ui-icon,.split-pane-heading button .ui-icon { color:var(--tool-ink) }
   .chrome-actions button:disabled .ui-icon { color:var(--text-dim) }
   .window-title .ui-icon { color:inherit }
@@ -182,17 +203,7 @@
   .curve-asset-control .curve-asset-link:is(:hover,:focus-visible) { color:var(--link); background:var(--surface-hover) }
   .detail-hierarchy [aria-pressed=true],.detail-hierarchy-item[data-selected=true],.split-pane[data-active=true]>.split-pane-heading { background:var(--selection); color:var(--selection-text) }
   .detail-hierarchy :is([aria-pressed=true],[data-selected=true]) .ui-icon,.folder-row.selected .ui-icon { color:var(--selection-text) }
-  .split-workspace { --split-green:var(--collaboration-green) }
-  .split-handle::after { border-color:color-mix(in srgb,var(--split-green) 40%,var(--title-surface)) }
-  .split-grip::after { background:color-mix(in srgb,var(--text-muted) 65%,var(--surface)) }
   .debug-workbench .entry-content { background:var(--metadata-surface) }
-  .debug-workbench main { background:var(--edit-surface) }
-  .debug-workbench .debug-dialog { background:var(--surface); color:var(--text); border-color:var(--line) }
-  .debug-workbench :is(select,.pause,.debug-dialog button,.debug-dialog input) { background:var(--field-surface); color:var(--text); border-color:var(--control-edge) }
-  .debug-workbench :is(.debug-dialog label,.debug-dialog p,td small,.endpoint span,.endpoint b) { color:var(--text-muted) }
-  .debug-workbench footer { background:var(--metadata-surface); color:var(--text-muted); border-color:var(--line) }
-  .debug-workbench :is(.debug-dialog button.primary,.entry-action:enabled,.debug-field-dialog footer .primary) { background:var(--selection); color:var(--selection-text); border-color:var(--accent-muted) }
-  .debug-workbench .entry-action:disabled { background:var(--surface-raised); border-color:var(--line); color:var(--text-muted) }
 }
 @keyframes theme-launch-breathe {
   50% { background:color-mix(in srgb,var(--launch-surface) 88%,white); border-color:var(--accent) }
@@ -216,9 +227,6 @@
   button.home-module { background:linear-gradient(100deg,#fcfdf9 45%,#f1f7ee); border-color:#bbcfc3; box-shadow:0 2px 4px #324e4312 }
   .home-module-icon { border-radius:50%; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--module-ink) 30%,transparent) }
   .file-tab.active { box-shadow:inset 0 2px var(--launch-surface) }
-  .debug-workbench :is(.settings-group legend,.sampling-tree h2,.plot-clear,.info-points button,.control-toggle) { color:var(--heading-ink) }
-  .debug-workbench :is(.interests label,.sampling-options p,.frame-count,.field-options small) { color:var(--text-muted) }
-  .debug-workbench :is(.interests input,.field-options select) { background:var(--field-surface) }
 }
 :root[data-editor-theme="amber"] {
   .home-modules,.debug-workbench .entry-screen { background-image:radial-gradient(ellipse at 100% 100%,#4a303b88,transparent 65%) }

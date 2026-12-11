@@ -73,7 +73,10 @@ export default function AssetDocument({fileTabs,cameraNav,hierarchy,effectCatalo
   await flushDocumentEdits(sourcePath);
   return trackDocumentEdit(tab.path,api.duplicateMapping({path:tab.path,name,sourcePath}));
  })());
- const transform=(update:any)=>send(trackDocumentEdit(tab.path,(async()=>{await flushRangeEdits(tab.path);return queueDocumentEdit(tab.path,async()=>{const current=(await api.ensure(tab.path)).docs.find((item:any)=>item.path===tab.path);if(!current)throw Error(t('文档未打开'));const next=update(parse(current.text));return next?api.editText({path:tab.path,text:format(next),baseText:current.text}):false;});})()));
+ const transform=(update:any,reportError=true)=>{
+  const job=trackDocumentEdit(tab.path,(async()=>{await flushRangeEdits(tab.path);return queueDocumentEdit(tab.path,async()=>{const current=(await api.ensure(tab.path)).docs.find((item:any)=>item.path===tab.path);if(!current)throw Error(t('文档未打开'));const next=update(parse(current.text));return next?api.editText({path:tab.path,text:format(next),baseText:current.text}):false;});})());
+  return reportError?send(job):job;
+ };
  const previewNumber=(name:string,value:number|null)=>api.previewNumber({path:tab.path,name,value,version:doc.version}).catch(()=>{});
  const props={value,assets,previewNumber,onNavigate:navigate,onField:editField,onTransform:transform,path:tab.path,inputCatalog};
  let body;

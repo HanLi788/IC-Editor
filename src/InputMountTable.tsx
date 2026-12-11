@@ -10,6 +10,7 @@ import FieldDialog from './FieldDialog';
 import FixedTable from './FixedTable';
 import {IconButton} from './Icon';
 import KeySequencePicker,{formatKeySequence,splitBinding,type SequenceSide} from './KeySequencePicker';
+import {useShelfLaunch} from './DialogShelf';
 import MetadataInput from './MetadataInput';
 import NumericInput from './NumericInput';
 import {assetReference,documentId} from './assetPaths.mjs';
@@ -18,6 +19,7 @@ import {t} from './i18n';
 export default function InputMountTable({path,assetType,value,assets,onNavigate,onField,onLinkedField,onDuplicateMapping,onLocate,inputCatalog,inputLive}:any){
  const root=assetType==='InputSystem', field=root?'IMCs':'Mappings', type=root?'IMC':'Mapping';
  const api=useEditorApi();
+ const launch=useShelfLaunch();
  const [importError,setImportError]=useState('');
  async function importMapping(){
   try{
@@ -40,8 +42,8 @@ export default function InputMountTable({path,assetType,value,assets,onNavigate,
  useLayoutEffect(()=>{
   const next=rows.map(r=>r.name),name=pendingPriority.current;
   if(name&&lastOrder.current.indexOf(name)!==next.indexOf(name)){
-   const row=Array.from(table.current?.querySelectorAll('tr[data-mount-name]')||[]).find(el=>el.getAttribute('data-mount-name')===name);
-   row?.animate([{backgroundColor:'#675537'},{backgroundColor:'transparent'}],{duration:1100});
+   const row=Array.from(table.current?.querySelectorAll<HTMLTableRowElement>('tr[data-mount-name]')||[]).find(el=>el.getAttribute('data-mount-name')===name);
+   for(const cell of Array.from(row?.cells||[]))cell.animate([{backgroundColor:'var(--warning-surface)'},{}],{duration:1100});
    pendingPriority.current='';
   }
   lastOrder.current=next;
@@ -65,7 +67,13 @@ export default function InputMountTable({path,assetType,value,assets,onNavigate,
   if(!parsed)return <span title={asset.data.KeyName}>{asset.data.KeyName||'—'}</span>;
   const secondary=formatKeySequence(parsed.secondary),primary=formatKeySequence(parsed.primary,parsed.axes);
   const edit=(side:SequenceSide,title:string)=><IconButton label={name+' '+t(title)} title={t(title)} icon="edit"
-   onClick={()=>setBinding({side,asset,value:asset.data.KeyName})}/>;
+   onClick={()=>{
+    const value=asset.data.KeyName;
+    if(launch)launch({id:asset.path+':'+side,kind:'sequence',title:name+' '+t(title),asset:asset.path,
+     render:close=><KeySequencePicker side={side} value={value} catalog={inputCatalog} onClose={close}
+      onChange={next=>write(asset,'KeyName',next,value)}/>});
+    else setBinding({side,asset,value});
+   }}/>;
   return <div className="sequence-cell">
    {edit('secondary','编辑副序列')}
    <span className="sequence-text" title={secondary}>{secondary}</span>

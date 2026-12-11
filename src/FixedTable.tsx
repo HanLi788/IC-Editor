@@ -1,7 +1,7 @@
 import type {TableHTMLAttributes,ReactNode} from 'react';
 
 export const tableColumns={
- effect:[180,328,190,216,72],properties:[192,164,224,96,216],
+ effect:[72,180,328,190,216],properties:[192,164,224,96,216],
 };
 type Props=TableHTMLAttributes<HTMLTableElement>&{columns:number[];children:ReactNode;stretchLastColumn?:boolean};
 export default function FixedTable({columns,children,style,stretchLastColumn=false,...props}:Props){

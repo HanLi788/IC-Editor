@@ -1,5 +1,5 @@
-:root{--title-height:max(2rem,30px,env(titlebar-area-height,30px));--frame-height:var(--title-height)}
-:root:has(.chrome-menubar){--frame-height:calc(var(--title-height) + max(24px,2rem))}
+:root{--title-height:max(2rem,30px,env(titlebar-area-height,30px));--frame-height:calc(var(--title-height) + var(--dialog-shelf-height))}
+:root:has(.chrome-menubar){--frame-height:calc(var(--title-height) + var(--dialog-shelf-height) + max(24px,2rem))}
 .window-chrome{position:fixed;inset:0 0 auto;z-index:10001;background:#20252a;color:#e4e7ea;user-select:none}
 .window-title{
  margin-left:env(titlebar-area-x,0px);width:env(titlebar-area-width,calc(100% - 145px));
@@ -11,7 +11,7 @@
 .chrome-menubar,.chrome-actions{display:flex;align-items:stretch}
 .chrome-actions{align-items:center;gap:2px}
 .chrome-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:100%;min-width:26px;padding:0 5px;color:inherit;background:transparent;border:0;box-shadow:none}
-.chrome-actions button:hover:not(:disabled),.chrome-actions button:focus-visible{background:#3c4955}
+.chrome-actions button:enabled:is(:hover,:focus-visible){background:var(--surface-hover)}
 .chrome-actions button:disabled{opacity:.4}
 .chrome-actions>span{height:55%;margin:0 3px;border-left:1px solid var(--line)}
 .chrome-actions kbd{color:var(--text-muted);font-size:.85rem}

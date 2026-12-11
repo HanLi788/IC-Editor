@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {KeyboardEvent as ReactKeyEvent,ReactNode} from 'react';
 import Icon from './Icon';
 import {t} from './i18n';
+import {DialogShelf} from './DialogShelf';
 
 export type MenuEntry={
  id:string;label?:string;type?:string;checked?:boolean;enabled?:boolean;role?:string;
@@ -107,6 +108,7 @@ export default function WindowChrome({title,menu,disabled,onError,onHome,actions
  }
  return <div className="window-chrome">
   <div className="window-title"><Icon name="camera" size={15}/><span>{title}</span></div>
+  <DialogShelf/>
   {!!menu.length&&<div className="chrome-menu-strip"><div ref={bar} className="chrome-menubar" role="menubar" onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))close();}}>
    {onHome&&<button className="chrome-home" aria-label={t('返回首页')} title={t('返回首页')} disabled={disabled} onClick={()=>{close();onHome();}}><Icon name="home"/></button>}
    {menu.map((item,index)=>{

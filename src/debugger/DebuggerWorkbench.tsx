@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Icon,{IconButton} from '../Icon';
 import {t,tt} from '../i18n';
+import {useEditorTheme} from '../editorTheme';
 import {
   Call,
   Frame,
@@ -43,6 +44,7 @@ function readPref<T>(key: string, standard: T): T {
 type Frozen = {session:string;lastFrame:number;lastEvent:number;now:number};
 type Viewport = {scope:string;count:number;start?:number};
 export default function DebuggerWorkbench({api,settingsRequest,navigating,onInitialized}: {api:DebuggerApi; settingsRequest:number; navigating:boolean; onInitialized?:(error?:string)=>void}) {
+  const theme=useEditorTheme();
   const [controlsCollapsed,setControlsCollapsed]=useState(()=>readPref<unknown>("csd-controls-collapsed",false)===true);
   const [clearedAt,setClearedAt]=useState(0);
   const [cacheVersion,setCacheVersion]=useState(0);
@@ -308,16 +310,17 @@ export default function DebuggerWorkbench({api,settingsRequest,navigating,onInit
   };
   const configuredCurves=useMemo(()=>{
     if(!panel || !project) return [];
+    const colors=getComputedStyle(document.documentElement).getPropertyValue('--debug-series-colors').trim().split(/\s+/);
     return panel.calls.flatMap(call=>{
       const schema=project.catalog[call.Branch]?.[call.Interface];
       if(!schema || call.enabled===false || call.Session!==session) return [];
       const fields=selectedFields(panel,call,schema);
-      return fieldSeries({call,id:callKey(call),schema}).filter(s=>fields.includes(s.key)).map(s=>({
+      return fieldSeries({call,id:callKey(call),schema},colors).filter(s=>fields.includes(s.key)).map(s=>({
         ...s,key:JSON.stringify([call.cardId,s.key]),
         label:callName(call)+(s.key ? "."+s.key : ""),
       }));
     });
-  },[panel,project?.catalog,session]);
+  },[panel,project?.catalog,session,theme]);
   const onlineCurves=useMemo(()=>new Set(panel ? configuredCurves.filter(item=>
     recordsCall(panel,item.call,project?.session) && findMember(item.call,projectMembers)).map(item=>item.key) : []),
     [panel,configuredCurves,project?.session,projectMembers]);

@@ -5,7 +5,7 @@ import {t} from './i18n';
 import './splitWorkspace.css';
 
 type PaneStartup={preparing:boolean;onInitialized:(id:HomeSystem,error?:string)=>void};
-export type PaneControls=PaneStartup&{id:HomeSystem;active:boolean;expanded:boolean;toggle:()=>void;reset:()=>void;home:()=>void;root:string};
+export type PaneControls=PaneStartup&{id:HomeSystem;active:boolean;expanded:boolean;focus:()=>void;toggle:()=>void;reset:()=>void;home:()=>void;root:string};
 type ResizeAxis='width'|'height'|'both';
 const clampPercent=(value:number)=>Math.max(20,Math.min(80,value));
 export default function SplitWorkspace({modules,root,home,render,preparing,onInitialized}:PaneStartup&{modules:HomeSystem[];root:string;home:()=>void;render:(pane:PaneControls)=>ReactNode}){
@@ -47,7 +47,7 @@ export default function SplitWorkspace({modules,root,home,render,preparing,onIni
     hidden={expanded&&!active} onPointerDownCapture={()=>setFocus(id)} onFocusCapture={()=>setFocus(id)}>
     <header className="split-pane-heading"><Icon name={module.icon}/><b>{t(module.title)}</b>
      <IconButton icon={expanded?'fullscreenExit':'fullscreenEnter'} label={t(expanded?'还原面板':'放大面板')} title={t(expanded?'还原面板':'放大面板')+' (F11)'} onClick={toggle}/></header>
-    {render({id,active,expanded,toggle,reset:()=>{setWidth(initial);setHeight(50);setExpanded(false);},home,root,preparing,onInitialized})}
+    {render({id,active,expanded,focus:()=>setFocus(id),toggle,reset:()=>{setWidth(initial);setHeight(50);setExpanded(false);},home,root,preparing,onInitialized})}
    </section>;
   })}
   {!expanded&&<>

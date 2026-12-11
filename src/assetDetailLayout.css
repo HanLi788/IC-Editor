@@ -53,6 +53,7 @@
 .detail-lanes{flex:1 1 auto;min-width:0;display:flex;overflow-x:auto;scrollbar-width:thin}
 .detail-lane{flex:1 0 auto;width:max-content;min-width:8rem;border-right:1px solid var(--line-dark);display:flex;flex-direction:column}
 .detail-lane>header select{flex:1;max-height:23px}.detail-lane-list{overflow-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;position:relative;flex:1}
+.document-header .file-tabs,.camera-table-list,.detail-lanes,.detail-lane-list{scrollbar-color:var(--scrollbar-thumb) var(--scrollbar-track)}
 .detail-hierarchy-item{display:flex;align-items:center;min-width:0;border-left:2px solid transparent}
 .detail-hierarchy-item>button:first-child{display:flex;flex:1;min-width:0;align-items:center;gap:7px;padding:5px 6px;border:0;box-shadow:none;background:transparent;text-align:left}
 .detail-hierarchy-item>button:first-child>span:last-child{white-space:nowrap}.detail-hierarchy-item b{font-weight:500}

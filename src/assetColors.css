@@ -39,19 +39,22 @@
 .inline-metadata .metadata-preview{display:block;width:100%;text-align:left;padding:3px 4px;overflow:hidden;text-overflow:ellipsis;cursor:text}
 .inline-metadata textarea{display:block;min-height:40px;resize:vertical}
 .input-mount-table th{vertical-align:middle}.input-mount-table .asset-card-name{min-width:0}
-dialog.key-sequence-dialog{width:min(850px,94vw);max-width:94vw;max-height:90vh;overflow:auto;padding:18px;color:var(--text);background:#282c30;border:1px solid #59616a;border-radius:5px}
-dialog.key-sequence-dialog::backdrop{background:#0009}
+dialog.key-sequence-dialog{width:min(850px,94vw);max-width:94vw;max-height:90vh;overflow:auto;padding:18px;color:var(--text);background:var(--surface);border:1px solid var(--control-edge);border-radius:5px}
+dialog.key-sequence-dialog::backdrop{background:var(--modal-backdrop)}
 .key-sequence-dialog h2,.key-sequence-dialog h3{margin:0 0 10px}
 .sequence-mode,.virtual-key-row,.virtual-mouse{display:flex;align-items:center;gap:4px}
 .sequence-mode,.chosen-signals{margin:8px 0}
 input.chosen-signals:read-only{display:block;width:100%;min-height:36px;padding:6px 9px;color:var(--text);background:var(--surface-inset)}
 .chosen-signals::placeholder{color:var(--text-muted)}
 .virtual-devices{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}.virtual-devices section{max-width:100%}.virtual-devices section:first-child{flex:1 1 530px}
-.virtual-key-row{margin:4px 0;flex-wrap:wrap}.virtual-key-row button,.virtual-mouse button{min-width:30px;min-height:30px;padding:3px 6px;border:1px solid #585e64;border-bottom-width:2px;border-radius:3px;background:#32373c}
+.virtual-key-row{margin:4px 0;flex-wrap:wrap}.virtual-key-row button,.virtual-mouse button{min-width:30px;min-height:30px;padding:3px 6px;border:1px solid var(--control-edge);border-bottom-width:2px;border-radius:3px;background:var(--control-face)}
 .virtual-key-row button[aria-label=SpaceBar]{min-width:110px}.virtual-key-row button[aria-label=Tab],.virtual-key-row button[aria-label=CapsLock]{min-width:45px}
-.virtual-mouse-body{width:132px;height:132px;margin:0 auto 8px;border:1px solid #626c75;border-radius:52px 52px 46px 46px;display:flex;align-items:flex-start;justify-content:center;gap:2px;padding:9px 4px;background:linear-gradient(100deg,#31373c,#262b30);overflow:hidden}
-.virtual-mouse-body button{width:40px;height:61px;border:1px solid #57616a;background:#393f46;border-radius:22px 8px 3px 3px}.virtual-mouse-body button[aria-label=MiddleMouseButton]{width:29px;height:42px;margin-top:2px;padding:0;border-radius:12px;background:#484f56}.virtual-mouse-body button[aria-label=RightMouseButton]{border-radius:8px 22px 3px 3px}.virtual-mouse-body button[aria-pressed=true]{background:#3b5662;border-color:#80acbe}
-.virtual-mouse{display:grid;grid-template-columns:repeat(3,auto)}.virtual-key-row button[aria-pressed=true],.virtual-mouse button[aria-pressed=true],.sequence-mode button[aria-pressed=true]{background:#3b5662;border-color:#80acbe}
+.virtual-mouse-body{width:132px;height:132px;margin:0 auto 8px;border:1px solid var(--control-edge);border-radius:52px 52px 46px 46px;display:flex;align-items:flex-start;justify-content:center;gap:2px;padding:9px 4px;background:linear-gradient(100deg,var(--surface-raised),var(--surface-inset));overflow:hidden}
+.virtual-mouse-body button{width:40px;height:61px;border:1px solid var(--control-edge);background:var(--control-face);border-radius:22px 8px 3px 3px}.virtual-mouse-body button[aria-label=MiddleMouseButton]{width:29px;height:42px;margin-top:2px;padding:0;border-radius:12px;background:var(--surface-header)}.virtual-mouse-body button[aria-label=RightMouseButton]{border-radius:8px 22px 3px 3px}
+.virtual-mouse{display:grid;grid-template-columns:repeat(3,auto)}
+.key-sequence-dialog :is(.virtual-devices,.sequence-mode) button:enabled:hover{background:var(--surface-hover)}
+.key-sequence-dialog :is(.virtual-devices,.sequence-mode) button[aria-pressed=true]{background:var(--selection);color:var(--selection-text);border-color:var(--accent-muted)}
+.key-sequence-dialog :is(.virtual-devices,.sequence-mode) button[aria-pressed=true]:enabled:hover{background:color-mix(in srgb,var(--selection) 82%,var(--accent));border-color:var(--accent)}
 .virtual-devices button{position:relative}
 .key-order{position:absolute;top:-4px;right:-3px;z-index:1;display:flex;gap:2px;pointer-events:none;font-variant-numeric:tabular-nums}
 .key-order>span{display:grid;place-items:center;height:15px;min-width:15px;padding-inline:2px;border:1px solid var(--surface-inset);border-radius:999px;background:var(--accent);color:var(--surface-inset);font-size:0.83333rem;line-height:1;font-weight:700}
