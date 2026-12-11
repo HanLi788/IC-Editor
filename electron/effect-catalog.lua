@@ -82,6 +82,8 @@ if not ok then issues[#issues+1]={path='ObjectHostingSystem/ObjectHostingConfig.
 local filterEvents=false
 local definitionOk,postDefinition=pcall(require,'CameraFramework.Editor.PostProcessingSystem.AssetLoading.AssetDefinition')
 local filterTransitions=definitionOk and postDefinition.FILTER_TRANSITIONS==true
+local channelOk,channel=pcall(require,'CameraFramework.Editor.Validation.EffectChannel')
+local bezierMappingDirection=channelOk and channel.BEZIER_MAPPING_DIRECTION==true
 local postTypesOk,postTypes=pcall(require,'CameraFramework.PostProcessingSystem.AssetTypes')
 local noneFilterId=postTypesOk and postTypes.NoneFilterAsset
 if bundle.modules['CameraFramework.Shared.AssetEventFormat'] then
@@ -112,4 +114,4 @@ if bundle.modules['CameraFramework.Shared.AssetEvents'] then
     if eventsOk then eventPaths=encode(paths,'eventPaths')
     else issues[#issues+1]={path='EventBus/Events.lua',severity='error',message=tostring(paths)} end
 end
-io.write('EFFECT_CATALOG:{"rigSections":'..rigSections..',"templates":'..encode(templates)..',"references":'..encode(referenceOk and references or {})..',"referenceIssue":'..quote(referenceOk and '' or references)..',"branches":'..encode(ok and branches or {},'branches')..',"channels":'..encode(channels,'channels')..',"outputs":'..encode(outputs,'channels')..',"postProcessing":'..encode(postProcessing,'postProcessing')..',"filters":'..encode(filters,'filters')..',"performanceTypes":'..encode(performanceTypes,'performanceTypes')..',"performanceTypeIssue":'..quote(performanceTypeIssue)..',"eventPaths":'..eventPaths..',"filterEvents":'..encode(filterEvents)..',"filterTransitions":'..encode(filterTransitions)..',"noneFilterId":'..(noneFilterId and quote(noneFilterId) or 'null')..',"issues":'..encode(issues,'issues')..'}\n')
+io.write('EFFECT_CATALOG:{"rigSections":'..rigSections..',"templates":'..encode(templates)..',"references":'..encode(referenceOk and references or {})..',"referenceIssue":'..quote(referenceOk and '' or references)..',"branches":'..encode(ok and branches or {},'branches')..',"channels":'..encode(channels,'channels')..',"outputs":'..encode(outputs,'channels')..',"postProcessing":'..encode(postProcessing,'postProcessing')..',"filters":'..encode(filters,'filters')..',"performanceTypes":'..encode(performanceTypes,'performanceTypes')..',"performanceTypeIssue":'..quote(performanceTypeIssue)..',"eventPaths":'..eventPaths..',"filterEvents":'..encode(filterEvents)..',"filterTransitions":'..encode(filterTransitions)..',"bezierMappingDirection":'..encode(bezierMappingDirection)..',"noneFilterId":'..(noneFilterId and quote(noneFilterId) or 'null')..',"issues":'..encode(issues,'issues')..'}\n')

@@ -80,8 +80,9 @@ export default function EffectBindingDialog({label,initial,catalog,post,onApply,
  };
  const changeType=(type:string)=>{
   const curve=card.binding.Curve||privateEffectCurve(),saved=draftCurves.current.get(selected)||new Map();
-  saved.set(curve.ParentType,curve);draftCurves.current.set(selected,saved);
-  patch({Curve:saved.get(type)||changeEffectCurve(curve,type)});
+  const {Direction}=card.binding;
+  saved.set(curve.ParentType,{Curve:curve,Direction});draftCurves.current.set(selected,saved);
+  patch(saved.get(type)||{Curve:changeEffectCurve(curve,type,Direction),Direction:undefined});
  };
  function apply(){
   for(const [index,item] of cards.entries()){
@@ -134,6 +135,7 @@ function BindingEditor({row,catalog,post,patch,changeType}:any){
  const setSource=(values:any)=>patch({Source:{Branch:source.Branch||'',Interface:source.Interface||'',Filter:rawFilter,Params:source.Params||[],...values}});
  const domain=row.Domain??'',range=row.Range??'',inputs=editableParts(domain);
  const curve=row.Curve||privateEffectCurve();
+ const reversed=curve.ParentType==='Bezier'&&row.Direction==='Reverse';
  const setParts=(parts:typeof inputs)=>patch({Domain:parts.map(part=>interval(part.min,part.max,part.left,part.right)).join(' or ')});
  const editPart=(index:number,fields:Partial<(typeof inputs)[number]>)=>setParts(inputs.map((part,i)=>i===index?{...part,...fields}:part));
  const setBounds=(axis:'x'|'y',min:number,max:number,index=0)=>{
@@ -163,13 +165,20 @@ function BindingEditor({row,catalog,post,patch,changeType}:any){
   </div>
   <div className="effect-binding-content">
    <div className="effect-plot-panel">
-    <div className="effect-plot-controls"><label>{t('曲线类型')}<select aria-label={t('曲线类型')} value={curve.ParentType} onChange={event=>{changeType(event.target.value);setPoint(0);}}>
+    <EffectMappingPlot domain={domain} range={range} inputParts={inputs} curve={curve} reversed={reversed} selected={point} onSelect={setPoint}
+     onBounds={setBounds} onCurve={curve=>patch({Curve:curve})} controls={<>
+     <label>{t('曲线类型')}<select aria-label={t('曲线类型')} value={curve.ParentType} onChange={event=>{changeType(event.target.value);setPoint(0);}}>
      {Object.entries(curveTypes).filter(([type])=>type!=='LinearPolyline'||catalog.multipleEffectBindings||curve.ParentType===type).map(([type,label])=><option key={type} value={type}>{t(label)}</option>)}</select></label>
+     {curve.ParentType==='Bezier'&&catalog.bezierMappingDirection&&<label className="effect-mapping-direction">
+      {t('映射方向')}<select aria-label={t('映射方向')} value={reversed?'Reverse':'Forward'}
+       onChange={event=>patch({Direction:event.target.value==='Reverse'?'Reverse':undefined})}>
+       <option value="Forward">{t('正向映射')}</option>
+       <option value="Reverse">{t('反向映射')}</option>
+      </select>
+     </label>}
      {curve.Points&&<><IconButton type="button" icon="plus" label={t('添加曲线节点')} onClick={addPoint}/>
       <IconButton type="button" icon="trash" label={t('移除曲线节点')} disabled={point<=0||point>=curve.Points.length-1} onClick={deletePoint}/></>}
-    </div>
-    <EffectMappingPlot domain={domain} range={range} inputParts={inputs} curve={curve} selected={point} onSelect={setPoint}
-     onBounds={setBounds} onCurve={curve=>patch({Curve:curve})}/>
+    </>}/>
    </div>
    <aside className="effect-binding-inspector">
     {showFilters?<fieldset><legend>{t('过滤规则')}</legend>{['None',...(catalog.filters||[])].map(name=>

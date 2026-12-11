@@ -10,8 +10,8 @@ export function effectBinding(){return {Domain:'[0,1]',Range:'[0,1]',Curve:priva
 
 export function effectBindings(row){
  if(row.Bindings)return row.Bindings;
- const {Source,Domain,Range,Curve,SmoothTime,Reachability}=row;
- return [Object.fromEntries(Object.entries({Source,Domain,Range,Curve,SmoothTime,Reachability}).filter(([,value])=>value!==undefined))];
+ const {Source,Domain,Range,Curve,Direction,SmoothTime,Reachability}=row;
+ return [Object.fromEntries(Object.entries({Source,Domain,Range,Curve,Direction,SmoothTime,Reachability}).filter(([,value])=>value!==undefined))];
 }
 
 export function applyEffectBindings(row,bindings,bWrite){
@@ -22,10 +22,13 @@ export function applyEffectBindings(row,bindings,bWrite){
  return bindings.length===1&&!row.Bindings?{...channel,...bindings[0]}:{...channel,Bindings:bindings};
 }
 
-export function changeEffectCurve(curve,type){
+export function changeEffectCurve(curve,type,direction){
  const next=privateEffectCurve(curveTemplate(type));
  if(!curve)return next;
- const sample=x=>clamp(curveY(curve,x),0,1);
+ const sample=x=>{
+  const weight=clamp(curveY(curve,x),0,1);
+  return curve.ParentType==='Bezier'&&direction==='Reverse'?1-weight:weight;
+ };
  if(type==='Bezier'){
   next.P2.Y=sample(next.P2.X);
   next.P3.Y=sample(next.P3.X);
