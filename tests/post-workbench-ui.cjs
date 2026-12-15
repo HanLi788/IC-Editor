@@ -5,6 +5,7 @@ const {setTimeout:delay}=require('node:timers/promises');
 const {_electron:electron}=require('playwright');
 const {fixture}=require('./framework-fixture.cjs');
 const {documentReference}=require('../electron/asset-protocol.cjs');
+const {postGroupLabel}=require('../src/postProcessingLabels.mjs');
 
 async function until(check){
  const deadline=Date.now()+20000;
@@ -32,6 +33,18 @@ async function until(check){
  const effect=entry.refs.find(ref=>ref.type==='PostEffect');
  const curve=assets.find(asset=>asset.path==='Assets/Shared/CurveAssets/Bezier/Linear.curve');
  assert.ok(filter&&effect&&curve);
+ const effectData=assets.find(asset=>asset.path===effect.path).data;
+ const channelAsset=assets.find(asset=>asset.type==='PostChannel');
+ const sections=channelAsset.data.Sections;
+ const depth=sections.splice(sections.findIndex(section=>section.Group==='DepthOfField'),1)[0];
+ depth.Label.zh='景深设置';
+ depth.Description='景深分组的资产说明';
+ depth.Channels.reverse();
+ const focus=depth.Channels.find(channel=>channel.Name==='FocusDistance');
+ focus.Description='通道目录中的景深对焦说明';
+ delete focus.Summary;
+ sections.push(depth);
+ await fs.writeFile(path.join(project.root,channelAsset.path),JSON.stringify(channelAsset.data,null,2));
  const rig='Assets/GameplayCameraSystem/CameraAssets/IdleCamera/Default/Default.rig';
  const gameRoot='Assets/GameplayCameraSystem',postRoot='Assets/PostProcessingSystem',sharedRoot='Assets/Shared';
  const gameDirectory=gameRoot+'/CameraAssets/ActionCamera',postDirectory=postRoot+'/Filter';
@@ -158,11 +171,24 @@ async function until(check){
   await basic.click();
   const effectPanel=page.getByRole('tabpanel',{name:effect.path,exact:true});
   await effectPanel.getByRole('button',{name:'基础配置',pressed:true}).waitFor();
+  await effectPanel.getByRole('button',{name:'打开挂载资产 通道声明'}).waitFor();
   assert.equal(await effectPanel.locator('[data-post-group]').count(),0);
-  await lane(effectPanel,'三').getByRole('button',{name:'景深',exact:true}).click();
+  assert.deepEqual(await lane(effectPanel,'三').getByRole('button').allTextContents(),
+   sections.map(({Group,Label})=>postGroupLabel(Group,'zh',Label)));
+  await lane(effectPanel,'三').getByRole('button',{name:depth.Label.zh,exact:true}).click();
   await effectPanel.locator('[data-post-group=DepthOfField]').waitFor();
   assert.equal(await effectPanel.locator('[data-post-group]').count(),1);
+  await effectPanel.getByText(depth.Description,{exact:true}).waitFor();
+  assert.deepEqual(await effectPanel.locator('[data-post-channel]').evaluateAll(rows=>rows.map(row=>row.dataset.postChannel)),
+   depth.Channels.map(({Name})=>'DepthOfField.'+Name));
+  const focusRow=effectPanel.locator('[data-post-channel="DepthOfField.FocusDistance"]');
+  await focusRow.getByText(focus.Description,{exact:true}).waitFor();
+  await focusRow.getByRole('button',{name:/说明/}).hover();
+  await page.getByRole('tooltip').filter({hasText:focus.Description}).waitFor();
+  assert.match(await effectPanel.locator('[data-post-channel="DepthOfField.FStop"] .post-channel-description').innerText(),/控制景深模糊与清晰范围/);
   await page.screenshot({path:'test-results/post-effect-hierarchy.png'});
+  await lane(effectPanel,'三').getByRole('button',{name:'曝光',exact:true}).click();
+  await effectPanel.getByText(effectData.Outputs['Exposure.ExposureCompensation'].Description,{exact:true}).waitFor();
   await category(effectPanel,'滤镜').click();
   const filterButton=lane(panel,'二').getByTitle(filter.path,{exact:true});
   assert.equal(await filterButton.innerText(),assets.find(a=>a.path===filter.path).data.Name);
@@ -174,6 +200,8 @@ async function until(check){
   const detail=page;
   const filterPanel=detail.getByRole('tabpanel',{name:filter.path,exact:true});
   await filterPanel.waitFor();
+  assert.deepEqual(await lane(filterPanel,'三').getByRole('button').allTextContents(),
+   sections.map(({Group,Label})=>postGroupLabel(Group,'zh',Label)));
   await lane(filterPanel,'三').getByRole('button',{name:'曝光',exact:true}).click();
   const exposure=filterPanel.locator('[data-post-group=Exposure]');
   await exposure.getByRole('button',{name:'添加通道'}).click();

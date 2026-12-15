@@ -1,5 +1,5 @@
 const path=require('node:path');
-const {extensions,typeOf,assetKey,references,indexPath,postEffectPath}=require('./asset-protocol.cjs');
+const {extensions,typeOf,assetKey,references,indexPath,postEffectPath,postChannelPath,documentId}=require('./asset-protocol.cjs');
 const {inputIssues}=require('./input-catalog.cjs');
 const {ownsEffect,effectPathOf}=require('./rig-effect.cjs');
 
@@ -32,14 +32,22 @@ function buildView(base,overrides,{hash,json,cleanRelative}){
   try{
    cleanRelative(file.path);if(path.extname(file.path)!==extensions[type])throw Error('资产后缀大小写不符合类型约定');
    if(type==='PostEffect'&&file.path!==postEffectPath)throw Error('后处理系统固定使用 '+postEffectPath);
+   if(type==='PostChannel'&&file.path!==postChannelPath)throw Error('后处理系统固定使用 '+postChannelPath);
    if(seen.has(file.path.toLowerCase()))throw Error('资产路径大小写冲突');seen.add(file.path.toLowerCase());
    const text=textOf(file.path);asset.revision=hash(text);asset.data=json(text);
    if(!asset.data||typeof asset.data!=='object'||Array.isArray(asset.data))throw Error('资产必须为 JSON 对象');
    if(!asset.documentId)throw Error('文档索引未覆盖资产，请登记 Documents.index.json');
    if(registeredPaths.get(file.path.toLowerCase()).Path!==assetKey(file.path))throw Error('文档索引路径大小写不匹配');
    if(Object.hasOwn(asset.data,'Id'))throw Error('源资产不保存根 Id，身份来自 Documents.index.json');
-   const hasVersionTwo=type==='Rig'?base.effectCatalog.ownedRigEffects:base.effectCatalog.channelBindings&&['Effect','PostEffect'].includes(type);
-   if(asset.data.SchemaVersion!==1&&!(hasVersionTwo&&asset.data.SchemaVersion===2))throw Error('不支持的资产版本，旧结构不能仅修改版本号');
+   if(type==='PostEffect'||type==='Filter'){
+    const version=type==='PostEffect'?base.effectCatalog.postEffectVersion:base.effectCatalog.filterVersion;
+    if(!version||asset.data.SchemaVersion!==version)throw Error('不支持的后处理资产版本');
+    if(documentId(asset.data.ChannelCatalog)!==assetKey(postChannelPath))throw Error('ChannelCatalog 必须引用 '+postChannelPath);
+   }else{
+    const hasVersionTwo=type==='Rig'?base.effectCatalog.ownedRigEffects:type==='Effect'&&base.effectCatalog.channelBindings;
+    if(asset.data.SchemaVersion!==1&&!(hasVersionTwo&&asset.data.SchemaVersion===2))throw Error('不支持的资产版本，旧结构不能仅修改版本号');
+   }
+   if(type==='PostChannel'&&!Array.isArray(asset.data.Sections))throw Error('Sections 必须声明后处理分组');
    asset.refs=references(asset.data,[],[],documentIndex.Documents);
   }catch(error){issues.push({path:file.path,field:'',message:error.message,severity:'error'});}
  }

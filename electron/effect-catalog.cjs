@@ -15,6 +15,7 @@ function run(runtime,script){return new Promise(resolve=>{
  const finish=result=>{if(done)return;done=true;clearTimeout(timer);resolve(result);};
  const failure=message=>({branches:[],filters:[],issues:[{path:directory,severity:'error',message}],runtime:false});
  const timer=setTimeout(()=>{child.kill();finish(failure('输入系统定义读取超时（15 秒）'));},15000);
+ child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
  child.stdout.on('data',s=>output+=s);child.stderr.on('data',s=>errors+=s);child.stdin.on('error',()=>{});
  child.on('error',e=>finish(failure(e.message)));child.on('close',()=>{try{const line=output.split(/\r?\n/).find(s=>s.startsWith('EFFECT_CATALOG:'));if(!line)throw Error(errors||output||'输入系统未返回定义列表');finish({...JSON.parse(line.slice(15)),runtime:true});}catch(e){finish(failure(e.message));}});child.stdin.end(script);
 });}

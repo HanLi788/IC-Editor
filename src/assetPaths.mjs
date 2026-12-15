@@ -27,7 +27,7 @@ export function assetReference(file,assets){
  if(!asset?.documentId)throw Error('资产未登记到文档索引：'+file);
  return {$ref:{DocumentId:asset.documentId,Pointer:''}};
 }
-const suffixes={mapping:'Mapping',imc:'IMC',rig:'Rig',pipeline:'Pipeline',userInput:'Input',transitionInput:'TransitionInput',inputBlend:'InputBlend',transitionValue:'Value',curve:'Curve',effect:'Effect',range:'Range',smooth:'Smooth',sensitivity:'Sensitivity',occlusion:'Occlusion',camera:'Camera',share:'Share',postProcessing:'PostProcessing',virtualInput:'VirtualInput',mapInput:'MapInput',areaInput:'AreaInput',filter:'Filter'};
+const suffixes={mapping:'Mapping',imc:'IMC',rig:'Rig',pipeline:'Pipeline',userInput:'Input',transitionInput:'TransitionInput',inputBlend:'InputBlend',transitionValue:'Value',curve:'Curve',effect:'Effect',range:'Range',smooth:'Smooth',sensitivity:'Sensitivity',occlusion:'Occlusion',camera:'Camera',share:'Share',postProcessing:'PostProcessing',channel:'PostChannel',virtualInput:'VirtualInput',mapInput:'MapInput',areaInput:'AreaInput',filter:'Filter'};
 export function referenceType(value){
  const id=documentId(value);
  if(typeof id!=='string')return undefined;

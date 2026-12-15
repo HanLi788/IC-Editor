@@ -15,10 +15,11 @@ export function effectBindings(row){
 }
 
 export function applyEffectBindings(row,bindings,bWrite){
- const {Type,Reference}=row;
+ const {Type,Reference,Description}=row;
  const channel={bWrite:!!bWrite&&bindings.some(binding=>binding.Source)};
  if(Type!==undefined)channel.Type=Type;
  if(Reference!==undefined)channel.Reference=Reference;
+ if(Description!==undefined)channel.Description=Description;
  return bindings.length===1&&!row.Bindings?{...channel,...bindings[0]}:{...channel,Bindings:bindings};
 }
 
@@ -49,7 +50,7 @@ export function effectChannelRow(channel,kind){
 }
 
 export function channelEffect(value,kind,assets){
- if(value.SchemaVersion===2)return value;
+ if(kind==='PostEffect'||value.SchemaVersion===2)return value;
  if(value.SchemaVersion!==1)throw Error('不支持的效果资产版本');
  const next={...value,SchemaVersion:2,Outputs:{}};
  delete next.Source;
@@ -62,10 +63,6 @@ export function channelEffect(value,kind,assets){
    const curve=output.Curve.ParentType?output.Curve:assets.find(asset=>asset.path===assetFile(output.Curve,assets))?.data;
    if(!curve)throw Error(`无法读取 ${name} 的映射曲线`);
    row.Curve=privateEffectCurve(curve);
-  }
-  if(kind==='PostEffect'){
-   if(value.Reachability!==undefined)row.Reachability=value.Reachability;
-   if(value.SmoothTime!==undefined)row.SmoothTime=value.SmoothTime;
   }
   next.Outputs[name]=row;
  }

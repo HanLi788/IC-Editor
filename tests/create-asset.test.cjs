@@ -10,7 +10,7 @@ test('standard documents and rig companions pass workspace Lua validation withou
   const project=await fixture();
   t.after(()=>project.close());
   const snapshot=await project.getSnapshot(),entries=[];
-  const dependencies=snapshot.assets.filter(a=>['Curve','Pipeline','TransitionInput'].includes(a.type));
+  const dependencies=snapshot.assets.filter(a=>['Curve','Pipeline','TransitionInput','PostChannel'].includes(a.type));
   const creationSnapshot={...snapshot,assets:dependencies};
   const base='Assets/GameplayCameraSystem/Created/';
   for(const type of ['Input','InputBlend','Range','Smooth','Sensitivity','Occlusion','Value','Filter','Pipeline']){
@@ -19,7 +19,10 @@ test('standard documents and rig companions pass workspace Lua validation withou
     const directory=type==='Filter'?'Assets/PostProcessingSystem/Filter/':base;
     entries.push([directory+'Clean'+extensions[type],encode(asset)]);
     if(type==='InputBlend')assert.deepEqual(asset.Rows,[]);
-    if(type==='Filter')assert.deepEqual(asset.Outputs,{});
+    if(type==='Filter'){
+      assert.deepEqual(asset.Outputs,{});
+      assert.equal(asset.ChannelCatalog.$ref.DocumentId,dependencies.find(a=>a.type==='PostChannel').documentId);
+    }
     if(['Input','Range','Smooth','Sensitivity','Value'].includes(type))
       assert.ok(Object.values(asset.Channels).every(channel=>channel.bEnabled===false));
   }

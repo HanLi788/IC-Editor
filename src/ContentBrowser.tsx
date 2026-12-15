@@ -25,7 +25,7 @@ export default function ContentBrowser({project,navigationKey,directories,browse
  const supportsType=(type:string)=>!['VirtualInput','MapInput','AreaInput'].includes(type)||hasEnvironment;
  const managedRigs=project.assets.filter((asset:any)=>asset.type==='Rig'&&asset.data?.SchemaVersion===2);
  const ownedEffects=new Set(managedRigs.map((rig:any)=>rig.refs.find((ref:any)=>ref.field==='Processors.Effects.0')?.path));
- for(const asset of project.assets)if(asset.type==='PostEffect')ownedEffects.add(asset.path);
+ for(const asset of project.assets)if(['PostEffect','PostChannel'].includes(asset.type))ownedEffects.add(asset.path);
  const filterTypes=input?['IMC','Mapping','InputSystem']:Object.keys(typeNames).filter(type=>supportsType(type)&&!['IMC','Mapping','InputSystem'].includes(type));
  const treeRef=useRef<HTMLElement>(null),revealed=useRef<{path:string}|null>(null);
  useEffect(()=>{setSelected(dir);setTypeFilter('');setMounted(false);setSearch('');setMenu(null);setModal(null);setError('');},[navigationKey]);

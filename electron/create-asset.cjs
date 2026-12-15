@@ -1,6 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs/promises');
-const {documentReference,extensions} = require('./asset-protocol.cjs');
+const {documentReference,extensions,postChannelPath} = require('./asset-protocol.cjs');
 const {newIdentity} = require('./manifest.cjs');
 const {effectPathOf,blankEffect} = require('./rig-effect.cjs');
 
@@ -72,7 +72,11 @@ function standardAsset(type, name, snapshot, options={}) {
     return {...meta,Source:{Branch:branch.name,Interface:options.method,Filter:options.filter,Params:[]},Domain:'{0}',
       Outputs:{[output.name]:{Type:output.type,Range:'{0}',...(output.component?{Reference:'World'}:{})}}};
   }
-  if (type==='Filter') return {...meta,Outputs:{}};
+  if (type==='Filter') {
+    const catalog=snapshot.assets.find(asset=>asset.path===postChannelPath);
+    if (!catalog||!snapshot.effectCatalog.filterVersion) throw Error('当前工作区缺少 Framework.channel 通道声明');
+    return {...meta,SchemaVersion:snapshot.effectCatalog.filterVersion,ChannelCatalog:documentReference(catalog.documentId),Outputs:{}};
+  }
   if (postTypes.has(type)) {
     if (!snapshot.assets.find(a=>a.type==='PostProcessing')?.data.Processors?.VirtualInput) throw Error('当前工作区使用 UE 关卡体积管理环境后处理');
     const curve=documentReference(requireAsset(snapshot,options.curveId,'Curve','共享曲线').documentId);

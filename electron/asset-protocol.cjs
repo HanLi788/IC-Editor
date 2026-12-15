@@ -1,5 +1,5 @@
 // Files are addressed relative to CameraFramework; JSON references are relative to Assets.
-const extensions={Rig:'.rig',Pipeline:'.pipeline',Input:'.userInput',TransitionInput:'.transitionInput',InputBlend:'.inputBlend',Value:'.transitionValue',Effect:'.effect',PostEffect:'.effect',PostProcessing:'.postProcessing',Camera:'.camera',Share:'.share',VirtualInput:'.virtualInput',MapInput:'.mapInput',AreaInput:'.areaInput',Filter:'.filter',Range:'.range',Sensitivity:'.sensitivity',Occlusion:'.occlusion',Smooth:'.smooth',Curve:'.curve'};
+const extensions={Rig:'.rig',Pipeline:'.pipeline',Input:'.userInput',TransitionInput:'.transitionInput',InputBlend:'.inputBlend',Value:'.transitionValue',Effect:'.effect',PostEffect:'.effect',PostProcessing:'.postProcessing',PostChannel:'.channel',Camera:'.camera',Share:'.share',VirtualInput:'.virtualInput',MapInput:'.mapInput',AreaInput:'.areaInput',Filter:'.filter',Range:'.range',Sensitivity:'.sensitivity',Occlusion:'.occlusion',Smooth:'.smooth',Curve:'.curve'};
 function typeOf(p) {
  const suffix=p.match(/\.[^./]+$/)?.[0].toLowerCase();
  if(suffix==='.effect'&&/^(?:Assets\/)?PostProcessingSystem\//.test(p))return 'PostEffect';
@@ -7,6 +7,7 @@ function typeOf(p) {
 }
 const indexPath='Assets/Documents.index.json';
 const postEffectPath='Assets/PostProcessingSystem/EffectAssets/PostProcessing.effect';
+const postChannelPath='Assets/PostProcessingSystem/Framework.channel';
 const assetKey=p=>typeof p==='string'&&p.startsWith('Assets/')?p.slice(7):p;
 const documentId=value=>value&&typeof value==='object'&&!Array.isArray(value)?value.$ref?.DocumentId:undefined;
 const documentReference=id=>({$ref:{DocumentId:id,Pointer:''}});
@@ -30,4 +31,4 @@ function references(value,parts=[],found=[],documents=[]){
  }
  return found;
 }
-module.exports={extensions,typeOf,assetKey,assetFile,references,indexPath,postEffectPath,documentId,documentReference};
+module.exports={extensions,typeOf,assetKey,assetFile,references,indexPath,postEffectPath,postChannelPath,documentId,documentReference};

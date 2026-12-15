@@ -13,7 +13,7 @@ const names:Record<string,string>={
  InputSystem:'输入系统入口',IMC:'输入上下文',Mapping:'输入映射',Camera:'玩法相机入口',Rig:'相机装置',Pipeline:'处理管线',
  Input:'用户输入',TransitionInput:'过渡输入',InputBlend:'输入混合',Value:'过渡目标值',Range:'范围',Sensitivity:'灵敏度',
  Smooth:'平滑',Occlusion:'遮挡',Effect:'装置效果',Share:'共享入口',Curve:'曲线',PostProcessing:'后处理入口',
- Filter:'滤镜',PostEffect:'后处理效果',VirtualInput:'虚拟输入',MapInput:'地图输入',AreaInput:'区域输入'
+ Filter:'滤镜',PostEffect:'后处理效果',PostChannel:'通道声明',VirtualInput:'虚拟输入',MapInput:'地图输入',AreaInput:'区域输入'
 };
 const typeLabel=(type:string)=>t(names[type]||type);
 function TypeIcon({type}:{type:string}){

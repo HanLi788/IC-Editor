@@ -22,6 +22,8 @@ import PostAssetEditor from './PostAssetEditor';
 import PostProcessingDocument from './PostProcessingDocument';
 import {postSelection} from './PostHierarchy';
 import {postGroupLabel} from './postProcessingLabels.mjs';
+import {postCatalogAsset,postChannels,postSections,postText} from './postChannelCatalog.mjs';
+import AssetSlot from './AssetSlot';
 import EffectTable from './EffectTable';
 import ChannelEffectTable from './ChannelEffectTable';
 import PipelineTable from './PipelineTable';
@@ -49,8 +51,8 @@ export default function AssetDocument({fileTabs,cameraNav,hierarchy,effectCatalo
  const postContext=useMemo(()=>{
   if(!asset||!['PostProcessing','Filter','PostEffect'].includes(asset.type))return;
   const root=asset.type==='PostProcessing'?asset:assets.find((item:any)=>item.type==='PostProcessing');
-  if(root)return postSelection(asset,root,hierarchy,tab.section,effectCatalog);
- },[asset,assets,hierarchy,tab.section,effectCatalog]);
+  if(root)return postSelection(asset,root,hierarchy,tab.section,effectCatalog,value);
+ },[asset,assets,hierarchy,tab.section,effectCatalog,value]);
  const navigate=(path:string)=>{const target=hierarchy.byPath.get(path);return open(path,target?hierarchyTrail(hierarchy,identity(target),trail,navigation.rig):undefined);};
  const send=(job:Promise<any>)=>job.catch(report);
  const editField=(parts:any[],next:any,baseValue:any)=>send(trackDocumentEdit(tab.path,api.editField({path:tab.path,parts,value:next,baseValue})));
@@ -79,6 +81,13 @@ export default function AssetDocument({fileTabs,cameraNav,hierarchy,effectCatalo
  };
  const previewNumber=(name:string,value:number|null)=>api.previewNumber({path:tab.path,name,value,version:doc.version}).catch(()=>{});
  const props={value,assets,previewNumber,onNavigate:navigate,onField:editField,onTransform:transform,path:tab.path,inputCatalog};
+ const postAsset=asset?.type==='PostEffect'||asset?.type==='Filter';
+ const channelCatalog=postAsset?postCatalogAsset(value,hierarchy.byId):undefined;
+ const channelSections=useMemo(()=>postSections(channelCatalog?.data),[channelCatalog?.data]);
+ const postChannelList=useMemo(()=>channelSections.length?postChannels(channelSections,effectCatalog?.postProcessing||[]):[],
+  [channelSections,effectCatalog]);
+ const catalogLink=channelCatalog&&<AssetSlot value={value.ChannelCatalog} type="PostChannel" assets={assets}
+  label={t('通道声明')} onNavigate={navigate} allowCreate={false}/>;
  let body;
  const fallbackTabs=fileTabs&&<header className="document-header">{fileTabs}</header>;
  if(!value||!asset)body=<>{fallbackTabs}<p role="alert" className="notice">{t('资产数据无效，请修复文件后重新载入。')}</p></>;
@@ -106,12 +115,17 @@ export default function AssetDocument({fileTabs,cameraNav,hierarchy,effectCatalo
   <EffectTable {...props} presets={effectPresets} setPresets={setEffectPresets} catalog={effectCatalog}/>;
  else if(asset.type==='Pipeline')body=<PipelineTable {...props}/>;
  else if(asset.type==='PostProcessing')body=<PostProcessingDocument {...props} onLinkedField={effectCatalog?.filterTransitions?editLinkedField:undefined} noneFilterId={effectCatalog?.noneFilterId}/>;
- else if(asset.type==='PostEffect'&&postContext&&!postContext.group){
-  const {Outputs,...basic}=value;
-  body=<Fields {...props} value={basic} assetType={asset.type}/>;
+ else if(postAsset&&(value.SchemaVersion!==(asset.type==='Filter'?effectCatalog?.filterVersion:effectCatalog?.postEffectVersion)||channelSections[0]?.Group!=='Basic')){
+  body=<p role="alert" className="notice">{t('后处理资产版本或通道声明引用无效，请修复后重新载入。')}</p>;
  }
- else if(asset.type==='PostEffect')body=<ChannelEffectTable key={postContext?.group} {...props} kind="PostEffect" catalog={effectCatalog} selectedGroup={postContext?.group}/>;
- else if(['VirtualInput','MapInput','AreaInput','Filter'].includes(asset.type))body=<PostAssetEditor {...props} assetType={asset.type} catalog={effectCatalog} grouped={!!postContext} selectedGroup={postContext?.group} isNoneFilter={!!effectCatalog?.noneFilterId&&asset.documentId===effectCatalog.noneFilterId}/>;
+ else if(asset.type==='PostEffect'&&postContext&&!postContext.group){
+  const {ChannelCatalog,Outputs,...basic}=value;
+  body=<>{catalogLink}<Fields {...props} value={basic} assetType={asset.type}/></>;
+ }
+ else if(asset.type==='PostEffect')body=<>{!postContext&&catalogLink}<ChannelEffectTable key={postContext?.group} {...props} kind="PostEffect"
+  catalog={effectCatalog} postChannels={postChannelList} selectedGroup={postContext?.group}/></>;
+ else if(['VirtualInput','MapInput','AreaInput','Filter'].includes(asset.type))body=<PostAssetEditor {...props} assetType={asset.type} catalog={effectCatalog}
+  catalogLink={catalogLink} channels={postChannelList} grouped={!!postContext} selectedGroup={postContext?.group} isNoneFilter={!!effectCatalog?.noneFilterId&&asset.documentId===effectCatalog.noneFilterId}/>;
  else body=<Fields {...props} assetType={asset.type} path="" parts={[]}/>;
  if(asset&&value){
   const titles:Record<string,string>={Range:'通道范围',Smooth:'平滑通道',Sensitivity:'边界响应',InputBlend:'输入混合权重',Pipeline:'管线阶段',TransitionInput:'目标值挂载',Effect:'装置效果通道'};
@@ -121,9 +135,13 @@ export default function AssetDocument({fileTabs,cameraNav,hierarchy,effectCatalo
   if(categoryPage&&category&&rig&&cameraContext)body=<CameraTableControls key={rig.path+'|'+category.tabKey} category={category}
    rig={rig} rigTrail={cameraContext.rigTrail} trail={trail} space={cameraContext.space} assets={assets} path={tab.path} active={active} open={open} edit={editMount} report={report}>{body}</CameraTableControls>;
   else if(!['Curve','Rig'].includes(asset.type)){
-   const heading=postContext?(postContext.group?postGroupLabel(postContext.group,language):asset.type==='PostProcessing'?t('全局配置'):t('基础配置')):
+   const section=postContext?.currentSection;
+   const heading=postContext?(section?postGroupLabel(section.Group,language,section.Label):t('全局配置')):
     inputContext&&asset.type==='InputSystem'?'全局配置':inputContext&&asset.type==='IMC'?'基础配置':undefined;
-   body=<DetailTables type={asset.type} section={tab.section} heading={heading} literal={!!postContext}>{body}{withUsage&&<UsageSection asset={asset} index={hierarchy} open={navigate}/>}</DetailTables>;
+   const description=postText(section?.Description,language);
+   body=<DetailTables type={asset.type} section={tab.section} heading={heading} literal={!!postContext}>
+    {description&&<p className="post-section-description">{description}</p>}{body}
+    {withUsage&&<UsageSection asset={asset} index={hierarchy} open={navigate}/>}</DetailTables>;
   }
   const mountManager=active&&asset.type==='Camera'&&cameraContext?.navigationOnly&&<RigMountManager {...props} report={report}
    space={cameraContext.space} rigPaths={cameraContext.group?.rigs.map(item=>item.path)||[]}/>;

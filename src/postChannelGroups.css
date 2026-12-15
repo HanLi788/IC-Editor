@@ -19,6 +19,7 @@
 .post-table-wrap thead th:last-child{width:2.8rem}
 .post-table-wrap td:last-child{text-align:center}
 .post-channel-description{color:var(--text-muted);overflow-wrap:anywhere}
+.post-section-description{margin:0;color:var(--text-muted);white-space:nowrap}
 .post-channel-description .order-help{vertical-align:middle;margin-inline-start:.3em}
 .post-remove,.post-picker header button{background:none;color:var(--text-muted);box-shadow:none;border:0;padding:.35em}
 .post-remove:hover,.post-remove:focus-visible{color:var(--danger)}

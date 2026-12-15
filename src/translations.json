@@ -39,6 +39,8 @@
   "默认混合权重": "Default weight",
   "挂载滤镜": "Mount filter",
   "后处理效果": "Post-processing effect",
+  "后处理资产版本或通道声明引用无效，请修复后重新载入。": "The post-processing asset version or channel catalog reference is invalid. Fix the asset and reload it.",
+  "通道声明": "Channel catalog",
   "滤镜资产": "Filter assets",
   "效果资产": "Effect asset",
   "无滤镜": "No filter",

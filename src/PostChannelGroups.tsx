@@ -8,7 +8,7 @@ import {postChannelHelp,postChannelSummary} from './postChannelHelp.mjs';
 import {t,useLanguage,type Language} from './i18n';
 import './postChannelGroups.css';
 
-type Channel={name:string;group:string;default:number;component?:string;native?:string};
+type Channel={key:string;name:string;group:string;default:number;component?:string;native?:string;groupLabel?:unknown};
 function ChannelHelp({channel,language}:{channel:Channel;language:Language}){
  return <HelpTip label={postChannelLabel(channel,language)+' '+t('说明')}>{postChannelHelp(channel,language)}</HelpTip>;
 }
@@ -24,14 +24,14 @@ function ChannelPicker({group,available,language,onAdd,onClose}:{
   return ()=>node.close();
  },[]);
  const matches=available.filter(channel=>matchesPostChannel(channel,query));
- const title=postGroupLabel(group,language)+' · '+t('添加通道');
+ const title=postGroupLabel(group,language,available[0]?.groupLabel)+' · '+t('添加通道');
  return createPortal(<dialog ref={dialog} className="post-picker" aria-label={title}
   onCancel={onClose} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose();}}}
   onClick={e=>{if(e.target===dialog.current)onClose();}}>
   <div className="post-picker-body">
    <header><h2>{title}</h2><button type="button" aria-label={t('关闭')} onClick={onClose}><Icon name="close"/></button></header>
    <input autoFocus type="search" aria-label={t('搜索通道')} placeholder={t('搜索通道')} value={query} onChange={e=>setQuery(e.target.value)}/>
-   <ul>{matches.map(channel=><li key={channel.name}>
+   <ul>{matches.map(channel=><li key={channel.key}>
     <button type="button" className="post-choice" onClick={()=>onAdd(channel)}>{postChannelLabel(channel,language)}</button>
     <ChannelHelp channel={channel} language={language}/>
    </li>)}</ul>
@@ -52,8 +52,8 @@ export default function PostChannelGroups({channels,outputs,onField,onTransform,
  }
  function add(channel:Channel){
   onTransform((current:any)=>{
-   if(Object.hasOwn(current.Outputs||{},channel.name))return;
-   return {...current,Outputs:{...current.Outputs,[channel.name]:channel.default}};
+   if(Object.hasOwn(current.Outputs||{},channel.key))return;
+   return {...current,Outputs:{...current.Outputs,[channel.key]:channel.default}};
   });
   setPicker('');
  }
@@ -69,13 +69,13 @@ export default function PostChannelGroups({channels,outputs,onField,onTransform,
  return <div className="post-groups">
   <div className="post-group-list">
    {Array.from(grouped,([group,items])=>{
-    const enabled=items.filter(c=>Object.hasOwn(outputs,c.name));
-    return <section key={group} className="post-group" data-post-group={group} data-detail-section={postGroupLabel(group,language)} aria-label={postGroupLabel(group,language)}>
-     {showHeading&&<h3>{postGroupLabel(group,language)}</h3>}
+    const enabled=items.filter(c=>Object.hasOwn(outputs,c.key)),title=postGroupLabel(group,language,items[0].groupLabel);
+    return <section key={group} className="post-group" data-post-group={group} data-detail-section={title} aria-label={title}>
+     {showHeading&&<h3>{title}</h3>}
      {!!enabled.length&&<div className="post-table-wrap"><table className="range-table post-value-table">
       <thead><tr><th>{t('通道')}</th><th>{t('值')}</th><th>{t('描述')}</th><th aria-label={t('移除通道')}/></tr></thead>
       <tbody>{enabled.map(channel=>{
-       const name=channel.name,label=postChannelLabel(channel,language),output=outputs[name];
+       const name=channel.key,label=postChannelLabel(channel,language),output=outputs[name];
        const removeLabel=t('移除通道')+' · '+label;
        return <tr key={name} data-post-channel={name}>
         <th scope="row"><span title={name}>{label}</span></th>
@@ -89,7 +89,7 @@ export default function PostChannelGroups({channels,outputs,onField,onTransform,
     </section>;
    })}
   </div>
-  {picker&&<ChannelPicker group={picker} available={(grouped.get(picker)||[]).filter(c=>!Object.hasOwn(outputs,c.name))}
+  {picker&&<ChannelPicker group={picker} available={(grouped.get(picker)||[]).filter(c=>!Object.hasOwn(outputs,c.key))}
    language={language} onAdd={add} onClose={()=>setPicker('')}/>}
  </div>;
 }

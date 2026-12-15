@@ -221,6 +221,7 @@ class Project {
     const entries=[],moves={},copies={};
     const source=!creating&&snap.assets.find(a=>a.path===request.sourcePath);
     if(source?.type==='PostEffect'||request.type==='PostEffect')throw Error('后处理系统使用固定的效果资产，请从后处理入口编辑');
+    if(source?.type==='PostChannel'||request.type==='PostChannel')throw Error('后处理系统使用固定的通道声明 Framework.channel');
     const noneFilterId=snap.effectCatalog?.noneFilterId;
     if(noneFilterId&&source?.documentId===noneFilterId&&['move','delete'].includes(request.kind))
       throw Error('None.filter 是后处理系统的固定滤镜');

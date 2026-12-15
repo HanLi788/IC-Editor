@@ -4,12 +4,19 @@ let project,labels;
 before(async()=>{project=await fixture();labels=await import('../src/postProcessingLabels.mjs');});
 const root='Assets/PostProcessingSystem/Framework.postProcessing';
 const postEffect='Assets/PostProcessingSystem/EffectAssets/PostProcessing.effect';
+const postChannel='Assets/PostProcessingSystem/Framework.channel';
+const exposureKey='Exposure.ExposureCompensation';
 test('three framework manifests and all independent post asset types are recognized',async()=>{
- const s=await project.snapshot();for(const kind of ['Share','Camera','PostProcessing','Filter','PostEffect'])assert.ok(s.assets.some(a=>a.type===kind),kind);assert.deepEqual((await project.validate()).issues,[]);assert.ok(s.effectCatalog.branches.some(b=>b.name==='CameraViewpoint'));
+ const s=await project.snapshot();for(const kind of ['Share','Camera','PostProcessing','PostChannel','Filter','PostEffect'])assert.ok(s.assets.some(a=>a.type===kind),kind);assert.deepEqual((await project.validate()).issues,[]);assert.ok(s.effectCatalog.branches.some(b=>b.name==='CameraViewpoint'));
  const ref=s.assets.find(a=>a.path===root).refs.find(r=>r.field==='Processors.Effects.Assets.0.Asset');
  const {referenceType}=await import('../src/assetPaths.mjs');
  assert.equal(ref.path,postEffect);assert.equal(ref.type,'PostEffect');
  assert.equal(referenceType({$ref:{DocumentId:ref.documentId,Pointer:''}}),'PostEffect');
+ for(const asset of s.assets.filter(a=>['Filter','PostEffect'].includes(a.type))){
+  const catalog=asset.refs.find(r=>r.field==='ChannelCatalog');
+  assert.equal(catalog.path,postChannel);
+  assert.equal(referenceType(asset.data.ChannelCatalog),'PostChannel');
+ }
 });
 test('filter event capability matches the workspace Lua validator',async()=>{
  const {assets,effectCatalog}=await project.snapshot();
@@ -42,7 +49,7 @@ test('None stays mounted and accepts transition edits while fixing weight and ou
  const draft={...none.data,Blend:{...none.data.Blend,Duration:0.45}};
  const saved=await project.save({...doc,text:encode(draft)});
  assert.deepEqual(JSON.parse(saved.text),draft);
- for(const invalid of [{...draft,Weight:.5},{...draft,Outputs:{ExposureCompensation:1}}]){
+ for(const invalid of [{...draft,Weight:.5},{...draft,Outputs:{[exposureKey]:1}}]){
   await assert.rejects(()=>project.save({...saved,text:encode(invalid)}),/None\.filter/);
  }
  const filter=data.Processors.Filter;
@@ -59,24 +66,56 @@ test('None stays mounted and accepts transition edits while fixing weight and ou
   sourceRevision:saved.revision,snapshotRevision:revision}),/固定滤镜/);
  await project.save({...saved,text:doc.text});
 });
-test('numeric effects save current source/domain/smoothing and reject obsolete event fields',async()=>{
- const doc=await project.read(postEffect),data={...JSON.parse(doc.text),SchemaVersion:1,Domain:'[0,1000]',SmoothTime:.2,
-  Source:{Branch:'CameraViewpoint',Filter:'CurrentViewpoint',Interface:'GetSpeedValue'},Outputs:{ExposureCompensation:{Range:'{2}'}}};
- const saved=await project.save({...doc,text:encode(data)});assert.deepEqual(JSON.parse(saved.text),data);for(const field of ['Events','Mode','Priority','BlendIn','BlendOut']){await assert.rejects(()=>project.save({...saved,text:encode({...data,[field]:field==='Events'?[]:1})}));}await project.save({...saved,text:doc.text});
+test('the shared catalog declares every native channel exactly once',async()=>{
+ const doc=await project.read(postChannel),catalog=JSON.parse(doc.text);
+ const {postProcessing}=(await project.snapshot()).effectCatalog;
+ assert.equal(catalog.Sections[0].Group,'Basic');
+ assert.deepEqual(catalog.Sections.slice(1).flatMap(({Channels})=>Channels.map(({Name})=>Name)).sort(),
+  postProcessing.map(({name})=>name).sort());
+ const reject=async(change,message)=>{
+  const candidate=structuredClone(catalog);
+  change(candidate);
+  await assert.rejects(()=>project.save({...doc,text:encode(candidate)}),message);
+ };
+ await reject(value=>{delete value.Sections;},/Sections/);
+ await reject(value=>{value.Sections.reverse();},/Basic/);
+ await reject(value=>{value.Sections.push(value.Sections[1]);},/重复.*分组/);
+ await reject(({Sections})=>{Sections[1].Channels.push(Sections[1].Channels[0]);},/重复.*通道/);
+ await reject(({Sections})=>{Sections[1].Channels.pop();},/缺少/);
+ await reject(({Sections})=>{Sections[1].Channels[0].Description=2;},/Description/);
+ await reject(({Sections})=>{Sections.find(group=>group.Group==='Exposure').Group='ExposureMoved';},/Exposure\.ExposureCompensation|Exposure\./);
+});
+test('effects and filters require their shared catalog and qualified keys, and accept sparse outputs',async()=>{
+ const filter='Assets/PostProcessingSystem/Filter/Warm.filter';
+ for(const file of [postEffect,filter]){
+  const doc=await project.read(file),asset=JSON.parse(doc.text);
+  const [key,row]=Object.entries(asset.Outputs)[0],short=key.split('.')[1];
+  const data={...asset,Outputs:{}};
+  const saved=await project.save({...doc,text:encode(data)});
+  assert.deepEqual(JSON.parse(saved.text),data);
+  const reject=(change,message)=>assert.rejects(()=>project.save({...saved,text:encode({...data,...change})}),message);
+  await reject({SchemaVersion:asset.SchemaVersion-1},/版本|SchemaVersion/);
+  await reject({ChannelCatalog:undefined},/ChannelCatalog/);
+  await reject({ChannelCatalog:{$ref:{DocumentId:root.slice(7),Pointer:''}}},/ChannelCatalog/);
+  await reject({Outputs:{[short]:row}},/Framework\.channel/);
+  await reject({Outputs:{['WrongGroup.'+short]:row}},/Framework\.channel/);
+  if(file===postEffect)for(const field of ['Sections','Events','Mode','Priority','BlendIn','BlendOut'])await reject({[field]:1},new RegExp(field));
+  await project.save({...saved,text:doc.text});
+ }
 });
 test('new numeric post effect retains private mappings on inactive channels',async()=>{
  const doc=await project.read(postEffect),asset=JSON.parse(doc.text);
- assert.equal(asset.SchemaVersion,2);
+ assert.equal(asset.SchemaVersion,4);
  const source={Branch:'CameraViewpoint',Filter:'CurrentViewpoint',Interface:'GetSpeedValue',Params:['Horizontal']};
  const {privateEffectCurve}=await import('../src/effectChannels.mjs');
- asset.Outputs={ExposureCompensation:{bWrite:true,Bindings:[
+ asset.Outputs={[exposureKey]:{bWrite:true,Description:'说明留在效果资产',Bindings:[
   {Source:source,Domain:'[0,700]',Range:'[0,2]',Curve:privateEffectCurve()},
   {Source:{...source,Filter:'#2'},Domain:'(200,900]',Range:'[-1,1]',Curve:{ParentType:'LinearPolyline',Points:[{X:0,Y:0},{X:.5,Y:.8},{X:1,Y:1}]}}
  ]},
-  BloomIntensity:{bWrite:false,Source:{...source,Filter:'#2'},Domain:'[0,900]',Range:'[0,4]',Curve:privateEffectCurve()}};
+  'Bloom.BloomIntensity':{bWrite:false,Source:{...source,Filter:'#2'},Domain:'[0,900]',Range:'[0,4]',Curve:privateEffectCurve()}};
  const saved=await project.save({...doc,text:encode(asset)});
  assert.deepEqual(JSON.parse(saved.text),asset);
- asset.Outputs.ExposureCompensation.Bindings[1].Curve={$ref:{DocumentId:'Shared/CurveAssets/Bezier/Linear.curve',Pointer:''}};
+ asset.Outputs[exposureKey].Bindings[1].Curve={$ref:{DocumentId:'Shared/CurveAssets/Bezier/Linear.curve',Pointer:''}};
  await assert.rejects(()=>project.save({...saved,text:encode(asset)}));
  await project.save({...saved,text:doc.text});
 });
@@ -87,18 +126,24 @@ test('filter rename preserves root mounts and selected document identity in one 
  await project.mutate({kind:'move',sourcePath:destination,path:source,sourceRevision:(await project.read(destination)).revision,snapshotRevision:(await project.snapshot()).snapshotRevision});
 });
 test('filter creation and deletion update the root mount without generated plans',async()=>{
+ const blank='Assets/PostProcessingSystem/Filter/NewChannelFilter.filter';
+ await project.mutate({kind:'create-asset',type:'Filter',path:blank,snapshotRevision:(await project.snapshot()).snapshotRevision});
+ const newFilter=JSON.parse((await project.read(blank)).text);
+ assert.deepEqual(newFilter.ChannelCatalog,{$ref:{DocumentId:postChannel.slice(7),Pointer:''}});
+ assert.deepEqual(newFilter.Outputs,{});
+ await project.mutate({kind:'delete',sourcePath:blank,sourceRevision:(await project.read(blank)).revision,snapshotRevision:(await project.snapshot()).snapshotRevision});
  const destination='Assets/PostProcessingSystem/Filter/Copied.filter';await project.mutate({kind:'copy',sourcePath:'Assets/PostProcessingSystem/Filter/Warm.filter',path:destination,snapshotRevision:(await project.snapshot()).snapshotRevision});assert.deepEqual((await project.validate()).issues,[]);
  await project.mutate({kind:'delete',sourcePath:destination,sourceRevision:(await project.read(destination)).revision,snapshotRevision:(await project.snapshot()).snapshotRevision});assert.equal((await project.snapshot()).files.some(f=>f.path.endsWith('.postProcessingPlan')),false);
 });
-test('all Lua postprocessing channels have bilingual labels and dedicated group icons; search accepts either language and native names',async()=>{
- const channels=(await project.snapshot()).effectCatalog.postProcessing;
+test('the shared postprocessing catalog provides bilingual text and search by native or qualified name',async()=>{
+ const {postChannels,postSections}=await import('../src/postChannelCatalog.mjs');
+ const channels=postChannels(postSections(JSON.parse((await project.read(postChannel)).text)),(await project.snapshot()).effectCatalog.postProcessing);
  const {postChannelHelp,postChannelSummary}=await import('../src/postChannelHelp.mjs');
  for(const c of channels){
-  const base=c.component?c.name.slice(0,-c.component.length):c.name;
-  assert.ok(labels.postFields[base],base);assert.ok(labels.postGroups[c.group],c.group);
   assert.match(labels.postChannelLabel(c,'zh'),/[\u3400-\u9fff]/,c.name);
   assert.doesNotMatch(labels.postChannelLabel(c,'en'),/[\u3400-\u9fff]/,c.name);
   assert.equal(labels.matchesPostChannel(c,c.native),true);
+  assert.equal(labels.matchesPostChannel(c,c.key),true);
   assert.match(postChannelHelp(c,'zh'),/[\u3400-\u9fff]/,c.name);
   assert.doesNotMatch(postChannelHelp(c,'zh'),/将工作区通道/,c.name);
   assert.doesNotMatch(postChannelHelp(c,'en'),/[\u3400-\u9fff]|Writes the workspace channel/,c.name);

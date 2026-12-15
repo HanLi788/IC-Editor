@@ -50,7 +50,7 @@ local ok,message=pcall(function()
         outputs[#outputs+1]={name=definition.Name,type=definition.Type,channel=definition.Channel,component=definition.Component}
     end
     for _,channel in ipairs(require('CameraFramework.PostProcessingSystem.Adaptation.PostProcessFields').GetChannels()) do
-        postProcessing[#postProcessing+1]={name=channel.Name,group=channel.Field.Group,field=channel.Field.Field,native=channel.Field.Native,component=channel.Component,default=channel.Default,min=channel.Min,max=channel.Max,minimum=channel.Field.Minimum,maximum=channel.Field.Maximum,positive=channel.Field.Positive}
+        postProcessing[#postProcessing+1]={name=channel.Name,field=channel.Field.Field,native=channel.Field.Native,component=channel.Component,default=channel.Default,min=channel.Min,max=channel.Max,minimum=channel.Field.Minimum,maximum=channel.Field.Maximum,positive=channel.Field.Positive}
     end
     local source = require("CameraFramework.Shared.BranchSource")
     local options = source.GetOptions()
@@ -86,6 +86,8 @@ local channelOk,channel=pcall(require,'CameraFramework.Editor.Validation.EffectC
 local bezierMappingDirection=channelOk and channel.BEZIER_MAPPING_DIRECTION==true
 local postTypesOk,postTypes=pcall(require,'CameraFramework.PostProcessingSystem.AssetTypes')
 local noneFilterId=postTypesOk and postTypes.NoneFilterAsset
+local postEffectVersion=postTypesOk and postTypes.EffectVersion
+local filterVersion=postTypesOk and postTypes.FilterVersion
 if bundle.modules['CameraFramework.Shared.AssetEventFormat'] then
     local formatOk,fields=pcall(function() return require('CameraFramework.Shared.AssetEventFormat').Fields end)
     filterEvents=formatOk and type(fields)=='table' and fields.Filter~=nil
@@ -114,4 +116,4 @@ if bundle.modules['CameraFramework.Shared.AssetEvents'] then
     if eventsOk then eventPaths=encode(paths,'eventPaths')
     else issues[#issues+1]={path='EventBus/Events.lua',severity='error',message=tostring(paths)} end
 end
-io.write('EFFECT_CATALOG:{"rigSections":'..rigSections..',"templates":'..encode(templates)..',"references":'..encode(referenceOk and references or {})..',"referenceIssue":'..quote(referenceOk and '' or references)..',"branches":'..encode(ok and branches or {},'branches')..',"channels":'..encode(channels,'channels')..',"outputs":'..encode(outputs,'channels')..',"postProcessing":'..encode(postProcessing,'postProcessing')..',"filters":'..encode(filters,'filters')..',"performanceTypes":'..encode(performanceTypes,'performanceTypes')..',"performanceTypeIssue":'..quote(performanceTypeIssue)..',"eventPaths":'..eventPaths..',"filterEvents":'..encode(filterEvents)..',"filterTransitions":'..encode(filterTransitions)..',"bezierMappingDirection":'..encode(bezierMappingDirection)..',"noneFilterId":'..(noneFilterId and quote(noneFilterId) or 'null')..',"issues":'..encode(issues,'issues')..'}\n')
+io.write('EFFECT_CATALOG:{"rigSections":'..rigSections..',"templates":'..encode(templates)..',"references":'..encode(referenceOk and references or {})..',"referenceIssue":'..quote(referenceOk and '' or references)..',"branches":'..encode(ok and branches or {},'branches')..',"channels":'..encode(channels,'channels')..',"outputs":'..encode(outputs,'channels')..',"postProcessing":'..encode(postProcessing,'postProcessing')..',"postEffectVersion":'..encode(postEffectVersion or 0)..',"filterVersion":'..encode(filterVersion or 0)..',"filters":'..encode(filters,'filters')..',"performanceTypes":'..encode(performanceTypes,'performanceTypes')..',"performanceTypeIssue":'..quote(performanceTypeIssue)..',"eventPaths":'..eventPaths..',"filterEvents":'..encode(filterEvents)..',"filterTransitions":'..encode(filterTransitions)..',"bezierMappingDirection":'..encode(bezierMappingDirection)..',"noneFilterId":'..(noneFilterId and quote(noneFilterId) or 'null')..',"issues":'..encode(issues,'issues')..'}\n')

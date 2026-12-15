@@ -10,6 +10,7 @@ async function mutateFiles(project,request,snap,{cleanRelative,extensions,refere
  if(!folder&&!files.length)throw Error('文件不存在');
  const selected=new Set(files.map(file=>file.path));
  if(snap.assets.some(asset=>asset.type==='PostEffect'&&selected.has(asset.path)))throw Error('文件夹包含后处理系统固定使用的效果资产');
+ if(snap.assets.some(asset=>asset.type==='PostChannel'&&selected.has(asset.path)))throw Error('文件夹包含后处理系统固定使用的通道声明 Framework.channel');
  const noneFilterId=snap.effectCatalog?.noneFilterId;
  if(noneFilterId&&request.kind!=='copy'&&snap.assets.some(asset=>asset.documentId===noneFilterId&&selected.has(asset.path)))
   throw Error('文件夹包含后处理系统的固定滤镜 None.filter');

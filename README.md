@@ -70,6 +70,7 @@ IMC 映射表操作列的定位图标会在内容浏览器中选中实际挂载�
 | 聚焦与解除聚焦目标值 | `.transitionValue` |
 | 相机参数 | `.range`、`.sensitivity`、`.smooth`、`.occlusion`、`.effect`、`.curve` |
 | 后处理效果与滤镜 | `.effect`、`.filter` |
+| 后处理通道声明 | `.channel` |
 
 三个入口分别为 `Assets/Shared/Framework.share`、`Assets/GameplayCameraSystem/Framework.camera`、`Assets/PostProcessingSystem/Framework.postProcessing`。全部资产必须登记到文档索引；共享资产还需登记到共享入口。其他资产按所属系统放置，装置和后处理挂载由各自入口维护。
 
@@ -77,6 +78,7 @@ IMC 映射表操作列的定位图标会在内容浏览器中选中实际挂载�
 
 - 每个玩法相机装置固定拥有一份 `EffectAssets/装置名.effect`，在四级归属中点击「效果」即可打开。新建装置时生成空资产，复制装置时复制通道配置，移动或删除装置时一并处理。
 - 后处理系统固定使用 `PostProcessingSystem/EffectAssets/PostProcessing.effect`。在一级归属选择「效果」，二级选择效果资产，三级选择「基础配置」查看资产信息，或选择后处理分组编辑通道绑定和写入。风格切换使用独立的 `.filter` 资产。
+- 滤镜和效果通过 `ChannelCatalog` 引用同级于后处理入口的 `Framework.channel`。声明文件的 `Sections` 从基础配置 `Basic` 开始，定义分组、通道的顺序、显示名和通用说明。`Outputs` 使用 `Exposure.ExposureCompensation` 这样的完整键，只保存已配置的通道。效果输出可以用自己的 `Description` 说明绑定用途。移动通道到另一组时，引用方的输出键也要一起更新。
 - 玩法相机和后处理效果表铺满详情页。点击通道的链条图标可添加绑定，在「映射边界」输入定义域和值域，也可拖动图上的边界来修改表达式。映射图默认把定义域和值域适配到 16:9 的绘图区，横纵轴标出实际边界值。滚轮以光标所在坐标为中心缩放，右键拖动平移，「适配映射」可恢复全图。每条绑定独立选择贝塞尔、三次 Hermite 样条或线性折线。同一通道命中的增量相加，「是否写入」控制整个通道。
 - 贝塞尔绑定可在「映射方向」选择正向或反向。反向会沿值域中线翻转曲线和控制柄。三次 Hermite 样条和线性折线可上下拖动首尾节点。
 - 相机效果与后处理数值效果共用工作区 Lua 声明的托管分支和接口。实例筛选可选择命名条件，也可输入 `#1` 等序号。调用参数按顺序填写数字、字符串或布尔值，保存时由工作区 Lua 校验。

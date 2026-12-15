@@ -40,11 +40,10 @@ function FilterParameters({value,assets,onNavigate,onField,isNoneFilter}:any){
  </>;
 }
 
-export default function PostAssetEditor({value,path,assetType,catalog,assets,onNavigate,onTransform,onField,isNoneFilter,grouped,selectedGroup}:any){
- const channels=catalog?.postProcessing||[];
+export default function PostAssetEditor({value,path,assetType,catalog,catalogLink,channels,assets,onNavigate,onTransform,onField,isNoneFilter,grouped,selectedGroup}:any){
  if(grouped&&selectedGroup)return <PostChannelGroups key={path+':'+selectedGroup} channels={channels.filter((channel:{group:string})=>channel.group===selectedGroup)}
   outputs={value.Outputs||{}} onField={onField} onTransform={onTransform} showHeading={false}/>;
- const metadata={...value};delete metadata.Outputs;
+ const metadata={...value};delete metadata.Outputs;delete metadata.ChannelCatalog;
  const blends=Object.fromEntries(Object.entries(metadata).filter(([key])=>assetType!=='Filter'&&['Blend','BlendIn','BlendOut'].includes(key)));
  for(const key of Object.keys(blends))delete metadata[key];
  const map=assetType==='MapInput',idField=map?'MapId':assetType==='AreaInput'?'AreaId':undefined;
@@ -63,6 +62,7 @@ export default function PostAssetEditor({value,path,assetType,catalog,assets,onN
  const metadataFields=<Fields value={metadata} assetType={assetType} assets={assets} onNavigate={onNavigate} onField={onField}/>;
  return <div className="post-asset-editor" data-filter={filter}>
   {filter?<DetailSection title="滤镜过渡"><div className="filter-metadata">
+   {catalogLink}
    {metadataFields}
    {catalog?.filterTransitions&&<FilterParameters value={value} assets={assets} onNavigate={onNavigate} onField={onField} isNoneFilter={isNoneFilter}/>}
   </div></DetailSection>:<DetailSection title={map?'地图设置':idField?'区域设置':'输入设置'}>

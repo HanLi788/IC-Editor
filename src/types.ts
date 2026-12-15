@@ -6,7 +6,7 @@ export type Snapshot={module?:"input"|"camera";inputLive?:boolean;effectCatalog:
 export type Document={path:string;text:string;saved:string;revision:string;version:number;conflict:boolean;dirty:boolean;canUndo:boolean;canRedo:boolean};
 declare global {interface Window{cameraEditor:any}}
 export const typeNames:Record<string,string>=Object.fromEntries(['Value','Rig','Input','TransitionInput','InputBlend','Range','Sensitivity','Smooth','Effect','PostProcessing','Camera','Share','VirtualInput','MapInput','AreaInput','Filter','Occlusion','Curve','Pipeline'].map(k=>[k,k==='InputBlend'?'\u8f93\u5165\u6df7\u5408\u8d44\u4ea7':k]));
-Object.assign(typeNames,{IMC:'输入上下文',Mapping:'输入映射',InputSystem:'输入系统入口',PostEffect:'后处理效果'});
+Object.assign(typeNames,{IMC:'输入上下文',Mapping:'输入映射',InputSystem:'输入系统入口',PostEffect:'后处理效果',PostChannel:'通道声明'});
 export const parse=(text:string)=>{try{return JSON.parse(text.replace(/^\uFEFF/,''));}catch{return null;}};
 export const format=(data:any)=>JSON.stringify(data,null,2)+'\n';
 export const filename=(p:string)=>p.split('/').at(-1)||p;

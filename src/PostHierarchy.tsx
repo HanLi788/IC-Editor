@@ -4,6 +4,7 @@ import {Lane,PrimaryColumn} from './OwnershipColumns';
 import {identity} from './assetHierarchy.mjs';
 import {documentId,distinguishingDirectory} from './assetPaths.mjs';
 import {postGroupLabel} from './postProcessingLabels.mjs';
+import {postCatalogAsset,postSections,postText} from './postChannelCatalog.mjs';
 import {filename,type Asset} from './types';
 import {t,useLanguage} from './i18n';
 
@@ -11,7 +12,7 @@ const categories={Filter:'滤镜',PostEffect:'效果'};
 type Category=keyof typeof categories;
 type Index={byId:Map<string,Asset>;byPath:Map<string,Asset>};
 
-export function postSelection(asset:Asset,root:Asset,index:Index,section:string,catalog:any){
+export function postSelection(asset:Asset,root:Asset,index:Index,section:string,catalog:any,value:any){
  const entry=asset.path===root.path;
  const [categoryKey,...idParts]=(section||'').split(':');
  const kind=entry?categoryKey:asset.type;
@@ -24,15 +25,17 @@ export function postSelection(asset:Asset,root:Asset,index:Index,section:string,
  }
  const selected=entry?members.find(member=>identity(member)===idParts.join(':')):asset;
  if(!entry&&!members.includes(asset))return undefined;
- const groups=selected&&selected.documentId!==catalog?.noneFilterId?
-  [...new Set<string>((catalog?.postProcessing||[]).map((channel:{group:string})=>channel.group).filter(Boolean))]:[];
- const group=!entry&&groups.includes(section)?section:undefined;
- return {root,category,members,selected,groups,group,navigationOnly:entry&&!!category};
+ const declaration=postCatalogAsset(entry?selected?.data:value,index.byId);
+ const sections=postSections(declaration?.data).filter((section:any)=>
+  selected?.documentId!==catalog?.noneFilterId||section.Group==='Basic');
+ const currentSection=!entry?sections.find(({Group})=>Group===(section||'Basic')):undefined;
+ const group=currentSection?.Group==='Basic'?undefined:currentSection?.Group;
+ return {root,category,members,selected,sections,currentSection,group,navigationOnly:entry&&!!category};
 }
 export type PostSelection=NonNullable<ReturnType<typeof postSelection>>;
 
 export default function PostHierarchy({context,toggle,open}:{context:PostSelection;toggle:ReactNode;open:(path:string,trail:string[],section:string)=>void}){
- const {root,category,members,selected,groups,group,navigationOnly}=context;
+ const {root,category,members,selected,sections,currentSection}=context;
  const rootTrail=[identity(root)],language=useLanguage();
  const browse=(section:string)=>open(root.path,rootTrail,section);
  const view=(section:string)=>selected&&open(selected.path,[...rootTrail,identity(selected)],section);
@@ -51,10 +54,9 @@ export default function PostHierarchy({context,toggle,open}:{context:PostSelecti
       {name}{directory&&' · '+directory}</button></div>;
    })}</Lane>
    {selected&&<Lane label="三级归属" meaning="后处理分组">
-    <div className="detail-hierarchy-item" data-selected={!navigationOnly&&!group}>
-     <button aria-pressed={!navigationOnly&&!group} onClick={()=>view('')}>{t('基础配置')}</button></div>
-    {groups.map(key=><div className="detail-hierarchy-item" key={key} data-selected={group===key}>
-     <button aria-pressed={group===key} onClick={()=>view(key)}>{postGroupLabel(key,language)}</button></div>)}
+    {sections.map((section:any)=><div className="detail-hierarchy-item" key={section.Group} data-selected={currentSection?.Group===section.Group}>
+     <button aria-pressed={currentSection?.Group===section.Group} title={postText(section.Description,language)||undefined}
+      onClick={()=>view(section.Group==='Basic'?'':section.Group)}>{postGroupLabel(section.Group,language,section.Label)}</button></div>)}
    </Lane>}
   </div>}
  </div>;
