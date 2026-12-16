@@ -12,6 +12,7 @@
 .effect-channel-list thead th { position:sticky; top:0; z-index:2; background:var(--header-face); }
 .effect-channel-list tbody th { font-weight:500; }
 .effect-channel-list :is(.effect-channel-bind-cell,.effect-write) { text-align:center; }
+.effect-channel-list .effect-write input:disabled { opacity:.5; cursor:not-allowed; }
 .effect-channel-list tbody tr:hover, .effect-channel-list tr[data-editing=true] { background:var(--selection); }
 .effect-channel-list :is(.effect-channel-bind,.effect-channel-bind:disabled) { display:inline-grid; place-items:center; width:2.25rem; height:2rem; padding:0; color:var(--text-muted); border:1px solid var(--line); border-radius:3px; }
 .effect-channel-list .effect-channel-bind[data-bound=true] { color:var(--selection-text); border-color:var(--accent-muted); background:var(--selection); }

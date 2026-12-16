@@ -19,7 +19,7 @@ const unavailable=new Set(['OffCenterOffsetX','OffCenterOffsetY','PerspectiveNea
 export default function ChannelEffectTable({value,assets,catalog,onTransform,kind,selectedGroup,postChannels}:any){
  const language=useLanguage(),post=kind==='PostEffect';
  const launch=useShelfLaunch();
- const [editing,setEditing]=useState<{channel:Channel;enable:boolean}>(),[folded,setFolded]=useState<Record<string,boolean>>({});
+ const [editing,setEditing]=useState<Channel>(),[folded,setFolded]=useState<Record<string,boolean>>({});
  const view=useMemo(()=>{
   try{return {asset:channelEffect(value,kind,assets),error:''};}
   catch(error){return {asset:null,error:(error as Error).message};}
@@ -47,7 +47,7 @@ export default function ChannelEffectTable({value,assets,catalog,onTransform,kin
   const asset=channelEffect(current,kind,assets);
   return {...asset,Outputs:{...asset.Outputs,[name]:transform(asset.Outputs[name])}};
  },reportError);
- function bindingEditor(channel:Channel,enable:boolean,close:()=>void){
+ function bindingEditor(channel:Channel,close:()=>void){
   const name=channel.key??channel.name,label=labelFor(channel),fallback=effectChannelRow(channel,kind);
   const initial=effectBindings(outputs[name]??fallback);
   return <EffectBindingDialog label={label} initial={initial} catalog={catalog} post={post} onClose={close}
@@ -55,31 +55,34 @@ export default function ChannelEffectTable({value,assets,catalog,onTransform,kin
     await update(name,current=>{
      const row=current??fallback;
      if(JSON.stringify(effectBindings(row))!==JSON.stringify(initial))throw Error(t('绑定已变化，请重新打开弹窗'));
-     return applyEffectBindings(row,bindings,enable||row.bWrite===true);
+     return applyEffectBindings(row,bindings);
     },false);
     close();
    }}/>;
  }
- function edit(channel:Channel,enable:boolean){
-  if(launch)launch({id:channel.key??channel.name,kind:'effect',title:t('接口绑定')+' · '+labelFor(channel),render:close=>bindingEditor(channel,enable,close)});
-  else setEditing({channel,enable});
+ function editBindings(channel:Channel){
+  if(launch)launch({id:channel.key??channel.name,kind:'effect',title:t('接口绑定')+' · '+labelFor(channel),render:close=>bindingEditor(channel,close)});
+  else setEditing(channel);
  }
  function renderRow(channel:Channel){
   const {component}=channel,name=channel.key??channel.name,existing=outputs[name],row=existing??effectChannelRow(channel,kind);
   const description=postText(existing?.Description,language);
   const label=labelFor(channel),bindings=effectBindings(row).filter(binding=>binding.Source),writable=post||!unavailable.has(name);
   const bound=bindings.length>0;
+  const writeHint=t(!writable?'当前 UE 适配尚未开放此通道':!bound?'请先绑定接口':'是否写入');
   const tooltip=bindings.map(binding=>{
    const source=shownEffectSource(binding.Source);
    return `${source.Branch}.${source.Interface}(${orderedParams(source.Params).map(({name,value})=>name+': '+JSON.stringify(value)).join(', ')})`;
   }).join('\n')||t('绑定接口');
   return <tr key={name} data-effect-channel={name} data-post-channel={post?name:undefined}
-   data-written={row.bWrite} data-editing={editing?.channel.name===name}>
-   <td className="effect-write"><input type="checkbox" aria-label={'Outputs.'+name+'.Write'} title={t(writable?'是否写入':'当前 UE 适配尚未开放此通道')}
-    disabled={!writable} checked={row.bWrite} onChange={event=>{
+   data-written={row.bWrite} data-editing={(editing?.key??editing?.name)===name}>
+   <td className="effect-write" title={writeHint}><input type="checkbox" aria-label={'Outputs.'+name+'.Write'} title={writeHint}
+    disabled={!writable||!bound} checked={row.bWrite} onChange={event=>{
      const bWrite=event.target.checked;
-     if(bWrite&&!bound){edit(channel,true);return;}
-     update(name,current=>({...row,...current,bWrite}));
+     update(name,current=>{
+      if(!current||!effectBindings(current).some(binding=>binding.Source))throw Error(t('请先绑定接口'));
+      return {...current,bWrite};
+     });
     }}/></td>
    <th scope="row"><span className="range-channel" title={name}>
     <Icon name={component?'channel-axis'+component:post?postGroupIcon(channel.group):'effect'}/>{label}</span></th>
@@ -88,7 +91,7 @@ export default function ChannelEffectTable({value,assets,catalog,onTransform,kin
    {!post&&<td className="effect-reference">{component?<ValueReferenceInput name={'Outputs.'+name}
     value={row.Reference??'World'} kind="Vector" onChange={(Reference:string)=>update(name,current=>({...row,...current,Reference}))}/>:'——'}</td>}
    <td className="effect-channel-bind-cell"><IconButton icon="link" className="effect-channel-bind" data-bound={bound} data-binding-count={bindings.length}
-    label={t('接口绑定')+' · '+label} title={tooltip} onClick={()=>edit(channel,false)}/></td>
+    label={t('接口绑定')+' · '+label} title={tooltip} onClick={()=>editBindings(channel)}/></td>
   </tr>;
  }
  return <div className="effect-channel-workbench">
@@ -107,6 +110,6 @@ export default function ChannelEffectTable({value,assets,catalog,onTransform,kin
      {open&&items.map(renderRow)}</tbody>;
    })}
   </table></div>
-  {editing&&bindingEditor(editing.channel,editing.enable,()=>setEditing(undefined))}
+  {editing&&bindingEditor(editing,()=>setEditing(undefined))}
  </div>;
 }

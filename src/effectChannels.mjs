@@ -14,9 +14,9 @@ export function effectBindings(row){
  return [Object.fromEntries(Object.entries({Source,Domain,Range,Curve,Direction,SmoothTime,Reachability}).filter(([,value])=>value!==undefined))];
 }
 
-export function applyEffectBindings(row,bindings,bWrite){
+export function applyEffectBindings(row,bindings){
  const {Type,Reference,Description}=row;
- const channel={bWrite:!!bWrite&&bindings.some(binding=>binding.Source)};
+ const channel={bWrite:row.bWrite===true&&bindings.some(binding=>binding.Source)};
  if(Type!==undefined)channel.Type=Type;
  if(Reference!==undefined)channel.Reference=Reference;
  if(Description!==undefined)channel.Description=Description;

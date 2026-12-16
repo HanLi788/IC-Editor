@@ -250,12 +250,16 @@ async function until(check) {
     const creases=editor.locator('dialog[data-shelf-motion=fold] .shelf-fold-creases');
     await creases.waitFor();
     assert.ok(await creases.evaluate(canvas=>canvas.getContext('2d').getImageData(35,85,1,1).data[3]>0));
-    const flight=editor.locator('dialog[data-shelf-motion=depart] .shelf-flight');
-    await flight.waitFor();
+    const flightSelector='dialog[data-shelf-motion=depart] .shelf-flight';
+    const flight=editor.locator(flightSelector);
+    // Pause in the renderer before the short flight can finish between Playwright calls.
+    await editor.waitForFunction(selector=>{
+      const animations=document.querySelector(selector)?.getAnimations({subtree:true});
+      if(!animations?.length)return false;
+      for(const animation of animations){animation.pause();animation.currentTime=105;}
+      return true;
+    },flightSelector);
     assert.ok(await flight.locator('canvas.shelf-flight-ball').evaluate(canvas=>canvas.getContext('2d').getImageData(56,56,1,1).data[3]>0));
-    await flight.evaluate(element=>element.getAnimations({subtree:true}).forEach(animation=>{
-      animation.pause();animation.currentTime=105;
-    }));
     await editor.screenshot({path:'test-results/dialog-shelf-crumpled-flight.png'});
     await flight.evaluate(element=>element.getAnimations({subtree:true}).forEach(animation=>animation.play()));
     await binding.waitFor({state:'hidden'});
@@ -299,12 +303,34 @@ async function until(check) {
     await axis.getByLabel(field+'.Slot').selectOption('socket_chest');
     await axis.getByLabel(field+'.RotationSpace').selectOption('Socket');
     await until(async()=> (await draft(effect.path)).Outputs['AnchorLocOffset.X'].Reference==='CurrentViewpoint|socket_chest|Socket');
-    await axis.getByRole('checkbox').click();
+    const axisWrite=axis.getByRole('checkbox');
+    assert.ok(await axisWrite.isDisabled());
+    assert.equal(await axisWrite.getAttribute('title'),'请先绑定接口');
+    await axisWrite.click({force:true});
+    assert.equal(await editor.locator('dialog.effect-binding-dialog[open]').count(),0);
+    assert.equal((await draft(effect.path)).Outputs['AnchorLocOffset.X'].bWrite,false);
+    await axis.locator('.effect-channel-bind').click();
     const axisBinding=editor.getByRole('dialog',{name:/接口绑定.*X/});
     await axisBinding.getByLabel('分支名',{exact:true}).selectOption('CameraViewpoint');
     await axisBinding.getByLabel('接口名',{exact:true}).selectOption('GetSpeedValue');
     await axisBinding.getByRole('button',{name:'应用绑定',exact:true}).click();
     await until(async()=> (await draft(effect.path)).Outputs['AnchorLocOffset.X'].Source?.Interface==='GetSpeedValue');
+    await until(()=>axisWrite.isEnabled());
+    assert.equal(await axisWrite.isChecked(),false);
+    await axisWrite.click();
+    await until(()=>axisWrite.isChecked());
+    assert.equal(await editor.locator('dialog.effect-binding-dialog[open]').count(),0);
+    await axis.locator('.effect-channel-bind').click();
+    await axisBinding.getByRole('button',{name:'清除接口绑定',exact:true}).click();
+    await axisBinding.getByRole('button',{name:'应用绑定',exact:true}).click();
+    await until(()=>axisWrite.isDisabled());
+    assert.equal(await axisWrite.isChecked(),false);
+    const clearedAxis=(await draft(effect.path)).Outputs['AnchorLocOffset.X'];
+    assert.equal(clearedAxis.Source,undefined);
+    assert.equal(clearedAxis.bWrite,false);
+    assert.equal(clearedAxis.Reference,'CurrentViewpoint|socket_chest|Socket');
+    await editor.keyboard.press('Control+z');
+    await until(()=>axisWrite.isChecked());
     assert.deepEqual((await draft(effect.path)).Outputs.FOV.Source,bound.Source);
     assert.equal(await axis.evaluate(element=>element.getBoundingClientRect().height),initialHeight);
     await row('FOV').locator('.effect-channel-bind').click();
@@ -425,9 +451,12 @@ async function until(check) {
     await until(async()=>{
       const error=editor.getByRole('alertdialog');
       if(await error.count())throw Error(await error.innerText());
-      return (await onDisk()).Outputs.FOV?.Bindings?.length===2&&!(await state()).busy;
+      const session=await state();
+      return !session.busy&&!session.docs.find(doc=>doc.path===effect.path).dirty;
     });
     const saved=(await onDisk()).Outputs.FOV;
+    assert.equal(saved.Bindings.length,2);
+    assert.equal(saved.bWrite,true);
     assert.deepEqual(saved.Bindings[0].Curve,bound.Curve);
     assert.equal(saved.Bindings[0].Direction,'Reverse');
     assert.equal(saved.Bindings[0].Source.Filter,'#2');
@@ -456,6 +485,7 @@ async function until(check) {
     await reopenedBinding.getByRole('button',{name:'移除当前绑定',exact:true}).click();
     await reopenedBinding.getByRole('button',{name:'应用绑定',exact:true}).click();
     await until(async()=> (await draft(effect.path)).Outputs.FOV.Bindings?.length===1);
+    assert.equal((await draft(effect.path)).Outputs.FOV.bWrite,true);
     await reopened.keyboard.press('Control+z');
     await until(async()=> (await draft(effect.path)).Outputs.FOV.Bindings?.length===2);
 

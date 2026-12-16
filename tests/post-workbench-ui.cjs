@@ -350,12 +350,28 @@ async function until(check){
   assert.equal(await browse.count(),0);
   await page.getByRole('tab',{name:effect.path,exact:true}).click();
   await lane(effectPanel,'三').getByRole('button',{name:'聚焦模糊',exact:true}).click();
-  await effectPanel.getByRole('checkbox',{name:'Outputs.FocusBlur.Strength.Write'}).waitFor();
+  const focusWrite=effectPanel.getByRole('checkbox',{name:'Outputs.FocusBlur.Strength.Write'});
+  await focusWrite.waitFor();
+  const focusOutput=effectData.Outputs['FocusBlur.Strength'];
+  const focusBound=(focusOutput?.Bindings??[focusOutput]).some(binding=>binding?.Source);
+  assert.equal(await focusWrite.isEnabled(),focusBound);
+  if(focusBound){
+   await focusWrite.click();
+   await until(async()=>await focusWrite.isChecked()!==focusOutput.bWrite);
+   assert.equal(await page.locator('dialog.effect-binding-dialog[open]').count(),0);
+   await page.getByRole('button',{name:'撤销',exact:true}).click();
+   await until(async()=>await focusWrite.isChecked()===focusOutput.bWrite);
+  }
   await assertGroupView(effectPanel);
   await effectPanel.getByText('聚焦强度',{exact:true}).waitFor();
   assert.equal(await effectPanel.locator('.post-catalog-path').count(),0);
   assert.deepEqual(await lane(effectPanel,'三').getByRole('button').allTextContents(),
    expectedGroups());
+  await lane(effectPanel,'三').getByRole('button',{name:'测试辉光',exact:true}).click();
+  const glowWrite=effectPanel.getByRole('checkbox',{name:'Outputs.Glow.Strength.Write'});
+  await glowWrite.waitFor();
+  assert.ok(await glowWrite.isDisabled());
+  assert.equal(await glowWrite.getAttribute('title'),'请先绑定接口');
   await lane(effectPanel,'三').getByRole('button',{name:depth.DisName,exact:true}).click();
   await effectPanel.locator('[data-post-group=DepthOfField]').waitFor();
   assert.equal(await effectPanel.locator('[data-post-group]').count(),1);

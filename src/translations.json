@@ -987,6 +987,7 @@
   "未知效果通道": "Unknown effect channel",
   "基本通道": "Basic Channels",
   "是否写入": "Write",
+  "请先绑定接口": "Bind an interface first",
   "其他输出": "Other Outputs",
   "选择其他输出": "Select another output",
   "至少勾选一个写入通道": "Select at least one output to write",

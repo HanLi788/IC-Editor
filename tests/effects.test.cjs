@@ -40,6 +40,27 @@ test('new output templates handle singleton domains and projects without curves'
   assert.deepEqual(sets.effectOutputTemplate('[0,1]',[]),{Type:'Scalar',Range:'{0}'});
   assert.deepEqual(sets.effectOutputTemplate('[0,1]',curves),{Type:'Scalar',Range:'[0,1]',Curve:{$ref:{DocumentId:curves[0].documentId,Pointer:''}}});
 });
+test('binding edits preserve the write switch until the last interface is cleared',async()=>{
+  const {applyEffectBindings,effectBindings,effectChannelRow}=await import('../src/effectChannels.mjs');
+  for(const kind of ['Effect','PostEffect']){
+    const row={...effectChannelRow({type:'Scalar',component:'X'},kind),Description:'Test'};
+    const [empty]=effectBindings(row);
+    const first={...empty,Source:{Branch:'CameraViewpoint',Interface:'GetSpeedValue'}};
+    const second={...first,Range:'[0,2]'};
+    const bound=applyEffectBindings(row,[first]);
+    assert.equal(bound.bWrite,false);
+    assert.equal(applyEffectBindings(bound,[first,second]).bWrite,false);
+    const writing=applyEffectBindings({...bound,bWrite:true},[first,second]);
+    assert.equal(writing.bWrite,true);
+    const remaining=applyEffectBindings(writing,[second]);
+    assert.equal(remaining.bWrite,true);
+    assert.deepEqual(applyEffectBindings({...bound,bWrite:true},[empty]),row);
+    const cleared=applyEffectBindings(remaining,[empty]);
+    assert.equal(cleared.bWrite,false);
+    assert.equal(cleared.Bindings[0].Source,undefined);
+    assert.equal(applyEffectBindings(cleared,[first]).bWrite,false);
+  }
+});
 test('gameplay effect saves independent bindings through the incremental validator',async()=>{
   const original=await project.read(effectPath),assets=(await project.getSnapshot()).assets;
   const {applyEffectBindings,channelEffect,effectBindings,effectChannelRow}=await import('../src/effectChannels.mjs');
@@ -47,7 +68,7 @@ test('gameplay effect saves independent bindings through the incremental validat
   const originalRow=effect.Outputs.FOV;
   const [first]=effectBindings(originalRow);
   const second={...first,Domain:'[0,300] or (400,600]',Curve:{ParentType:'LinearPolyline',Points:[{X:0,Y:0},{X:.4,Y:.7},{X:1,Y:1}]}};
-  effect.Outputs.FOV=applyEffectBindings(originalRow,[first,second],true);
+  effect.Outputs.FOV=applyEffectBindings(originalRow,[first,second]);
   effect.Outputs.Distance={...effectChannelRow({name:'Distance',type:'Scalar'},'Effect'),bWrite:true,
     Source:{Branch:'CameraViewpoint',Filter:'#2',Interface:'GetSpeedValue',Params:{Mode:{Value:'Horizontal',Order:1}}}};
   const saved=await project.save({...original,text:encode(effect)});
