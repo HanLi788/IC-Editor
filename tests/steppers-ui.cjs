@@ -12,7 +12,7 @@ const {fixture}=require('./framework-fixture.cjs');
   const original=JSON.parse((await project.read(file)).text).Duration;
   await main.evaluate(file=>window.cameraEditor.openFile({path:file}),file);const duration=main.getByLabel('Duration',{exact:true});await duration.waitFor();
   await duration.fill('0.2');await duration.press('ArrowUp');assert.equal(await duration.inputValue(),'0.21');
-  await main.getByRole('button',{name:'Duration 增加',exact:true}).click();assert.equal(await duration.inputValue(),'0.22');
+  assert.equal(await main.locator('.number-stepper').count(),0);await duration.press('ArrowUp');assert.equal(await duration.inputValue(),'0.22');
   await duration.press('ArrowDown');await duration.press('Shift+ArrowDown');assert.equal(await duration.inputValue(),'0.11');
   await duration.press('Alt+ArrowUp');assert.equal(await duration.inputValue(),'0.111');await duration.press('Escape');assert.equal(await duration.inputValue(),String(original));
   await duration.fill('0.2');await duration.press('ArrowUp');await main.getByRole('button',{name:'保存',exact:true}).click();
@@ -20,6 +20,6 @@ const {fixture}=require('./framework-fixture.cjs');
   await main.getByRole('button',{name:'撤销',exact:true}).click();await until(async()=>await duration.inputValue()===String(original));
   await main.getByRole('button',{name:'保存',exact:true}).click();await until(async()=>JSON.parse((await project.read(file)).text).Duration===original);
   assert.deepEqual((await project.validate()).issues,[]);assert.deepEqual(errors,[]);
-  console.log('PASS packaged decimal keyboard/button steps, Shift/Alt modifiers, Escape, actual Lua save and undo.');
+  console.log('PASS packaged decimal keyboard steps, Shift/Alt modifiers, Escape, actual Lua save and undo.');
  }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

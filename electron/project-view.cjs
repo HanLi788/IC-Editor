@@ -39,7 +39,16 @@ function buildView(base,overrides,{hash,json,cleanRelative}){
    if(!asset.documentId)throw Error('文档索引未覆盖资产，请登记 Documents.index.json');
    if(registeredPaths.get(file.path.toLowerCase()).Path!==assetKey(file.path))throw Error('文档索引路径大小写不匹配');
    if(Object.hasOwn(asset.data,'Id'))throw Error('源资产不保存根 Id，身份来自 Documents.index.json');
-   if(type==='PostEffect'||type==='Filter'){
+   if(type==='PostChannel'){
+    const version=base.effectCatalog.postChannelVersion??1;
+    if(asset.data.SchemaVersion!==version)throw Error('当前工作区要求 Framework.channel 的 SchemaVersion 为 '+version);
+    const sections=asset.data.Sections;
+    if(version===1){
+     if(!Array.isArray(sections))throw Error('第 1 版 Sections 必须是分组数组');
+    }else if(!sections||typeof sections!=='object'||Array.isArray(sections)){
+     throw Error('第 2 版 Sections 必须是以分组名为键的对象');
+    }
+   }else if(type==='PostEffect'||type==='Filter'){
     const version=type==='PostEffect'?base.effectCatalog.postEffectVersion:base.effectCatalog.filterVersion;
     if(!version||asset.data.SchemaVersion!==version)throw Error('不支持的后处理资产版本');
     if(documentId(asset.data.ChannelCatalog)!==assetKey(postChannelPath))throw Error('ChannelCatalog 必须引用 '+postChannelPath);
@@ -47,7 +56,6 @@ function buildView(base,overrides,{hash,json,cleanRelative}){
     const hasVersionTwo=type==='Rig'?base.effectCatalog.ownedRigEffects:type==='Effect'&&base.effectCatalog.channelBindings;
     if(asset.data.SchemaVersion!==1&&!(hasVersionTwo&&asset.data.SchemaVersion===2))throw Error('不支持的资产版本，旧结构不能仅修改版本号');
    }
-   if(type==='PostChannel'&&!Array.isArray(asset.data.Sections))throw Error('Sections 必须声明后处理分组');
    asset.refs=references(asset.data,[],[],documentIndex.Documents);
   }catch(error){issues.push({path:file.path,field:'',message:error.message,severity:'error'});}
  }

@@ -1,5 +1,6 @@
 import {directoryAssetType} from './NewAssetDialog';
-import NumberBox from './NumberBox';
+import NumericInput from './NumericInput';
+import {WheelSettingsContext} from './WheelSettings';
 import {assetExtensions,directoryBreadcrumbs,directoryLabel,directoryParent,distinguishingDirectory} from './assetPaths.mjs';
 import CurveThumbnail from './CurveThumbnail';
 import {t} from './i18n';
@@ -9,14 +10,10 @@ import Icon,{IconButton,assetIcons} from './Icon';
 const api=window.cameraEditor, parent=directoryParent;
 const generated=(p:string)=>p.toLowerCase().endsWith('.postprocessingplan');
 const extension=(p:string)=>/\.[^./]+$/.exec(p)?.[0]||'';
-export default function ContentBrowser({project,navigationKey,directories,browseAssets,dir,onSelect,locate,onOpen,docs,scope,onReferences,onCreate,creationTypes}:any){
+export default function ContentBrowser({project,wheelSettings,navigationKey,directories,browseAssets,dir,onSelect,locate,onOpen,docs,scope,onReferences,onCreate,creationTypes}:any){
  const [iconSize,setIconSize]=useState(96),[typeFilter,setTypeFilter]=useState(''),[mounted,setMounted]=useState(false),[selected,setSelected]=useState('Assets'),[search,setSearch]=useState(''),[menu,setMenu]=useState<any>(null),[modal,setModal]=useState<any>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[clipboard,setClipboard]=useState('');
- const [sizeText,setSizeText]=useState(String(iconSize)),[sizePreview,setSizePreview]=useState<number|null>(null);
+ const [sizePreview,setSizePreview]=useState<number|null>(null);
  const tileSize=sizePreview??iconSize;
- const finishSize=(text:string)=>{
-  const n=Number(text),next=text.trim()&&Number.isFinite(n)?Math.max(80,Math.min(160,Math.round(n))):iconSize;
-  setIconSize(next);setSizeText(String(next));setSizePreview(null);
- };
  const input=project.module==='input';
  const readOnly=project.inputLive===true;
  const extensions:Record<string,string>=input?{IMC:'.imc',Mapping:'.mapping'}:assetExtensions;
@@ -69,9 +66,12 @@ export default function ContentBrowser({project,navigationKey,directories,browse
   (!typeFilter||listedAssets.get(file.path)===typeFilter));
  const paths=[...folders.sort(),...files.sort((a:any,b:any)=>a.name.localeCompare(b.name)).map((f:any)=>f.path)];
  return <section className="content-browser" ref={treeRef} aria-label={t('内容浏览器')} tabIndex={0} onContextMenu={e=>context(e,dir)} onKeyDown={e=>{if(modal||['INPUT','SELECT','TEXTAREA'].includes((e.target as HTMLElement).tagName))return;if(e.key==='F2'&&selected!==dir){e.preventDefault();begin('move');}if((e.key==='Backspace'||e.key==='Delete')&&selected!==dir){e.preventDefault();begin('delete');}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='c'){e.preventDefault();if(manageable(selected))setClipboard(selected);}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='v'){e.preventDefault();paste();}}}>
-  <div className="browser-controls"><strong><Icon name="folder"/>{t('内容浏览器')}</strong><IconButton icon="folder" label={t('新建文件夹')} disabled={readOnly} onClick={()=>begin('create-directory',dir)}/><div className="spacer"/><button disabled={!scope} aria-pressed={mounted} className={mounted?'active':''} onClick={()=>{setMounted(v=>!v);setSearch('');}}>{t('当前页面挂载')}</button><select aria-label={t('筛选资产类型')} value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="">{t('全部类型')}</option>{filterTypes.map(type=><option key={type} value={type}>{t(typeNames[type])}</option>)}</select><input aria-label={t('搜索资产')} placeholder={t(input?'全局搜索资产…':'搜索当前工作台资产…')} value={search} onChange={e=>{setSearch(e.target.value);setMounted(false);}}/><label className="icon-size"><Icon name="image" size={14}/><NumberBox aria-label={t('图标大小')} min={80} max={160} integer value={sizeText} applied={iconSize}
- onValue={setSizeText} onPreview={(n:string|null)=>setSizePreview(n===null?null:Number(n))} onFinish={finishSize}
- onBlur={()=>finishSize(sizeText)} onKeyUp={(e:any)=>{if(e.key==='Enter')e.currentTarget.blur();if(e.key==='Escape')setSizeText(String(iconSize));}}/></label></div>
+  <div className="browser-controls"><strong><Icon name="folder"/>{t('内容浏览器')}</strong><IconButton icon="folder" label={t('新建文件夹')} disabled={readOnly} onClick={()=>begin('create-directory',dir)}/><div className="spacer"/><button disabled={!scope} aria-pressed={mounted} className={mounted?'active':''} onClick={()=>{setMounted(v=>!v);setSearch('');}}>{t('当前页面挂载')}</button><select aria-label={t('筛选资产类型')} value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="">{t('全部类型')}</option>{filterTypes.map(type=><option key={type} value={type}>{t(typeNames[type])}</option>)}</select><input aria-label={t('搜索资产')} placeholder={t(input?'全局搜索资产…':'搜索当前工作台资产…')} value={search} onChange={e=>{setSearch(e.target.value);setMounted(false);}}/><div className="icon-size"><Icon name="image" size={14}/>
+   <WheelSettingsContext.Provider value={{scope:['content-browser'],active:true,settings:wheelSettings}}>
+    <NumericInput single name={t('图标大小')} min={80} max={160} integer value={{Value:iconSize}}
+     validate={(_:string,n:number)=>Number.isSafeInteger(n)&&n>=80&&n<=160?'':t('图标大小')+' 80–160'}
+     onPreview={(_:string,n:number|null)=>setSizePreview(n)} onChange={({Value}:any)=>{setIconSize(Value);return true;}}/>
+   </WheelSettingsContext.Provider></div></div>
   <div className="browser-path"><IconButton icon="up" label={t('上级目录')} disabled={dir==='Assets'} onClick={()=>navigate(parent(dir))}/><nav className="breadcrumbs">{directoryBreadcrumbs(dir).map(({path,label},index)=><button key={path} title={path} aria-current={path===dir?'location':undefined} onClick={()=>navigate(path)}>{index>0&&<Icon name="chevron" size={10}/>} {t(label)}</button>)}</nav><small>{query?t(input?'全局搜索':'当前工作台搜索'):mounted?t('当前页面挂载'):t('双击打开 · 右键管理')}</small></div>
   <div className="browser-grid" style={{gridTemplateColumns:`repeat(auto-fill,${tileSize}px)`}}>{paths.map(p=>{const isFolder=folder(p),a=project.assets.find((a:any)=>a.path===p),dirty=docs.some((d:any)=>d.path===p&&d.dirty);return <button key={p} className={'browser-tile '+(selected===p?'selected ':'')+(a?'type-'+a.type:'')} data-browser-path={p} style={{height:tileSize*.38+44}} title={p} draggable={!generated(p)&&movable(p)} onDragStart={e=>{e.dataTransfer.setData('application/x-camera-path',p);e.dataTransfer.setData('text/plain',p);if(a)e.dataTransfer.setData('application/x-camera-asset',p);e.dataTransfer.effectAllowed='all';}} onDragOver={e=>{if(isFolder&&e.dataTransfer.types.includes('application/x-camera-path')){e.preventDefault();e.dataTransfer.dropEffect='move';}}} onDrop={e=>{const source=e.dataTransfer.getData('application/x-camera-path');if(!isFolder||!source||source===p||parent(source)===p)return;e.preventDefault();e.stopPropagation();const ext=folder(source)?'':extension(source);execute({kind:'move',sourcePath:source,parent:p,name:filename(source).slice(0,ext?-ext.length:undefined),ext});}} onClick={()=>setSelected(p)} onDoubleClick={()=>choose(p)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();choose(p);}}} onContextMenu={e=>context(e,p)}><div className="browser-thumbnail" style={{height:tileSize*.38}}>{a?.type==='Curve'?<CurveThumbnail data={a.data}/>:<Icon name={isFolder?'folder':assetIcons[a?.type]||'file'} size={tileSize*.32}/>}</div><b>{a?filename(p).slice(0,-extension(p).length):t(directoryLabel(p))}</b><small>{isFolder?t('文件夹'):distinguishingDirectory(p,project.assets)||t(typeNames[a?.type]||extension(p).slice(1))}</small>{dirty&&<span className="tile-dirty" title={t('未保存')}>●</span>}</button>;})}{!paths.length&&<div className="browser-empty">{t(mounted?(input?'当前页面没有挂载资产':'当前处理器没有挂载资产'):query?'没有匹配的资产':'此目录为空')}<small>{t('右键新建资产或文件夹')}</small></div>}</div>
   {error&&!modal&&<div className="notice" role="alert">{error}</div>}

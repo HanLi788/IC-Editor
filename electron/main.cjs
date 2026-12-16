@@ -319,7 +319,7 @@ async function closeTab(meta,relative){
   emitTabs(meta);
 }
 const handlers=new Map();
-const paneMethods=new Set(['bootstrap','session-state','snapshot','ensure','open-file','select-tab','close-tab','preview-number','edit-text','edit-field','history','reload','discard','save-session','duplicate-mapping','asset-directory','mutate','validate','reveal','set-input-live']);
+const paneMethods=new Set(['bootstrap','session-state','snapshot','ensure','open-file','select-tab','close-tab','preview-number','edit-text','edit-field','history','reload','discard','save-session','duplicate-mapping','asset-directory','choose-mpc','mutate','validate','reveal','set-input-live']);
 function handle(name,fn){handlers.set(name,fn);ipcMain.handle('editor:'+name,(event,...args)=>{const meta=windows.get(event.sender.id);if(!meta||event.senderFrame!==event.sender.mainFrame)throw Error('非法 IPC 来源');if(workspaceLoading&&!['bootstrap','session-state','settings','finish-close','external','flushed'].includes(name))throw Error('正在加载工作区，请稍后再试');return fn(meta,...args);});}
 app.whenReady().then(async()=>{
   const [prefs,installed]=await Promise.all([settings(),Font.installedFonts()]);
@@ -524,6 +524,12 @@ app.whenReady().then(async()=>{
     await docs.refresh();
     rebuildMenu();projectEvent(current,'project',snapshot);
     return snapshot;
+  });
+  handle('choose-mpc',async(meta,current)=>{
+    const {project}=owner(meta);
+    const selected=await require('./mpc-picker.cjs').chooseMpc(dialog,meta.win,project.workspaceRoot,current);
+    if(owner(meta).project!==project)throw Error('工作区已切换，请重新选择。');
+    return selected;
   });
   handle('asset-directory',async(meta,current)=>{
     const result=await dialog.showOpenDialog(meta.win,{title:'选择资产保存目录',defaultPath:current||owner(meta).project.workspaceRoot,properties:['openDirectory']});

@@ -127,7 +127,7 @@ export default function NewAssetDialog({project,initial,types,onClose,onCreated}
    </>}
    {type==='TransitionInput'&&select('过渡目标值','valueId',assetChoices(rows('Value').filter(a=>(a.data.SequenceId||a.data.PerformanceType)&&(!initial.mountSpace||isSequenceValue(a.data)===(initial.mountSpace==='Roam')))))}
    {type==='Value'&&<><label>{t('目标类型')}<select value={sequence?'sequence':'actor'} onChange={e=>set('target',e.target.value)}><option value="actor">{t('表现类型')}</option><option value="sequence">{t('序列编号')}</option></select></label>
-    {sequence?<label>{t('序列编号')}<input type="number" min="1" step="1" required value={options.sequenceId??1} onChange={e=>set('sequenceId',e.target.value)}/></label>:select('基础表现类型','performanceType',choices(project.effectCatalog.performanceTypes||[]))}</>}
+    {sequence?<label>{t('序列编号')}<input type="text" inputMode="numeric" pattern="[0-9]*[1-9][0-9]*" required value={options.sequenceId??1} onChange={e=>set('sequenceId',e.target.value)}/></label>:select('基础表现类型','performanceType',choices(project.effectCatalog.performanceTypes||[]))}</>}
    {(curveField[type]||['VirtualInput','MapInput','AreaInput'].includes(type))&&select('曲线','curveId',assetChoices(curves),curveId)}
    {error&&<p className="save-error" role="alert">{t(error)}</p>}
    <div className="modal-actions"><button type="button" disabled={busy} onClick={onClose}>{t('取消')}</button><button className="primary" disabled={busy} type="submit">{t(busy?'处理中…':'保存')}</button></div>

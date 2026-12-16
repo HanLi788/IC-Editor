@@ -99,11 +99,6 @@
 
 
 
-.number-stepper{position:absolute;right:1px;top:1px;bottom:1px;width:10px;display:flex;flex-direction:column;border-left:1px solid var(--line)}
-.number-stepper button{display:flex;align-items:center;justify-content:center;flex:1;width:100%;min-height:0;padding:0;border:0;border-radius:0;background:var(--control-face);box-shadow:var(--raised-edge)}
-.number-stepper button:hover{background:var(--surface-hover)}
-.step-up,.step-down{width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent}
-.step-up{border-bottom:3px solid var(--text-muted)}.step-down{border-top:3px solid var(--text-muted)}
 .compound-numbers{display:flex;flex:none;flex-direction:column;gap:3px;min-width:0;width:232px;font-size:0.91667rem}
 .compound-number-row{display:flex;align-items:center;gap:4px;min-width:0}
 .compound-number{display:flex;align-items:center;gap:2px;min-width:0;flex:none}
@@ -184,12 +179,12 @@
 .number-box,.number-range .number-box,.compound-number .number-box,.inline-ratio .number-box{
  display:inline-flex;position:relative;align-items:center;gap:.25em;
  height:auto;min-height:var(--param-height);width:14ch;max-width:100%;min-width:0;
- padding-inline:.45em 1.15em;border:1px solid var(--control-line);border-radius:3px;
+ padding-inline:.35em;border:1px solid var(--control-line);border-radius:3px;
  background:var(--control-face);box-shadow:var(--inset-edge);vertical-align:middle;
 }
 .number-box input,.adaptive-field .number-box input,.compound-numbers .number-box input{
  flex:1;min-width:0;width:0;height:auto;min-height:0;padding:0;border:0;border-radius:0;
- background:transparent;color:var(--text);font:inherit;line-height:1.35;text-align:right;
+ background:transparent;color:var(--text);font:inherit;line-height:1.35;text-align:center;
  font-variant-numeric:tabular-nums;outline:0;box-shadow:none
 }
 .number-box:focus-within{border-color:var(--accent)}
@@ -198,30 +193,47 @@
 .number-box[data-wheel=ready]{border-color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 20%,transparent)}
 .number-box:has([aria-invalid=true]){border-color:var(--danger)}
 .number-unit{font-size:.9em;color:var(--text-muted)}
-.number-box .number-stepper{visibility:hidden}
-.number-box:hover .number-stepper,.number-box:focus-within .number-stepper{visibility:visible}
-.numeric-editor-row{display:flex;align-items:center;gap:6px}
+.plain-input[readonly]{cursor:default;caret-color:transparent}
+.asset-document .plain-input[readonly],.wheel-settings-panel .plain-input[readonly]{color:var(--value-ink,var(--text));background:var(--field-surface,var(--control-face))}
+.plain-input:not([readonly]){cursor:text}
+.numeric-editor-row{display:flex;align-items:stretch;gap:0}
+.number-single.wheel-configurable .number-fields{flex:1}
+.number-single.wheel-configurable .number-box{width:100%;min-width:7ch;border-radius:3px 0 0 3px}
+.number-single.wheel-configurable .numeric-editor-row{min-width:calc(12ch + var(--param-height))}
+.number-single.wheel-configurable .wheel-settings-trigger{border-left:0;border-radius:0 3px 3px 0}
+.compound-numbers .numeric-editor-row,.number-range .numeric-editor-row{gap:5px;align-items:center}
+.number-single .number-box:has(.number-unit){padding-inline-start:1.4em}
+.number-single .number-box input{text-align:center}
 .numeric-editor-row>div{min-width:0}
 .compound-number-rows{display:grid;gap:3px}
 .wheel-settings-trigger{
- flex:none;margin-inline-start:auto;width:var(--param-height);height:var(--param-height);
- display:grid;place-items:center;padding:0;color:var(--text-muted)
+ flex:none;margin-inline-start:auto;width:var(--param-height);min-height:var(--param-height);
+ display:grid;place-items:center;padding:0;color:var(--text-muted);border:1px solid var(--control-line);background:var(--control-face);box-shadow:var(--inset-edge)
 }
+.wheel-settings-trigger:hover{color:var(--accent);background:var(--surface-hover)}
 .wheel-settings-trigger[data-custom],.wheel-settings-trigger[aria-expanded=true]{color:var(--accent)}
 .wheel-settings-panel{
  position:fixed;inset:auto;position-area:bottom span-left;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline;
- width:min(248px,calc(100vw - 16px));margin:4px 0;padding:10px 12px;
+ width:min(286px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;margin:4px 0;padding:10px 12px;
  border:1px solid var(--control-line);border-radius:3px;background:var(--surface);color:var(--text);
  box-shadow:0 4px 14px #0007;font-size:1rem
 }
 .wheel-settings-panel header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
 .wheel-settings-panel header strong{white-space:nowrap;color:var(--text)}
 .wheel-settings-panel header span{color:var(--text-muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.wheel-settings-fields{display:grid;gap:4px}
-.wheel-settings-fields label{display:grid;grid-template-columns:1fr minmax(0,104px);align-items:center;gap:8px}
+.adjust-components{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:7px}
+.adjust-components button{flex:1;padding:2px 4px;min-width:2.5em}
+.adjust-components button[aria-pressed=true]{background:var(--selection);color:var(--selection-text);border-color:var(--accent)}
+.adjust-current,.wheel-settings-fields label{display:grid;grid-template-columns:1fr minmax(0,112px);align-items:center;gap:8px}
+.wheel-settings-panel .adjust-current input{text-align:center;color:var(--value-ink,var(--text));width:100%;font-variant-numeric:tabular-nums}
+.adjust-track{display:grid;margin:6px 0 9px;gap:2px}
+.adjust-track input[type=range]{width:100%;height:16px;accent-color:var(--accent);padding:0;margin:0;box-shadow:none;cursor:pointer}
+.adjust-track>div{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;color:var(--text-muted);font-size:.9rem}
+.wheel-settings-fields{display:grid;gap:5px;padding-block:8px;border-block:1px solid var(--line)}
 .wheel-settings-fields input{width:100%;font-variant-numeric:tabular-nums}
 .wheel-settings-panel [role=alert]{display:block;margin-top:6px;color:var(--danger)}
-.wheel-settings-panel footer{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.wheel-settings-panel footer{display:flex;gap:6px;margin-top:9px}
+.wheel-settings-panel footer>button:first-child{margin-right:auto}
 .numeric-input.number-single:not(.wheel-configurable),.sequence-editor>.numeric-input:not(.wheel-configurable){width:14ch}
 .number-range,.compound-numbers,.compound-numbers.inline-ratio,.numeric-input.wheel-configurable{width:max-content;max-width:100%}
 td>.wheel-configurable:is(.numeric-input,.compound-numbers){width:100%}

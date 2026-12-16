@@ -3,12 +3,13 @@ import {t} from './i18n';
 import {rangeError,parseRangeNumber} from './rangeChannels.mjs';
 import {useFieldPreview} from './DraftPreview';
 import NumberBox from './NumberBox';
-import {useWheelTuning,WheelSettingsButton} from './WheelSettings';
+import {useWheelTuning} from './WheelSettings';
+import AdjustableInputBox from './AdjustableInputBox';
 export default function NumericInput({name,value,onChange,onPreview,previewParts,validate=rangeError,single=false,unit,min=-Infinity,max=Infinity,step=1,integer=false,disabled=false,readOnly=false,onFocus}:any){
  const keys=single?['Value']:['Min','Max'],initial=keys.map(key=>String(value[key]));
  const binding=useWheelTuning(previewParts??name,single?[]:keys.map(key=>previewParts?[...previewParts,key]:name+'.'+key));
  const [draft,setDraft]=useState(initial),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- const wheelButton=binding&&!readOnly&&<WheelSettingsButton binding={binding} label={name} defaults={{min,max,step}} integer={integer} unit={unit} disabled={disabled||busy}/>;
+ const fields=single?[{name,unit}]:[{name:'Min',unit,upperIndex:1},{name:'Max',unit,lowerIndex:0}];
  const latestCommit=useRef<(texts:string[],wheel?:boolean)=>Promise<any>>(()=>Promise.resolve());
  const wheelEdit=useRef<string[]|null>(null);
  const host=useRef<HTMLDivElement>(null),pending=useRef<{job:Promise<any>,wheel:boolean,texts:string[]}|null>(null);
@@ -38,19 +39,23 @@ export default function NumericInput({name,value,onChange,onPreview,previewParts
  useLayoutEffect(()=>{const node=host.current;if(!node)return;const handler=(event:Event)=>(event as CustomEvent<Promise<any>[]>).detail.push(commit());node.addEventListener('commit-range',handler);return()=>node.removeEventListener('commit-range',handler);});
  const problem=error||validate(name,...keys.map(key=>value[key]));
  function change(i:number,next:string){return draft.map((old,j)=>j===i?next:old);}
- function previewValue(i:number,text:string|null){
-  if(text===null){release();return;}
-  const numbers=change(i,text).map(parseRangeNumber);
-  if(validate(name,...numbers)){release();return;}
+ function previewValues(texts:string[]|null){
+  if(texts===null){release();return '';}
+  const numbers=texts.map(parseRangeNumber),issue=validate(name,...numbers);
+  if(issue){release();return issue;}
   if(previewParts)preview(single?numbers[0]:{...value,...Object.fromEntries(keys.map((k,j)=>[k,numbers[j]]))});
   else if(onPreview){onPreview(name,numbers[0]);releasePreview.current=()=>onPreview(name,null);}
+  return '';
  }
- return <div ref={host} className={'adaptive-field numeric-input '+(single?'number-single':'number-range')+(wheelButton?' wheel-configurable':'')} data-range-interval
+ return <div ref={host} className={'adaptive-field numeric-input '+(single?'number-single':'number-range')+(binding&&!readOnly?' wheel-configurable':'')} data-range-interval
   onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();(event.target as HTMLElement).blur();}if(event.key==='Escape'){event.preventDefault();event.stopPropagation();release();setDraft(initial);setError('');}}}>
-  <div className="numeric-editor-row"><div className={'number-fields '+(!single?'number-pair':'')}>{draft.map((text,i)=><label key={i}>{!single&&<span>{keys[i]}</span>}<NumberBox unit={unit} wheel={binding?.value} onBlur={()=>void commit().catch(()=>{})} aria-label={single?name:name+'.'+keys[i]} aria-invalid={!!problem} disabled={disabled||busy} readOnly={readOnly} onFocus={onFocus}
+  <AdjustableInputBox binding={readOnly?null:binding} label={name} defaults={{min,max,step}} integer={integer}
+   disabled={disabled||busy} fields={fields} values={draft} preview={previewValues} commit={commit}>
+   {display=><div className={'number-fields '+(!single?'number-pair':'')}>{display.map((text,i)=><label key={i}>{!single&&<span>{keys[i]}</span>}<NumberBox unit={unit} wheel={binding?.value} onBlur={()=>void commit().catch(()=>{})} aria-label={single?name:name+'.'+keys[i]} aria-invalid={!!problem} disabled={disabled||busy} readOnly={readOnly} onFocus={onFocus}
    min={!single&&i===1?Math.max(min,value.Min):min} max={!single&&i===0?Math.min(max,value.Max):max} integer={integer} step={step} applied={initial[i]} value={text}
-   onValue={(next:string)=>{setDraft(change(i,next));setError('');}} onPreview={(next:string|null)=>previewValue(i,next)}
-   onFinish={(next:string)=>commit(change(i,next),true).catch(()=>{release();})}/></label>)}</div>{wheelButton}</div>
+   onValue={(next:string)=>{setDraft(change(i,next));setError('');}} onPreview={(next:string|null)=>previewValues(next===null?null:change(i,next))}
+   onFinish={(next:string)=>commit(change(i,next),true).catch(()=>{release();})}/></label>)}</div>}
+  </AdjustableInputBox>
   {problem&&<small role="alert" className="range-error">{t(problem)}</small>}
  </div>;
 }

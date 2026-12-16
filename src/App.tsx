@@ -378,7 +378,7 @@ function Workbench({pane}:{pane?:PaneControls}){
    <section className="document-workspace" aria-label={t('资产详情')}>
     {documentPanels}
    </section>
-   <div className="resize-handle horizontal browser-resize" role="separator" aria-label={t('调整内容浏览器高度')} aria-orientation="horizontal" aria-valuenow={bottom} tabIndex={0} onKeyDown={e=>resizeKey(e,'bottom')} onPointerDown={e=>resize(e,'bottom')}/><div className="browser-host"><ContentBrowser onCreate={setCreation} creationTypes={newTypes} project={{...project,assets}} navigationKey={navigationKey} directories={browseDirectories} browseAssets={browseAssets} dir={dir} onSelect={setDir} onOpen={open} locate={locate} docs={session.docs} scope={scope} onReferences={setReferences}/></div>
+   <div className="resize-handle horizontal browser-resize" role="separator" aria-label={t('调整内容浏览器高度')} aria-orientation="horizontal" aria-valuenow={bottom} tabIndex={0} onKeyDown={e=>resizeKey(e,'bottom')} onPointerDown={e=>resize(e,'bottom')}/><div className="browser-host"><ContentBrowser wheelSettings={wheelSettings} onCreate={setCreation} creationTypes={newTypes} project={{...project,assets}} navigationKey={navigationKey} directories={browseDirectories} browseAssets={browseAssets} dir={dir} onSelect={setDir} onOpen={open} locate={locate} docs={session.docs} scope={scope} onReferences={setReferences}/></div>
   </main></div>
   {documentMenus}
   {referenceDialog}{errors}

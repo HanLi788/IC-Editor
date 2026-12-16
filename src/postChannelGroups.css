@@ -1,11 +1,27 @@
 .post-groups{min-width:0;margin:12px 0 0}
+.post-catalog-path{margin-bottom:6px}
+.post-catalog-path .adaptive-field{flex:1;min-width:0;max-width:60rem}
+.post-catalog-path>button{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:none;box-shadow:none;color:var(--text-muted)}
+.post-catalog-path>button:hover{color:var(--accent);background:var(--surface-hover)}
+.post-catalog-table{width:100%}
+.post-catalog-table tr>:first-child{width:15rem}
+.post-catalog-table tr>:last-child{width:12rem;text-align:left}
+.post-catalog-table th[scope=row]{font-weight:normal}
+.post-catalog-table .metadata-input{width:100%;font-size:inherit}
+.post-catalog-table .metadata-preview{padding:3px 0;background:transparent;border:0;box-shadow:none;white-space:normal;overflow-wrap:anywhere;line-height:1.5;color:inherit}
+.post-catalog-table .metadata-preview:hover{background:var(--surface-hover)}
+.post-catalog-default .metadata-input{min-width:9rem;font-variant-numeric:tabular-nums}
+.post-catalog-default .metadata-input input{text-align:left}
+.detail-content .post-catalog-default .range-error{white-space:normal}
+.detail-content .post-catalog-table .post-channel-description{min-width:12rem;white-space:normal;text-align:left;overflow-wrap:anywhere;line-height:1.5}
+.detail-lane .post-expand{flex:none;padding:0 4px;border-radius:3px;font-size:.82rem;line-height:1.4;color:color-mix(in srgb,currentColor 72%,transparent);background:color-mix(in srgb,currentColor 9%,transparent)}
 .filter-metadata{display:flex;flex-wrap:wrap;align-items:start;gap:7px 22px}
 .filter-parameter{display:flex;align-items:center;gap:8px;min-height:30px;min-width:0}
 .filter-parameter>span{font-size:.91667rem;white-space:nowrap}
 .filter-parameter>.numeric-input{min-width:0}
 .filter-parameter-curve .asset-field{width:16rem;max-width:45vw}
 .filter-parameter-curve .asset-card{flex:1;min-width:0;grid-template-columns:minmax(0,1fr) auto}
-.filter-fixed-weight{width:80px;height:22px;padding-inline:6px;text-align:end;color:var(--text-muted)}
+.filter-fixed-weight{width:80px;height:22px;padding-inline:6px;text-align:left;color:var(--text-muted)}
 .filter-none-note{margin:12px 0 0;padding:8px;border-block-start:1px solid var(--line);color:var(--text-muted)}
 .post-choice:hover{background:var(--surface-hover);color:var(--text)}
 .post-group{padding-bottom:1rem}
@@ -15,7 +31,7 @@
 .post-table-wrap table{width:100%}
 .post-value-table{min-width:39rem}
 .post-table-wrap thead th:first-child{width:15rem}
-.post-value-table thead th:nth-child(2){width:10rem}
+.post-value-table thead th:nth-child(2){width:10rem;min-width:10rem}
 .post-table-wrap thead th:last-child{width:2.8rem}
 .post-table-wrap td:last-child{text-align:center}
 .post-channel-description{color:var(--text-muted);overflow-wrap:anywhere}

@@ -7,7 +7,7 @@ async function speedEffect(project) {
   await project.mutate({kind:'create-asset',type:'Effect',path,snapshotRevision:snapshot.snapshotRevision});
   await project.save({...(await project.read(path)),text:encode({
     SchemaVersion:1,Name:'VelocityMapping',Description:'',Domain:'[400,1500]',
-    Source:{Branch:'CameraViewpoint',Filter:'CurrentViewpoint',Interface:'GetSpeedValue',Params:['Horizontal']},
+    Source:{Branch:'CameraViewpoint',Filter:'CurrentViewpoint',Interface:'GetSpeedValue',Params:{Mode:{Value:'Horizontal',Order:1}}},
     Outputs:{FOV:{Type:'Scalar',Range:'[0,80]',Curve:documentReference('Shared/CurveAssets/Bezier/Linear.curve')}},
   })});
   return (await project.getSnapshot()).assets.find(asset=>asset.path===path);

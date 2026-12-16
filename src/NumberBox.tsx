@@ -32,7 +32,8 @@ function wheelTicks(event:WheelEvent){
  return delta/100;
 }
 export default function NumberBox({value,applied=value,onValue,onPreview,onFinish,step=1,min=-Infinity,max=Infinity,integer=false,unit,wheel,...props}:any){
- const host=useRef<HTMLSpanElement>(null),input=useRef<HTMLInputElement>(null);
+ const host=useRef<HTMLSpanElement>(null);
+ const selectOnClick=useRef(false);
  const label=props['aria-label']||'',disabled=!!(props.disabled||props.readOnly);
  const config={applied,value,onValue,onPreview,onFinish,step,min,max,integer,wheel,disabled};
  const latest=useRef(config);latest.current=config;
@@ -75,7 +76,8 @@ export default function NumberBox({value,applied=value,onValue,onPreview,onFinis
    if(Math.sign(delta)!==Math.sign(remainder))remainder=0;
    remainder+=delta;const ticks=Math.trunc(remainder);remainder-=ticks;
    const previous=burst?.text??base;
-   const next=wheelAdjusted(previous,ticks*(event.shiftKey?10:event.altKey&&!c.integer?0.1:1),c);
+   const steps=ticks*(event.shiftKey?10:event.altKey&&!c.integer?0.1:1);
+   const next=wheelAdjusted(previous,steps,c);
    if(ticks&&next!==previous){
     burst={base,text:next};node.dataset.wheelEdit='';c.onValue(next);c.onPreview?.(next);
    }
@@ -109,14 +111,14 @@ export default function NumberBox({value,applied=value,onValue,onPreview,onFinis
    node.removeEventListener('focusin',focus);node.removeEventListener('focusout',arm);node.removeEventListener('wheel',wheel);
   };
  },[label,disabled]);
- const move=(steps:number)=>onValue(adjusted(String(value),steps,config));
+ const move=(steps:number)=>onValue(wheelAdjusted(String(value),steps,config));
  const bounds=[min===Number.MIN_VALUE?'> 0':Number.isFinite(min)?'≥ '+min:'',Number.isFinite(max)?'≤ '+max:''].filter(Boolean).join(' · ');
  const hint=disabled?String(value):[t('悬停半秒后滚轮调值，点击输入'),bounds].filter(Boolean).join(' · ');
  return <span ref={host} className="number-box" title={hint}>
-  <input {...props} ref={input} type="text" inputMode="decimal" value={value} onChange={e=>onValue(e.target.value)}
+  <input {...props} type="text" inputMode="decimal" value={value} onChange={e=>onValue(e.target.value)}
+   onPointerDown={event=>{selectOnClick.current=event.currentTarget!==document.activeElement;}}
+   onClick={event=>{if(selectOnClick.current&&!disabled)event.currentTarget.select();selectOnClick.current=false;}}
    onKeyDown={e=>{if(!disabled&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();move((e.key==='ArrowUp'?1:-1)*(e.shiftKey?10:e.altKey&&!integer?0.1:1));}}}/>
   {unit&&<span className="number-unit" aria-hidden="true">{unit}</span>}
-  <span className="number-stepper">{[1,-1].map(d=><button key={d} type="button" disabled={disabled} aria-label={label+' '+t(d>0?'增加':'减少')} tabIndex={-1}
-   onPointerDown={e=>{e.preventDefault();input.current?.focus();}} onClick={()=>move(d)}><span className={d>0?'step-up':'step-down'}/></button>)}</span>
  </span>;
 }

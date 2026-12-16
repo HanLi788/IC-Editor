@@ -58,7 +58,7 @@ export default function Fields({inputCatalog,value,onChange,assets,onNavigate,pa
   if(assetType==='Input'&&!path&&value.IMCName!==undefined)return <UserInputTable value={value} onField={onField} inputCatalog={inputCatalog} assets={assets} onNavigate={onNavigate}/>;
   if(assetType==='Effect'&&parts.length===2&&parts[0]==='Outputs')return <EffectOutput hasReference={/^AnchorLocOffset\.[XYZ]$/.test(String(parts[1]))} value={value} onChange={emit} onRange={(v:any)=>update('Range',v)} domain={effectDomain} path={path} assets={assets} onNavigate={onNavigate}/>;
   if(array&&mountType(path))return <MountSlots value={value} onChange={emit} assets={assets} onNavigate={onNavigate} path={path} title={t(path.startsWith('Processors.')?'挂载资产':labels[path.split('.').at(-1)]||path)} type={mountType(path)}/>;
-  if(path==='Source.Params'&&array)return <CallParams value={value} onChange={emit}/>;
+  if(path==='Source.Params')return <CallParams value={value} onChange={emit}/>;
   if(path==='ValueAssets'&&array)return <ValueSlots value={value} onChange={emit} assets={assets} onNavigate={onNavigate}/>;
   return <div className={'fields depth-'+depth}>{Object.entries(value).sort(([a],[b])=>assetType==='Effect'&&!path?(['Name','Description','Source','Domain','Outputs'].indexOf(a)-['Name','Description','Source','Domain','Outputs'].indexOf(b)):0).map(([key,v])=>{
     if(key==='SchemaVersion'||(!path&&(key==='Description'||key==='Name'&&assetType)))return null;

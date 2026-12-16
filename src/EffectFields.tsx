@@ -1,25 +1,44 @@
 import Icon from './Icon';
-import MetadataInput from './MetadataInput';
+import FormattedInputBox from './FormattedInputBox';
+import {domainFormat,rangeFormat} from './effectSetFormats.mjs';
 import {referenceType} from './assetPaths.mjs';
 import HelpTip from './HelpTip';
-import {useEffect,useId,useState} from 'react';
+import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {t} from './i18n';
 import AssetSlot from './AssetSlot';
-import {constantEffectSet,parseEffectSet} from './effectSets.mjs';
+import {constantEffectSet} from './effectSets.mjs';
 
 export function EffectSetField({value,onChange,path,domain,readOnly=false,displayValue}:any) {
   const output=path!=='Domain',id=useId();
-  const [draft,setDraft]=useState(value);
-  useEffect(()=>setDraft(value),[value]);
-  let error='';
-  try {
-    const set=parseEffectSet(draft,output);
-    if(output&&constantEffectSet(domain)&&set.min!==set.max)error='单点定义域必须对应单点值域';
-  } catch(e) {error=(e as Error).message;}
+  const [draft,setDraft]=useState(value??''),[error,setError]=useState('');
+  const host=useRef<HTMLDivElement>(null),pending=useRef<Promise<void>|null>(null);
+  useEffect(()=>{setDraft(value??'');setError('');},[value]);
+  const format=output?rangeFormat:domainFormat;
+  const problem=format.validate(draft)||(output&&constantEffectSet(domain)&&!constantEffectSet(draft,true)?'单点定义域必须对应单点值域':'');
+  function commit(){
+    if(pending.current)return pending.current;
+    if(readOnly||draft===value)return Promise.resolve();
+    if(problem)return Promise.reject(Error(path+' · '+t(problem)));
+    const job=Promise.resolve().then(()=>onChange(draft)).then(result=>{
+      if(result===undefined)throw Error(t('修改未提交，请重试'));
+    }).catch(reason=>{setError(reason.message);throw reason;}).finally(()=>{pending.current=null;});
+    pending.current=job;return job;
+  }
+  useLayoutEffect(()=>{
+    const node=host.current!;
+    const flush=(event:Event)=>(event as CustomEvent).detail.push(commit());
+    node.addEventListener('commit-range',flush);
+    return ()=>node.removeEventListener('commit-range',flush);
+  });
   const hint=output?'值域是增量贡献范围，例如 [-20,0] 或 {5}；单点值域可省略曲线。':'支持区间、单点和并集，例如 [0,300] or [600,999) or {500}。域外当帧不贡献，所有片段共享上下界归一化；false / true 按 0 / 1 处理。';
-  return <div className="effect-set-field">
-    <div className="field"><div className="field-label"><label htmlFor={id}>{t(output?'增量值域':'定义域')}</label><HelpTip label={t(output?'增量值域':'定义域')+' '+t('说明')}>{t(hint)}</HelpTip></div><div className="field-control">{readOnly?<span>{displayValue??value}</span>:<MetadataInput name={path} value={value} validate={(text:string)=>{try{const set=parseEffectSet(text,output);return output&&constantEffectSet(domain)&&set.min!==set.max?'\u5355\u70b9\u5b9a\u4e49\u57df\u5fc5\u987b\u5bf9\u5e94\u5355\u70b9\u503c\u57df':'';}catch(error){return (error as Error).message;}}} onChange={onChange}/>}</div></div>
-    {error&&<p id={id+'-error'} className="field-hint effect-set-error" role="alert">{t(error)}</p>}
+  return <div ref={host} className="effect-set-field" data-range-interval>
+    <div className="field">
+      <div className="field-label"><label htmlFor={id}>{t(output?'增量值域':'定义域')}</label><HelpTip label={t(output?'增量值域':'定义域')+' '+t('说明')}>{t(hint)}</HelpTip></div>
+      <div className="field-control">{readOnly?<span>{displayValue??value}</span>:
+        <FormattedInputBox id={id} label={path} format={format} value={draft} error={problem||error}
+          onChange={text=>{setDraft(text);setError('');}} onCommit={()=>void commit().catch(()=>{})}/>}</div>
+    </div>
+    {readOnly&&problem&&<p className="field-hint effect-set-error" role="alert">{t(problem)}</p>}
   </div>;
 }
 

@@ -1,4 +1,5 @@
 import {useMemo,useState} from 'react';
+import {orderedParams} from '../electron/effect-params.mjs';
 import EffectBindingDialog,{shownEffectSource} from './EffectBindingDialog';
 import {useShelfLaunch} from './DialogShelf';
 import {applyEffectBindings,channelEffect,effectBindings,effectChannelRow} from './effectChannels.mjs';
@@ -70,7 +71,7 @@ export default function ChannelEffectTable({value,assets,catalog,onTransform,kin
   const bound=bindings.length>0;
   const tooltip=bindings.map(binding=>{
    const source=shownEffectSource(binding.Source);
-   return `${source.Branch}.${source.Interface}(${(source.Params||[]).map((value:any)=>JSON.stringify(value)).join(', ')})`;
+   return `${source.Branch}.${source.Interface}(${orderedParams(source.Params).map(({name,value})=>name+': '+JSON.stringify(value)).join(', ')})`;
   }).join('\n')||t('绑定接口');
   return <tr key={name} data-effect-channel={name} data-post-channel={post?name:undefined}
    data-written={row.bWrite} data-editing={editing?.channel.name===name}>

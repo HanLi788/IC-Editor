@@ -108,23 +108,22 @@ export default function AssetDetailLayout({fileTabs,cameraNav,cameraContext,post
  const identityLabels:Record<string,string>={Curve:'曲线类型',Pipeline:'相机空间类型',IMC:'上下文名',Mapping:'映射名',InputSystem:'入口标识'};
  const displayName=asset.type==='Curve'?value.ParentType:asset.type==='Pipeline'?value.SpaceType:['Mapping','IMC'].includes(asset.type)?(mount?.split('.').slice(1).join('.')||file.replace(/\.[^.]+$/,'')):file;
  const navigationOnly=cameraContext?.navigationOnly||postContext?.navigationOnly||inputContext?.navigationOnly;
+ const showMetadata=!navigationOnly&&!postContext?.group;
  return <div className="asset-detail-layout" data-collapsed={!!collapsed} data-asset-type={asset.type}>
   <AssetHierarchy key={trailKey} id={hierarchyId} postContext={postContext} inputContext={inputContext} cameraContext={cameraContext} cameraNav={cameraNav} mountManager={mountManager} index={index} trail={stableTrail} open={open} active={active} hidden={!!collapsed} toggle={collapsed?null:toggle}/>
   <div className="detail-main">
    <header className="document-header">{collapsed&&toggle}{fileTabs}
-    {!navigationOnly&&<IconButton className="metadata-toggle" icon={metadata?'down':'chevron'} label={t('资产信息')} aria-expanded={metadata} onClick={()=>setMetadata(!metadata)}/>}
+    {showMetadata&&<IconButton className="metadata-toggle" icon={metadata?'down':'chevron'} label={t('资产信息')} aria-expanded={metadata} onClick={()=>setMetadata(!metadata)}/>}
    </header>
-   {!navigationOnly&&<>
-   <div className="detail-metadata" hidden={!metadata}>
+   {showMetadata&&<div className="detail-metadata" hidden={!metadata}>
     <div className="detail-name"><span>{t(typeof value.Name==='string'?'名称':identityLabels[asset.type]||'资产标识')}</span>
      {typeof value.Name==='string'?field('Name'):<output>{displayName}</output>}</div>
     <div className="detail-path"><span>{t('路径')}</span><input aria-label={t('路径')} title={path} readOnly value={path}/>
      <IconButton icon={copied===path?'check':'copy'} label={t('复制路径')} onClick={()=>navigator.clipboard.writeText(path).then(()=>setCopied(path)).catch(report)}/>
      <IconButton icon="locate" label={t('在目录中定位')} onClick={()=>api.reveal(asset.path).catch(report)}/></div>
     {typeof value.Description==='string'&&<div className="detail-description"><span>{t('说明')}</span>{field('Description')}</div>}
-   </div>
-   {children}
-   </>}
+   </div>}
+   {!navigationOnly&&children}
   </div>
  </div>;
 }

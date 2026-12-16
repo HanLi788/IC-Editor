@@ -1,0 +1,22 @@
+.parameter-field { width:100%; }
+.parameter-field .formatted-box { min-height:2.25rem; }
+.parameter-field .format-trigger { width:2.1rem; }
+.parameter-field .parameter-expression { gap:4px 7px; padding:4px 6px; cursor:default; }
+.parameter-pair { border-radius:2px; padding:1px 2px; }
+.parameter-pair[data-drop=true] { outline:1px solid var(--accent); background:var(--selection); }
+.parameter-field .parameter-name {
+ flex:none; max-width:65%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+ background:transparent; box-shadow:none; border:0; border-radius:2px; padding:0 1px;
+ color:var(--value-ink,var(--text)); font:inherit; min-width:0; min-height:0; cursor:grab;
+}
+.parameter-field .parameter-name:hover,.parameter-field .parameter-name:focus-visible { color:var(--accent); background:var(--surface-hover); }
+.parameter-field .parameter-name:active { cursor:grabbing; }
+.parameter-field .formatted-expression .parameter-pair input[type=text] { min-width:3ch; max-width:24ch; padding-inline:.35em; }
+.parameter-field .formatted-expression .parameter-pair input[aria-invalid=true] { outline:1px solid var(--danger); }
+.parameter-empty { color:var(--text-muted); }
+.parameter-menu { min-width:10rem; max-width:24rem; }
+.parameter-menu .format-caption { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.parameter-menu button { grid-template-columns:1fr 1.2rem; }
+.parameter-menu button:last-child { color:var(--danger); }
+.parameter-menu button:disabled { opacity:.45; }
+.effect-params-dialog .parameter-field { min-width:min(30rem,65vw); }

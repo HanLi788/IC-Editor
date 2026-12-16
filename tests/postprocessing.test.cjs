@@ -69,21 +69,117 @@ test('None stays mounted and accepts transition edits while fixing weight and ou
 test('the shared catalog declares every native channel exactly once',async()=>{
  const doc=await project.read(postChannel),catalog=JSON.parse(doc.text);
  const {postProcessing}=(await project.snapshot()).effectCatalog;
- assert.equal(catalog.Sections[0].Group,'Basic');
- assert.deepEqual(catalog.Sections.slice(1).flatMap(({Channels})=>Channels.map(({Name})=>Name)).sort(),
+ assert.equal(catalog.SchemaVersion,2);
+ assert.equal(catalog.Sections.Basic.Order,1);
+ assert.equal(catalog.Sections.Basic.DisName,'基础配置');
+ for(const section of Object.values(catalog.Sections)){
+  assert.equal(typeof section.DisName,'string');
+  assert.ok(!Object.hasOwn(section,'Label'));
+  for(const channel of Object.values(section.Channels??{})){
+   assert.deepEqual(Object.keys(channel).sort(),['Default','Description','DisName','Order']);
+   assert.equal(typeof channel.Description,'string');
+   assert.equal(typeof channel.DisName,'string');
+  }
+ }
+ assert.ok(!Object.hasOwn(catalog.Sections.Basic,'Channels'));
+ assert.deepEqual(Object.values(catalog.Sections).filter(s=>s.Type!=='MPC').flatMap(s=>Object.keys(s.Channels||{})).sort(),
   postProcessing.map(({name})=>name).sort());
  const reject=async(change,message)=>{
   const candidate=structuredClone(catalog);
   change(candidate);
   await assert.rejects(()=>project.save({...doc,text:encode(candidate)}),message);
  };
+ await reject(value=>{value.SchemaVersion=1;},/SchemaVersion/);
  await reject(value=>{delete value.Sections;},/Sections/);
- await reject(value=>{value.Sections.reverse();},/Basic/);
- await reject(value=>{value.Sections.push(value.Sections[1]);},/重复.*分组/);
- await reject(({Sections})=>{Sections[1].Channels.push(Sections[1].Channels[0]);},/重复.*通道/);
- await reject(({Sections})=>{Sections[1].Channels.pop();},/缺少/);
- await reject(({Sections})=>{Sections[1].Channels[0].Description=2;},/Description/);
- await reject(({Sections})=>{Sections.find(group=>group.Group==='Exposure').Group='ExposureMoved';},/Exposure\.ExposureCompensation|Exposure\./);
+ await reject(value=>{value.Sections=[];},/Sections/);
+ await reject(({Sections})=>{delete Sections.Basic;},/Basic/);
+ await reject(({Sections})=>{Sections.Basic.Channels={};},/Channels/);
+ await reject(({Sections})=>{Sections.Bloom.Group='Bloom';},/Group/);
+ await reject(({Sections})=>{Sections.DepthOfField.Channels.FocusDistance.Name='FocusDistance';},/Name/);
+ await reject(({Sections})=>{Sections.Bloom.Channels=[];},/Channels/);
+ await reject(({Sections})=>{Sections.Bloom.Order='1';},/Order/);
+ await reject(({Sections})=>{Sections.Bloom.Channels.BloomIntensity.Order=false;},/Order/);
+ await reject(({Sections})=>{Sections.Bloom.Channels.FocusDistance={};},/重复.*通道/);
+ await reject(({Sections})=>{delete Sections.DepthOfField.Channels.FocusDistance;},/缺少/);
+ await reject(({Sections})=>{Sections.DepthOfField.Channels.FocusDistance.Description=2;},/Description/);
+ await reject(({Sections})=>{Sections.DepthOfField.Channels.FocusDistance.DisName={zh:'错误'};},/DisName/);
+ await reject(({Sections})=>{Sections.DepthOfField.Channels.FocusDistance.Summary='旧摘要';},/Summary/);
+ await reject(({Sections})=>{Sections.DepthOfField.Label='旧分组名';},/Label/);
+ await reject(({Sections})=>{Sections.DepthOfField.Channels.FocusDistance.Default='0';},/Default/);
+ await reject(({Sections})=>{Sections.DepthOfField.Channels.FStop.Default=0;},/Default/);
+ await reject(({Sections})=>{Sections.ExposureMoved=Sections.Exposure;delete Sections.Exposure;},/Exposure\.ExposureCompensation|Exposure\./);
+});
+test('group and channel order is numeric, optional, independent of serialization and stable on ties',async()=>{
+ const {postChannels,postSections}=await import('../src/postChannelCatalog.mjs');
+ const data={SchemaVersion:2,Sections:{
+  Zed:{},Beta:{Order:2},Alpha:{Order:2},Basic:{},Blur:{Type:'MPC',Order:-1,Channels:{
+   Z:{},TieB:{Order:10},Start:{Order:0},B:{},TieA:{Order:10},Middle:{Order:1.25}
+  }}
+ }};
+ const check=()=>{
+  const sections=postSections(data);
+  assert.deepEqual(sections.map(s=>s.Group),['Blur','Alpha','Beta','Basic','Zed']);
+  assert.deepEqual(postChannels(sections,[]).map(c=>c.name),['Start','Middle','TieA','TieB','B','Z']);
+ };
+ check();
+ data.Sections=Object.fromEntries(Object.entries(data.Sections).reverse());
+ data.Sections.Blur.Channels=Object.fromEntries(Object.entries(data.Sections.Blur.Channels).reverse());
+ check();
+ const legacy={SchemaVersion:1,Sections:[{Group:'X',Type:'MPC',Channels:[{Name:'Z'},{Name:'A'}]}]};
+ assert.deepEqual(postChannels(postSections(legacy),[]).map(c=>c.key),['X.Z','X.A']);
+});
+test('catalog defaults and MPC names survive editor projection and Lua validation',async()=>{
+ const {postChannels,postSections}=await import('../src/postChannelCatalog.mjs');
+ const {assets,effectCatalog}=await project.getSnapshot();
+ const catalog=structuredClone(assets.find(asset=>asset.path===postChannel).data);
+ const channels=()=>postChannels(postSections(catalog),effectCatalog.postProcessing);
+ const find=key=>channels().find(channel=>channel.key===key);
+ assert.ok(Object.values(catalog.Sections).every(section=>Number.isFinite(section.Order)&&!Object.hasOwn(section,'Group')
+  &&Object.values(section.Channels||{}).every(c=>Number.isFinite(c.Order)&&Number.isFinite(c.Default)&&!Object.hasOwn(c,'Name'))));
+ assert.ok(!Object.hasOwn(catalog,'MPCPath'));
+ assert.equal(catalog.Sections.FocusBlur.MPCPath,'/Game/Materials/Effect/PostprocessingExpansion/Shared/MPC_PP_Global.MPC_PP_Global');
+ assert.equal(find('Bloom.BloomIntensity').default,0.675);
+ assert.equal(find('DepthOfField.FocusDistance').default,0);
+ assert.equal(find(exposureKey).default,1);
+ assert.equal(find('Vignette.VignetteIntensity').default,0.4);
+ const mpc=find('FocusBlur.Strength');
+ assert.equal(mpc.native,'FocusBlur_Strength');
+ assert.equal(mpc.default,0);
+ assert.ok(labels.matchesPostChannel(mpc,'focusblur_strength'));
+ const filter=assets.find(a=>a.path.endsWith('/Warm.filter'));
+ const effect=assets.find(a=>a.path===postEffect);
+ const row=effect.data.Outputs[exposureKey];
+ const validate=async value=>(await project.validate({[postChannel]:encode(value),
+  [filter.path]:encode({...filter.data,Outputs:{[mpc.key]:-2.5}}),
+  [postEffect]:encode({...effect.data,Outputs:{[mpc.key]:{...row,bWrite:true}}})})).issues;
+ assert.deepEqual(await validate(catalog),[]);
+ const reject=async(change,pattern)=>{
+  const data=structuredClone(catalog);
+  change(data,data.Sections.FocusBlur);
+  assert.match((await validate(data)).map(i=>i.message).join('\n'),pattern);
+ };
+ const path=catalog.Sections.FocusBlur.MPCPath;
+ await reject(data=>data.MPCPath=path,/MPCPath/);
+ await reject(data=>data.Sections.Basic.MPCPath=path,/MPCPath/);
+ await reject(data=>data.Sections.Bloom.MPCPath=path,/MPCPath/);
+ await reject((_,group)=>delete group.MPCPath,/FocusBlur\.MPCPath/);
+ await reject((_,group)=>group.MPCPath='/Game/Shared/Folder',/FocusBlur\.MPCPath/);
+ await reject(data=>data.Sections.focusblur={Type:'MPC',MPCPath:path.toUpperCase().replace('/GAME/','/Game/'),Channels:{strength:{}}},/重复声明 MPC/);
+ const separate=structuredClone(catalog);
+ separate.Sections.focusblur={Type:'MPC',MPCPath:'/Game/Other.Other',Channels:{strength:{}}};
+ assert.deepEqual(await validate(separate),[]);
+ await reject((_,group)=>group.Type='MPC2',/Type/);
+ await reject((_,group)=>group.Channels.Strength.Default=false,/Default/);
+ await reject((_,group)=>group.Channels.strength={},/重复声明 MPC/);
+ await reject(({Sections})=>{Sections.Moved=Sections.FocusBlur;delete Sections.FocusBlur;},/FocusBlur.Strength/);
+ await reject((_,group)=>group.Channels['Bad.Name']={},/标识符/);
+ await reject(({Sections})=>Sections['Bad.Group']={Channels:{}},/标识符/);
+ delete catalog.Sections.Basic.Order;
+ catalog.Sections.FocusBlur.Order=0;
+ catalog.Sections.Other={Type:'MPC',MPCPath:path,Order:0,Channels:{Strength:{Default:0.25}}};
+ assert.equal(find('Other.Strength').native,'Other_Strength');
+ assert.equal(find('Other.Strength').default,0.25);
+ assert.deepEqual(await validate(catalog),[]);
 });
 test('effects and filters require their shared catalog and qualified keys, and accept sparse outputs',async()=>{
  const filter='Assets/PostProcessingSystem/Filter/Warm.filter';
@@ -106,14 +202,16 @@ test('effects and filters require their shared catalog and qualified keys, and a
 test('new numeric post effect retains private mappings on inactive channels',async()=>{
  const doc=await project.read(postEffect),asset=JSON.parse(doc.text);
  assert.equal(asset.SchemaVersion,4);
- const source={Branch:'CameraViewpoint',Filter:'CurrentViewpoint',Interface:'GetSpeedValue',Params:['Horizontal']};
+ const source={Branch:'CameraViewpoint',Filter:'CurrentViewpoint',Interface:'GetSpeedValue',Params:{Mode:{Value:'Horizontal',Order:1}}};
  const {privateEffectCurve}=await import('../src/effectChannels.mjs');
  asset.Outputs={[exposureKey]:{bWrite:true,Description:'说明留在效果资产',Bindings:[
   {Source:source,Domain:'[0,700]',Range:'[0,2]',Curve:privateEffectCurve()},
   {Source:{...source,Filter:'#2'},Domain:'(200,900]',Range:'[-1,1]',Curve:{ParentType:'LinearPolyline',Points:[{X:0,Y:0},{X:.5,Y:.8},{X:1,Y:1}]}}
  ]},
   'Bloom.BloomIntensity':{bWrite:false,Source:{...source,Filter:'#2'},Domain:'[0,900]',Range:'[0,4]',Curve:privateEffectCurve()}};
- const saved=await project.save({...doc,text:encode(asset)});
+ const legacy=structuredClone(asset);
+ legacy.Outputs[exposureKey].Bindings[0].Source.Params=['Horizontal'];
+ const saved=await project.save({...doc,text:encode(legacy)});
  assert.deepEqual(JSON.parse(saved.text),asset);
  asset.Outputs[exposureKey].Bindings[1].Curve={$ref:{DocumentId:'Shared/CurveAssets/Bezier/Linear.curve',Pointer:''}};
  await assert.rejects(()=>project.save({...saved,text:encode(asset)}));

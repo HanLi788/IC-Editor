@@ -16,7 +16,7 @@ function ParamsDialog({source,onChange,onClose}:any){
  useEffect(()=>{ref.current?.showModal();return()=>ref.current?.close();},[]);
  return <dialog className="effect-params-dialog" ref={ref} aria-label={t('调用参数')} onCancel={e=>{e.preventDefault();onClose();}} onKeyDown={e=>{if(e.key==='Escape')e.stopPropagation();}}>
   <header><b>{source.Branch}.{source.Interface}</b><IconButton icon="close" label={t('关闭参数')} onClick={onClose}/></header>
-  <CallParams value={source.Params??[]} onChange={onChange}/>
+  <CallParams value={source.Params} method={source.Interface} onChange={onChange}/>
  </dialog>;
 }
 export default function EffectTable({value,catalog,onField,onTransform,assets,onNavigate,presets,setPresets}:any){
@@ -33,7 +33,7 @@ export default function EffectTable({value,catalog,onField,onTransform,assets,on
  const selectBranch=(name:string)=>{
   const methods:string[]=branches.find((item:any)=>item.name===name).interfaces;
   return onTransform((current:any)=>({...current,Source:{
-   Branch:name, Filter:current.Source?.Filter||filters[0], Interface:methods.includes(current.Source?.Interface)?current.Source.Interface:methods[0]||'', Params:[]
+   Branch:name, Filter:current.Source?.Filter||filters[0], Interface:methods.includes(current.Source?.Interface)?current.Source.Interface:methods[0]||'', Params:{}
   }}));
  };
  const descriptors=catalog?.outputs||[],basicNames=descriptors.map((output:any)=>output.name);
@@ -79,11 +79,11 @@ export default function EffectTable({value,catalog,onField,onTransform,assets,on
    <td><MetadataInput name="Source.Filter" list={filterList} value={source.Filter} onChange={(filter:string)=>onField(['Source','Filter'],filter,source.Filter)}/>
     <datalist id={filterList}>{filters.map((filter:string)=><option key={filter} value={filter}/>)}</datalist></td>
    <td><SelectInput aria-label="Source.Interface" value={source.Interface??''} aria-invalid={!interfaces.includes(source.Interface)}
-    onValueChange={(name:string)=>onTransform((current:any)=>({...current,Source:{...current.Source,Interface:name,Params:[]}}))}>
+    onValueChange={(name:string)=>onTransform((current:any)=>({...current,Source:{...current.Source,Interface:name,Params:{}}}))}>
     {!interfaces.includes(source.Interface)&&<option value={source.Interface??''}>{source.Interface||'—'}</option>}
     {interfaces.map(name=><option key={name}>{name}</option>)}
    </SelectInput></td>
-   <td><button disabled={!interfaces.includes(source.Interface)} onClick={()=>setParamsOpen(true)}>{t('参数')} ({source.Params?.length??0})</button></td>
+   <td><button disabled={!interfaces.includes(source.Interface)} onClick={()=>setParamsOpen(true)}>{t('参数')} ({Object.keys(source.Params??{}).length})</button></td>
    <td><EffectSetField path="Domain" value={value.Domain} onChange={(next:any)=>field('Domain',next)}/></td>
   </tr></tbody></FixedTable></div>
   </section>

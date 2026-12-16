@@ -4,7 +4,8 @@ import {t} from './i18n';
 import {rangeError} from './rangeChannels.mjs';
 import {parseNumber,formatRatio,parseRatio,vectorValues} from './numericText.mjs';
 import NumberBox from './NumberBox';
-import {useWheelTuning,WheelSettingsButton} from './WheelSettings';
+import {useWheelTuning} from './WheelSettings';
+import AdjustableInputBox from './AdjustableInputBox';
 
 // A compound field commits all of its components as one document edit.
 function CompoundNumbers({name,previewParts,values,groups,onChange,parse,validate=()=>'',className=''}:any){
@@ -44,14 +45,22 @@ function CompoundNumbers({name,previewParts,values,groups,onChange,parse,validat
  latestCommit.current=commit;
  useLayoutEffect(()=>{const node=host.current;if(!node)return;const handler=(event:Event)=>(event as CustomEvent<Promise<any>[]>).detail.push(commit());node.addEventListener('commit-range',handler);return()=>node.removeEventListener('commit-range',handler);});
  const change=(index:number,text:string)=>draft.map((old,i)=>i===index?text:old);
+ function previewValues(texts:string[]|null){
+  if(!texts){preview(null);return '';}
+  try{const next=parse(texts),issue=validate(next);preview(issue?null:next);return issue;}
+  catch(reason){preview(null);return (reason as Error).message;}
+ }
  return <div ref={host} data-range-interval role="group" aria-label={name} className={'compound-numbers '+className+(binding?' wheel-configurable':'')}
   onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();(event.target as HTMLElement).blur();}if(event.key==='Escape'){event.preventDefault();event.stopPropagation();preview(null);setDraft(initial);setError('');}}}>
-  <div className="numeric-editor-row"><div className="compound-number-rows">{groups.map((group:any,index:number)=><div key={index} className="compound-number-row">{group.label&&<span className="compound-group-label">{group.label}</span>}{group.fields.map((field:any)=><label key={field.index} className="compound-number">{field.label&&<span>{field.label}</span>}
-   <NumberBox unit={field.unit} wheel={binding?.value} onBlur={()=>void commit().catch(()=>{})} aria-label={name+'.'+field.name} aria-invalid={!!error} disabled={busy} value={draft[field.index]??''} applied={initial[field.index]} min={field.min} max={field.max}
-    onValue={(text:string)=>{setDraft(change(field.index,text));setError('');}} onPreview={(text:string|null)=>{if(text===null){preview(null);return;}try{const next=parse(change(field.index,text));preview(validate(next)?null:next);}catch{preview(null);}}}
-    onFinish={(text:string)=>commit(change(field.index,text),true).catch(()=>preview(null))}/>{field.separator&&<span className="compound-separator">{field.separator}</span>}</label>)}</div>)}</div>
-   {binding&&<WheelSettingsButton binding={binding} label={name} defaults={defaults} unit={fields[0]?.unit} disabled={busy}/>}
-  </div>
+  <AdjustableInputBox binding={binding} label={name} defaults={defaults} disabled={busy} fields={fields.map((field:any)=>({
+    ...field,min:field.lowerIndex===undefined?field.min:undefined,max:field.upperIndex===undefined?field.max:undefined
+   }))}
+   values={draft} preview={previewValues} commit={commit}>
+   {display=><div className="compound-number-rows">{groups.map((group:any,index:number)=><div key={index} className="compound-number-row">{group.label&&<span className="compound-group-label">{group.label}</span>}{group.fields.map((field:any)=><label key={field.index} className="compound-number">{field.label&&<span>{field.label}</span>}
+   <NumberBox unit={field.unit} wheel={binding?.value} onBlur={()=>void commit().catch(()=>{})} aria-label={name+'.'+field.name} aria-invalid={!!error} disabled={busy} value={display[field.index]??''} applied={initial[field.index]} min={field.min} max={field.max}
+    onValue={(text:string)=>{setDraft(change(field.index,text));setError('');}} onPreview={(text:string|null)=>previewValues(text===null?null:change(field.index,text))}
+    onFinish={(text:string)=>commit(change(field.index,text),true).catch(()=>preview(null))}/>{field.separator&&<span className="compound-separator">{field.separator}</span>}</label>)}</div>)}</div>}
+  </AdjustableInputBox>
   {error&&<small className="range-error" role="alert">{t(error)}</small>}
  </div>;
 }
@@ -61,7 +70,7 @@ export function VectorInput({name,value,onChange,previewParts,axes:components=ax
  return <CompoundNumbers previewParts={previewParts} name={name} className="inline-vector" values={Array.isArray(value)?value:components.map((axis:string)=>value?.[axis])} groups={[{fields:components.map((axis:string,index:number)=>({index,name:axis,label:axis,unit:/AnchorLocOffset|CameraLoc/.test(name)?'cm':undefined}))}]} parse={(draft:string[])=>{const numbers=draft.map(parseNumber);return Array.isArray(value)?numbers:Object.fromEntries(components.map((axis:string,i:number)=>[axis,numbers[i]]));}} onChange={onChange}/>;
 }
 export function VectorRangeInput({name,value,onChange,previewParts}:any){
- return <CompoundNumbers previewParts={previewParts} name={name} className="inline-vector vector-range" values={[...vectorValues(value.Min),...vectorValues(value.Max)]} groups={[{label:'Min',fields:vectorFields(0,'Min.').map((f,i)=>({...f,max:vectorValues(value.Max)[i]}))},{label:'Max',fields:vectorFields(3,'Max.').map((f,i)=>({...f,min:vectorValues(value.Min)[i]}))}]} parse={(draft:string[])=>{const numbers=draft.map(parseNumber);return {...value,Min:numbers.slice(0,3),Max:numbers.slice(3)};}} validate={(next:any)=>next.Min.some((number:number,i:number)=>number>next.Max[i])?'最小值不能大于最大值':''} onChange={onChange}/>;
+ return <CompoundNumbers previewParts={previewParts} name={name} className="inline-vector vector-range" values={[...vectorValues(value.Min),...vectorValues(value.Max)]} groups={[{label:'Min',fields:vectorFields(0,'Min.').map((f,i)=>({...f,upperIndex:i+3,max:vectorValues(value.Max)[i]}))},{label:'Max',fields:vectorFields(3,'Max.').map((f,i)=>({...f,lowerIndex:i,min:vectorValues(value.Min)[i]}))}]} parse={(draft:string[])=>{const numbers=draft.map(parseNumber);return {...value,Min:numbers.slice(0,3),Max:numbers.slice(3)};}} validate={(next:any)=>next.Min.some((number:number,i:number)=>number>next.Max[i])?'最小值不能大于最大值':''} onChange={onChange}/>;
 }
 const ratioFields=(offset=0,prefix='',positive=true)=>[{index:offset,name:prefix+'Numerator',min:positive?Number.MIN_VALUE:undefined,separator:'/'},{index:offset+1,name:prefix+'Denominator',min:Number.MIN_VALUE}];
 export function RatioInput({name,value,onChange,previewParts,validate=(number:number)=>rangeError('AspectRatio',number,number)}:any){

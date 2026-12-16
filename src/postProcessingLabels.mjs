@@ -25,12 +25,15 @@ const icons={
 };
 
 const words=name=>name.replace(/([A-Z]+)([A-Z][a-z])/g,'$1 $2').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/([a-z])([0-9])/g,'$1 $2').replace(/Fstop/g,'F-stop').replace(/^FStop$/,'F-stop');
+function displayName(label,language){
+ return typeof label==='string'&&language==='en'?'':postText(label,language);
+}
 export function postGroupLabel(group,language,label){
- return postText(label,language)||words(group);
+ return displayName(label,language)||(group==='Basic'?'Basic Configuration':words(group));
 }
 export function postGroupIcon(group){return icons[group]||'sliders';}
 export function postChannelLabel(channel,language){
- return postText(channel.label,language)||words(channel.name);
+ return displayName(channel.label,language)||words(channel.name);
 }
 export function matchesPostChannel(channel,query){
  const q=query.trim().toLowerCase();

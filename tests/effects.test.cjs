@@ -49,7 +49,7 @@ test('gameplay effect saves independent bindings through the incremental validat
   const second={...first,Domain:'[0,300] or (400,600]',Curve:{ParentType:'LinearPolyline',Points:[{X:0,Y:0},{X:.4,Y:.7},{X:1,Y:1}]}};
   effect.Outputs.FOV=applyEffectBindings(originalRow,[first,second],true);
   effect.Outputs.Distance={...effectChannelRow({name:'Distance',type:'Scalar'},'Effect'),bWrite:true,
-    Source:{Branch:'CameraViewpoint',Filter:'#2',Interface:'GetSpeedValue',Params:['Horizontal']}};
+    Source:{Branch:'CameraViewpoint',Filter:'#2',Interface:'GetSpeedValue',Params:{Mode:{Value:'Horizontal',Order:1}}}};
   const saved=await project.save({...original,text:encode(effect)});
   assert.deepEqual(JSON.parse(saved.text),effect);
   const invalid=structuredClone(effect);invalid.Outputs.FOV.Bindings[1].Curve.Points[1].X=0;
@@ -58,6 +58,19 @@ test('gameplay effect saves independent bindings through the incremental validat
   await project.save({...saved,text:original.text});
 });
 
+test('saving a legacy positional source upgrades parameters and validates the named form before writing',async()=>{
+  const original=await project.read(effectPath),data=JSON.parse(original.text);
+  data.Source.Params=['Horizontal',false,1.5];
+  const saved=await project.save({...original,text:encode(data)});
+  const next=JSON.parse(saved.text);
+  assert.deepEqual(next.Source.Params,{Mode:{Value:'Horizontal',Order:1},Param2:{Value:false,Order:2},Param3:{Value:1.5,Order:3}});
+  for(const invalid of [{A:{Value:false,Order:1},B:{Value:0,Order:1}},{A:{Value:1,Order:2}},{A:{Order:1}},{A:{Order:1,Value:{}}}]){
+    next.Source.Params=invalid;
+    await assert.rejects(()=>project.save({...saved,text:encode(next)}));
+    assert.equal((await project.read(effectPath)).text,saved.text);
+  }
+  await project.save({...saved,text:original.text});
+});
 test('version one effects save constant outputs and copy as valid typed assets',async()=>{
   const original=await project.read(effectPath),data=JSON.parse(original.text);
   assert.equal(data.SchemaVersion,1);assert.equal(data.Weight,undefined);
@@ -117,5 +130,5 @@ test('save validates branch methods, instance filters and scalar parameters with
  for(const change of invalid){
   const data=JSON.parse(original.text);change(data);await assert.rejects(()=>project.save({...original,text:encode(data)}));assert.equal((await project.read(effectPath)).text,original.text);
  }
- const data=JSON.parse(original.text);data.Source={Branch:'CameraViewpoint',Filter:'#1',Interface:'IsMoving',Params:[]};data.Domain='{0} or {1}';await project.save({...original,text:encode(data)});await project.save({...await project.read(effectPath),text:original.text});
+ const data=JSON.parse(original.text);data.Source={Branch:'CameraViewpoint',Filter:'#1',Interface:'IsMoving',Params:{}};data.Domain='{0} or {1}';await project.save({...original,text:encode(data)});await project.save({...await project.read(effectPath),text:original.text});
 });

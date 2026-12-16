@@ -10,7 +10,15 @@ const {fixture}=require('./framework-fixture.cjs');
  const until=async callback=>{const end=Date.now()+45000;while(!await callback()){if(Date.now()>end)throw Error('UI did not settle');await new Promise(resolve=>setTimeout(resolve,75));}};
  const editor=main;
  const open=async file=>{await main.getByLabel('搜索资产',{exact:true}).fill(file);await main.locator('[data-browser-path="'+file+'"]').dblclick();const panel=editor.getByRole('tabpanel',{name:file,exact:true});await panel.waitFor();return panel;};
- const save=async(all=false)=>{await editor.getByRole('button',{name:all?'全部保存':'保存',exact:true}).click();await until(async()=>(await state()).session.docs.every(doc=>!doc.dirty));};
+ const save=async(all=false)=>{
+  const button=editor.getByRole('button',{name:all?'全部保存':'保存',exact:true});
+  await button.click();
+  // 全部保存可能正在重试游戏同步，文档在重试开始前就已是干净状态。
+  await until(async()=>{
+   const {session}=await state();
+   return !session.busy&&session.docs.every(doc=>!doc.dirty)&&await button.isEnabled();
+  });
+ };
  const shot=async name=>{await fs.mkdir('test-results',{recursive:true});await editor.screenshot({path:'test-results/'+prefix+name+'.png'});};
  try{
   await main.getByRole('button',{name:'玩法相机系统',exact:true}).waitFor();
@@ -70,9 +78,13 @@ const {fixture}=require('./framework-fixture.cjs');
   const enabled=value.getByRole('checkbox',{name:'bEnabled',exact:true});assert.equal(await enabled.isChecked(),true);
   const metadataRows=await value.evaluate(node=>{const center=selector=>{const r=node.querySelector(selector).getBoundingClientRect();return r.y+r.height/2;};return {enabled:center('.value-enabled'),duration:center('.fields .field')};});assert.ok(Math.abs(metadataRows.enabled-metadataRows.duration)<3);
   const duration=value.getByLabel('Duration',{exact:true});await duration.fill('0.2');await duration.press('ArrowUp');assert.equal(await duration.inputValue(),'0.21');await duration.press('Escape');
-  await duration.fill('0.2');await value.getByRole('button',{name:'Duration 增加',exact:true}).click();assert.equal(await duration.inputValue(),'0.21');await duration.press('Escape');assert.equal((await state()).session.docs.some(doc=>doc.dirty),false);
+  assert.equal(await value.locator('.number-stepper').count(),0);
+  assert.equal(await duration.evaluate(el=>getComputedStyle(el).textAlign),'center');
+  await value.getByRole('button',{name:'Duration 数值调节',exact:true}).waitFor();assert.equal((await state()).session.docs.some(doc=>doc.dirty),false);
   const code=value.getByLabel('PerformanceType.CodeName',{exact:true}),longCode='LONG_'+('X'.repeat(160));
-  await code.fill(longCode);assert.equal(await code.inputValue(),longCode);await save();
+  await code.click();assert.equal(await code.isEditable(),false);
+  await code.dblclick();assert.ok(await code.isEditable());await code.fill('cancel me');await code.press('Escape');
+  assert.equal(await code.isEditable(),false);await code.dblclick();await code.fill(longCode);assert.equal(await code.inputValue(),longCode);await save();
   assert.equal(JSON.parse((await project.read(valuePath)).text).PerformanceType.CodeName,longCode);
   const details=value.getByRole('button',{name:'PerformanceType.CodeName 查看详情',exact:true});await details.waitFor();await details.click();
   let dialog=editor.getByRole('dialog',{name:'PerformanceType.CodeName 详情',exact:true});
@@ -114,7 +126,7 @@ const {fixture}=require('./framework-fixture.cjs');
   await until(()=>editor.evaluate(()=>innerWidth>900));
   const channelLayout=await value.locator('.value-table').evaluate(table=>({last:table.querySelector('tbody tr:last-child').getBoundingClientRect().bottom,viewport:table.closest('.asset-form-scroll').getBoundingClientRect().bottom,heights:[...table.querySelectorAll('tbody tr')].map(row=>row.getBoundingClientRect().height)}));
   assert.ok(channelLayout.heights.every(height=>height>=28&&height<60),JSON.stringify(channelLayout));
-  console.log('Checking inline vectors, ratios, steppers and incomplete input');
+  console.log('Checking inline vectors, ratios, keyboard steps and incomplete input');
   const vectorX=value.getByLabel('AnchorLocOffset.Value.X',{exact:true});assert.equal(await value.locator('[data-value-channel=AnchorLocOffset] .field-details').count(),0);
   await vectorX.fill('25');await vectorX.press('Escape');assert.equal((await state()).session.docs.some(doc=>doc.dirty),false);
   await vectorX.fill('-');await vectorX.press('Enter');await value.locator('[data-value-channel=AnchorLocOffset]').getByRole('alert').waitFor();await vectorX.press('Escape');

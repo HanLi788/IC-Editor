@@ -282,7 +282,7 @@ async function addMissingLegacyExamples(project){
      const selectedRows=panel.locator('.detail-hierarchy [aria-pressed=true]');
      const before=await selectedRows.allTextContents(),description=panel.getByRole('textbox',{name:'Description',exact:true});
      const original=await description.inputValue(),changed=original+'Layout test';
-     await description.fill(changed);await description.press('Enter');
+     await description.dblclick();await description.fill(changed);await description.press('Enter');
      async function savedDraft(text,dirty){
       const end=Date.now()+25000;
       for(;;){const d=await page.evaluate(async p=>(await window.cameraEditor.sessionState()).docs.find(d=>d.path===p),asset.path);
@@ -308,7 +308,7 @@ async function addMissingLegacyExamples(project){
      await savedDraft(changed,false);
      assert.equal(JSON.parse((await project.read(asset.path)).text).Description,changed);
      assert.deepEqual(await selectedRows.allTextContents(),before);
-     await description.fill(original);await description.press('Enter');await savedDraft(original,true);
+     await description.dblclick();await description.fill(original);await description.press('Enter');await savedDraft(original,true);
      await page.getByRole('button',{name:'保存',exact:true}).click();await savedDraft(original,false);
     }
     if(type==='Rig'){

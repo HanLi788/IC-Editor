@@ -19,6 +19,7 @@ import InputBlendEditor from './InputBlendEditor';
 import TransitionInputEditor from './TransitionInputEditor';
 import TransitionValueEditor from './TransitionValueEditor';
 import PostAssetEditor from './PostAssetEditor';
+import PostChannelDocument from './PostChannelDocument';
 import PostProcessingDocument from './PostProcessingDocument';
 import {postSelection} from './PostHierarchy';
 import {postGroupLabel} from './postProcessingLabels.mjs';
@@ -49,7 +50,7 @@ export default function AssetDocument({fileTabs,cameraNav,hierarchy,effectCatalo
   if(asset&&root)return inputSelection(asset,root,hierarchy.byId,trail,tab.section);
  },[asset,module,hierarchy,trail,tab.section]);
  const postContext=useMemo(()=>{
-  if(!asset||!['PostProcessing','Filter','PostEffect'].includes(asset.type))return;
+  if(!asset||!['PostProcessing','PostChannel','Filter','PostEffect'].includes(asset.type))return;
   const root=asset.type==='PostProcessing'?asset:assets.find((item:any)=>item.type==='PostProcessing');
   if(root)return postSelection(asset,root,hierarchy,tab.section,effectCatalog,value);
  },[asset,assets,hierarchy,tab.section,effectCatalog,value]);
@@ -87,7 +88,7 @@ export default function AssetDocument({fileTabs,cameraNav,hierarchy,effectCatalo
  const postChannelList=useMemo(()=>channelSections.length?postChannels(channelSections,effectCatalog?.postProcessing||[]):[],
   [channelSections,effectCatalog]);
  const catalogLink=channelCatalog&&<AssetSlot value={value.ChannelCatalog} type="PostChannel" assets={assets}
-  label={t('通道声明')} onNavigate={navigate} allowCreate={false}/>;
+  label={t('通道声明')} onNavigate={()=>open(channelCatalog.path,[identity(channelCatalog)],'')} allowCreate={false}/>;
  let body;
  const fallbackTabs=fileTabs&&<header className="document-header">{fileTabs}</header>;
  if(!value||!asset)body=<>{fallbackTabs}<p role="alert" className="notice">{t('资产数据无效，请修复文件后重新载入。')}</p></>;
@@ -114,8 +115,9 @@ export default function AssetDocument({fileTabs,cameraNav,hierarchy,effectCatalo
  else if(asset.type==='Effect')body=effectCatalog?.channelBindings?<ChannelEffectTable {...props} kind="Effect" catalog={effectCatalog}/>:
   <EffectTable {...props} presets={effectPresets} setPresets={setEffectPresets} catalog={effectCatalog}/>;
  else if(asset.type==='Pipeline')body=<PipelineTable {...props}/>;
+ else if(asset.type==='PostChannel')body=<PostChannelDocument {...props} report={report} key={postContext?.group} group={postContext?.group} nativeChannels={effectCatalog?.postProcessing||[]}/>;
  else if(asset.type==='PostProcessing')body=<PostProcessingDocument {...props} onLinkedField={effectCatalog?.filterTransitions?editLinkedField:undefined} noneFilterId={effectCatalog?.noneFilterId}/>;
- else if(postAsset&&(value.SchemaVersion!==(asset.type==='Filter'?effectCatalog?.filterVersion:effectCatalog?.postEffectVersion)||channelSections[0]?.Group!=='Basic')){
+ else if(postAsset&&(value.SchemaVersion!==(asset.type==='Filter'?effectCatalog?.filterVersion:effectCatalog?.postEffectVersion)||!channelSections.some(section=>section.Group==='Basic'))){
   body=<p role="alert" className="notice">{t('后处理资产版本或通道声明引用无效，请修复后重新载入。')}</p>;
  }
  else if(asset.type==='PostEffect'&&postContext&&!postContext.group){
@@ -134,13 +136,13 @@ export default function AssetDocument({fileTabs,cameraNav,hierarchy,effectCatalo
   const withUsage=['Pipeline','TransitionInput','InputBlend','Sensitivity','Smooth','Occlusion'].includes(asset.type);
   if(categoryPage&&category&&rig&&cameraContext)body=<CameraTableControls key={rig.path+'|'+category.tabKey} category={category}
    rig={rig} rigTrail={cameraContext.rigTrail} trail={trail} space={cameraContext.space} assets={assets} path={tab.path} active={active} open={open} edit={editMount} report={report}>{body}</CameraTableControls>;
-  else if(!['Curve','Rig'].includes(asset.type)){
+  else if(!['Curve','Rig'].includes(asset.type)&&(asset.type!=='PostChannel'||postContext?.group)){
    const section=postContext?.currentSection;
-   const heading=postContext?(section?postGroupLabel(section.Group,language,section.Label):t('全局配置')):
+   const heading=postContext?(section?postGroupLabel(section.Group,language,section.DisName??section.Label):t('全局配置')):
     inputContext&&asset.type==='InputSystem'?'全局配置':inputContext&&asset.type==='IMC'?'基础配置':undefined;
    const description=postText(section?.Description,language);
    body=<DetailTables type={asset.type} section={tab.section} heading={heading} literal={!!postContext}>
-    {description&&<p className="post-section-description">{description}</p>}{body}
+    {asset.type!=='PostChannel'&&description&&<p className="post-section-description">{description}</p>}{body}
     {withUsage&&<UsageSection asset={asset} index={hierarchy} open={navigate}/>}</DetailTables>;
   }
   const mountManager=active&&asset.type==='Camera'&&cameraContext?.navigationOnly&&<RigMountManager {...props} report={report}

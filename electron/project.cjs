@@ -10,12 +10,18 @@ const {ValidationWorker}=require('./validation-worker.cjs');
 const {buildView}=require('./project-view.cjs');
 const {publishSavedDocuments}=require('./camera-view.cjs');
 const {extensions,typeOf,assetKey,references,indexPath}=require('./asset-protocol.cjs');
+const {migrateEffectParams}=require('./effect-params.mjs');
 const hash = text => crypto.createHash('sha256').update(text).digest('hex');
 const json = text => JSON.parse(text.replace(/^\uFEFF/, ''));
 const encode = data => JSON.stringify(data, null, 2) + '\n';
 const slash = p => p.split(path.sep).join('/');
 const temporary = p => p.endsWith('.tmp')||/-database-tmp-\d+-\d+(?:\.[^/]+)?$/.test(p);
 const isInside = (root,p) => p === root || (!path.relative(root,p).startsWith('..'+path.sep) && path.relative(root,p) !== '..' && !path.isAbsolute(path.relative(root,p)));
+function migrateEffectText(file,text){
+  if(!file.endsWith('.effect')||!text)return text;
+  const data=json(text);
+  return migrateEffectParams(data)?encode(data):text;
+}
 function cleanRelative(p) {
   if (typeof p !== 'string' || !p || /[\\:\x00-\x1f<>"|?*]/.test(p) || p.split('/').some(x => !x || x==='.' || x==='..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(x))) throw Error('路径必须是框架内的有效相对路径');
   return p;
@@ -190,7 +196,24 @@ class Project {
       before.push([relative,doc.text]);overrides[relative]=text;
     }
     let check;
-    if(hasAsset){check=await this.checkCandidate(overrides);const failures=check.issues.filter(i=>i.severity==='error');if(failures.length)throw Object.assign(Error(failures.map(i=>i.path+' '+i.message).join('\n')),{code:'CAMERA_VALIDATION'});}
+    if(hasAsset){
+      const validateWrites=async()=>{
+        const proof=await this.checkCandidate(overrides);
+        const failures=proof.issues.filter(i=>i.severity==='error');
+        if(failures.length)throw Object.assign(Error(failures.map(i=>i.path+' '+i.message).join('\n')),{code:'CAMERA_VALIDATION'});
+        return proof;
+      };
+      // Validate raw JSON before conversion: a JS parse alone could hide duplicate keys.
+      check=await validateWrites();
+      let migrated=false;
+      requests=requests.map(doc=>{
+        const text=migrateEffectText(doc.path,doc.text);
+        if(text===doc.text)return doc;
+        migrated=true;overrides[doc.path]=text;
+        return {...doc,text};
+      });
+      if(migrated)check=await validateWrites();
+    }
     for(const d of requests)if((await this.read(d.path)).revision!==d.revision)throw Error('校验期间磁盘文件发生变化，请重新载入');
     if(hasAsset)await this.verifyProof(check,requests);
     const backup=await this.backup(before,'save');
@@ -287,6 +310,7 @@ class Project {
     }
     if(request.kind==='move')moves[source.path]=destination;
     if(request.kind==='copy')copies[source.path]=destination;
+    for(const entry of entries)entry[1]=migrateEffectText(entry[0],entry[1]);
     await manifest.registerChanges(this,entries,snap,{moves,copies});
     const check=await this.validate(Object.fromEntries(entries));
     if(check.issues.some(i=>i.severity==='error'))throw Error(check.issues.filter(i=>i.severity==='error').map(i=>i.path+' '+i.message).join('\n'));

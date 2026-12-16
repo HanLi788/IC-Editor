@@ -1,5 +1,6 @@
 import {createContext,useCallback,useContext,useLayoutEffect,useRef,useState,type PointerEvent,type ReactNode,type SyntheticEvent} from 'react';
 import {createPortal} from 'react-dom';
+import {WheelSettingsContext,type WheelSettings} from './WheelSettings';
 import Icon,{IconButton} from './Icon';
 import {filename} from './types';
 import {t,useLanguage} from './i18n';
@@ -9,7 +10,7 @@ import './dialogShelf.css';
 const capacity=10;
 type Kind='effect'|'sequence'|'text';
 export type DialogTarget={workspace:string;system:'input'|'gameplay'|'post';path:string;trail?:string[];section?:string;pane?:string};
-type Request={id:string;title:string;kind:Kind;asset?:string;render:(close:()=>void)=>ReactNode};
+type Request={wheelSettings?:WheelSettings;id:string;title:string;kind:Kind;asset?:string;render:(close:()=>void)=>ReactNode};
 type Entry=Request&{key:string;target:DialogTarget;slot?:number};
 type Drag={key:string;pointer:number;x:number;y:number;over:boolean;slot?:number};
 type Navigator=(target:DialogTarget)=>Promise<void>;
@@ -30,8 +31,8 @@ const Shelf=createContext<{
 
 export const useDialogShelf=()=>useContext(Shelf);
 export function useShelfLaunch(){
- const shelf=useDialogShelf(),target=useContext(Target);
- return shelf&&target?(request:Request)=>shelf.launch(target,request):null;
+ const shelf=useDialogShelf(),target=useContext(Target),wheel=useContext(WheelSettingsContext);
+ return shelf&&target?(request:Request)=>shelf.launch(target,{...request,wheelSettings:wheel?.settings}):null;
 }
 
 export function DialogShelfProvider({children}:{children:ReactNode}){
@@ -164,7 +165,14 @@ export function DialogShelfProvider({children}:{children:ReactNode}){
 // Keep a single mounted editor per entry while the shelf and workbench rerender.
 function HostedContent({entry,close}:{entry:Entry;close:(key:string)=>void}){
  const [content]=useState(()=>entry.render(()=>close(entry.key)));
- return content;
+ const [settings,setSettings]=useState(entry.wheelSettings??{});
+ useLayoutEffect(()=>window.cameraEditor.onEvent((event:any)=>{
+  if(event.type==='wheel-settings')setSettings(event.payload);
+ }),[]);
+ const {workspace,system,path}=entry.target;
+ return <WheelSettingsContext.Provider value={{settings,active:entry.slot===undefined,scope:[workspace.toLowerCase(),system,path,entry.kind,entry.id]}}>
+  {content}
+ </WheelSettingsContext.Provider>;
 }
 
 const kinds:Record<Kind,string>={effect:'接口绑定',sequence:'按键序列',text:'说明编辑'};

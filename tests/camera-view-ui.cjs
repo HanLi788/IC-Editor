@@ -107,12 +107,12 @@ const {fixture}=require('./framework-fixture.cjs'),{startGame}=require('./game-h
   const checkSoftness=async value=>assert.equal((await host.request('waitDocuments',{checks:[{
    id:area.documentId,keys:['Outputs','VignetteSoftness'],value,pointer:'/Name',official:area.data.Name
   }]})).Matched,true);
-  await group.getByRole('button',{name:'添加通道'}).click();
+  await group.getByRole('button',{name:'选用通道'}).click();
   await editor.getByRole('dialog').getByRole('button',{name:'暗角柔和度',exact:true}).click();
   await row.waitFor();await checkSoftness(5);
   const softness=row.getByLabel('Outputs.VignetteSoftness',{exact:true});
   await softness.fill('7.5');await softness.press('Tab');await checkSoftness(7.5);
-  await row.getByRole('button',{name:/移除通道/}).click();await row.waitFor({state:'detached'});await checkSoftness(undefined);
+  await row.getByRole('button',{name:/取消选用通道/}).click();await row.waitFor({state:'detached'});await checkSoftness(undefined);
   await editor.getByRole('button',{name:'撤销',exact:true}).click();await checkSoftness(7.5);
   assert.equal((await project.read(area.path)).text,areaDisk);
   assert.deepEqual(await logs(),before);

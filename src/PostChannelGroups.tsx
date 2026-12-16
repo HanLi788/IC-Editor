@@ -24,7 +24,7 @@ function ChannelPicker({group,available,language,onAdd,onClose}:{
   return ()=>node.close();
  },[]);
  const matches=available.filter(channel=>matchesPostChannel(channel,query));
- const title=postGroupLabel(group,language,available[0]?.groupLabel)+' · '+t('添加通道');
+ const title=postGroupLabel(group,language,available[0]?.groupLabel)+' · '+t('选用通道');
  return createPortal(<dialog ref={dialog} className="post-picker" aria-label={title}
   onCancel={onClose} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose();}}}
   onClick={e=>{if(e.target===dialog.current)onClose();}}>
@@ -73,10 +73,10 @@ export default function PostChannelGroups({channels,outputs,onField,onTransform,
     return <section key={group} className="post-group" data-post-group={group} data-detail-section={title} aria-label={title}>
      {showHeading&&<h3>{title}</h3>}
      {!!enabled.length&&<div className="post-table-wrap"><table className="range-table post-value-table">
-      <thead><tr><th>{t('通道')}</th><th>{t('值')}</th><th>{t('描述')}</th><th aria-label={t('移除通道')}/></tr></thead>
+      <thead><tr><th>{t('通道')}</th><th>{t('值')}</th><th>{t('描述')}</th><th aria-label={t('取消选用通道')}/></tr></thead>
       <tbody>{enabled.map(channel=>{
        const name=channel.key,label=postChannelLabel(channel,language),output=outputs[name];
-       const removeLabel=t('移除通道')+' · '+label;
+       const removeLabel=t('取消选用通道')+' · '+label;
        return <tr key={name} data-post-channel={name}>
         <th scope="row"><span title={name}>{label}</span></th>
         <td><PostValueInput channel={channel} value={output} onValue={(next:number,base:any)=>onField(['Outputs',name],next,base)}/></td>
@@ -85,7 +85,7 @@ export default function PostChannelGroups({channels,outputs,onField,onTransform,
        </tr>;
       })}</tbody></table></div>}
      <button className="post-group-add" type="button" disabled={enabled.length===items.length} onClick={()=>setPicker(group)}>
-      <Icon name="plus"/>{t('添加通道')}</button>
+      <Icon name="link"/>{t('选用通道')}</button>
     </section>;
    })}
   </div>

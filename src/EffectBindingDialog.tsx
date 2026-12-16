@@ -1,7 +1,10 @@
 import {useId,useRef,useState} from 'react';
 import {ShelfDialogWindow,ShelfHeading} from './DialogShelf';
 import CallParams from './CallParams';
-import {DraftPreview} from './DraftPreview';
+import {namedSource,parameterIssue} from '../electron/effect-params.mjs';
+import FormattedInputBox from './FormattedInputBox';
+import {domainFormat,rangeFormat,plotParts,changePlotBounds} from './effectSetFormats.mjs';
+import NumericInput from './NumericInput';
 import EffectMappingPlot from './EffectMappingPlot';
 import CurveEditor from './CurveEditor';
 import {parseEffectSet} from './effectSets.mjs';
@@ -11,14 +14,7 @@ import Icon,{IconButton} from './Icon';
 import {t} from './i18n';
 
 const filterLabels:Record<string,string>={None:'手动选择',CurrentViewpoint:'当前视点',CurrentTarget:'当前目标',Unique:'唯一对象'};
-export const shownEffectSource=(source:any)=>{
- if(!source)return {};
- const legacy=source.Object||source.Branch==='CameraViewpointSpeed';
- if(!legacy)return source;
- const params=[...(source.Params||[])];
- if(source.Interface==='GetSpeedValue'&&typeof params[0]==='boolean')params[0]=params[0]?'Horizontal':'Spatial';
- return {Branch:'CameraViewpoint',Interface:source.Interface,Filter:source.Filter??(source.Object==='CurrentTarget'?'CurrentTarget':'CurrentViewpoint'),Params:params};
-};
+export const shownEffectSource=namedSource;
 
 function Dialog({title,onClose,onApply,children,busy}:{title:string;onClose:()=>void;onApply:()=>void;children:React.ReactNode;busy:boolean}){
  return <ShelfDialogWindow className="effect-binding-dialog field-dialog" label={title} onCancel={()=>{if(!busy)onClose();}}>
@@ -35,23 +31,13 @@ function Dialog({title,onClose,onApply,children,busy}:{title:string;onClose:()=>
 }
 
 function BoundaryExpression({label,value,output=false,onChange}:{label:string;value:string;output?:boolean;onChange:(value:string)=>void}){
- const id=useId(),errorId=id+'-error',example=output?'[0,12]':'[0,300] or (600,900]';
- let error='';
- if(value){
-  try{parseEffectSet(value,output);}catch(reason){error=t((reason as Error).message);}
- }
+ const id=useId();
  return <div className="effect-boundary-expression">
   <label htmlFor={id}>{label}</label>
-  <input id={id} type="text" spellCheck={false} placeholder={example} value={value}
-   aria-invalid={error?true:undefined} aria-describedby={error?errorId:undefined} onChange={event=>onChange(event.target.value)}/>
-  {error&&<div id={errorId} className="effect-boundary-feedback"><span>{error}</span><code>{example}</code></div>}
+  <FormattedInputBox id={id} label={label} format={output?rangeFormat:domainFormat} value={value} onChange={onChange}/>
  </div>;
 }
 
-const editableParts=(text:string)=>{
- try{return text.split(/∪|\bor\b/).flatMap(term=>parseEffectSet(term).parts);}catch{return [];}
-};
-const interval=(min:number,max:number,left=true,right=true)=>min===max&&left&&right?`{${min}}`:`${left?'[':'('}${min},${max}${right?']':')'}`;
 const curveTypes={Bezier:'贝塞尔',CubicHermiteSpline:'三次 Hermite 样条',LinearPolyline:'线性折线'};
 
 export default function EffectBindingDialog({label,initial,catalog,post,onApply,onClose}:any){
@@ -61,7 +47,7 @@ export default function EffectBindingDialog({label,initial,catalog,post,onApply,
  const card=cards.find((item:any)=>item.id===selected)!;
  const patch=(fields:any)=>{
   setCards((current:any[])=>current.map(item=>item.id===selected?{...item,binding:{...item.binding,...fields}}:item));
-  setError('');
+  setError('');return true;
  };
  const add=()=>{
   const id=nextId.current++;
@@ -88,6 +74,7 @@ export default function EffectBindingDialog({label,initial,catalog,post,onApply,
     if(row.Curve&&splineOvershoots(row.Curve))throw Error(t('样条切线导致增量超出映射边界'));
     if(row.Source){
      const source=shownEffectSource(row.Source);
+     const issue=parameterIssue(source.Params);if(issue)throw Error(t(issue));
      const methods=catalog.branches?.find((branch:any)=>branch.name===source.Branch)?.interfaces||[];
      if(!methods.includes(source.Interface))throw Error(t('请选择托管分支和接口'));
     }
@@ -95,7 +82,7 @@ export default function EffectBindingDialog({label,initial,catalog,post,onApply,
   }
   setBusy(true);
   try{
-   await onApply(cards.map((item:any)=>({...item.binding,Curve:item.binding.Curve||privateEffectCurve()})));
+   await onApply(cards.map((item:any)=>({...item.binding,...(item.binding.Source?{Source:shownEffectSource(item.binding.Source)}:{}),Curve:item.binding.Curve||privateEffectCurve()})));
   }catch(reason){setError(String(reason instanceof Error?reason.message:reason).replace(/^Error invoking remote method '[^']+': Error: /,''));}
   finally{setBusy(false);}
  }
@@ -133,17 +120,15 @@ function BindingEditor({row,catalog,post,patch,changeType}:any){
  const [manualIndex,setManualIndex]=useState(/^#\d+$/.test(rawFilter)?rawFilter:'#1');
  const filter=rawFilter.startsWith('#')?'None':rawFilter;
  const indexes=Array.from(new Set([...Array.from({length:10},(_,index)=>`#${index+1}`),manualIndex]));
- const setSource=(values:any)=>patch({Source:{Branch:source.Branch||'',Interface:source.Interface||'',Filter:rawFilter,Params:source.Params||[],...values}});
- const domain=row.Domain??'',range=row.Range??'',inputs=editableParts(domain);
+ const setSource=(values:any)=>patch({Source:{Branch:source.Branch||'',Interface:source.Interface||'',Filter:rawFilter,Params:source.Params??{},...values}});
+ const domain=row.Domain??'',range=row.Range??'',inputs=plotParts(domain);
  const curve=row.Curve||privateEffectCurve();
  const reversed=curve.ParentType==='Bezier'&&row.Direction==='Reverse';
- const setParts=(parts:typeof inputs)=>patch({Domain:parts.map(part=>interval(part.min,part.max,part.left,part.right)).join(' or ')});
- const editPart=(index:number,fields:Partial<(typeof inputs)[number]>)=>setParts(inputs.map((part,i)=>i===index?{...part,...fields}:part));
  const setBounds=(axis:'x'|'y',min:number,max:number,index=0)=>{
   if(axis==='x'){
    const part=inputs[index];
-   if(part&&(min!==max||part.left&&part.right))editPart(index,{min,max});
-  }else patch({Range:interval(min,max)});
+   if(part&&(min!==max||part.left&&part.right))patch({Domain:changePlotBounds(domain,part,min,max)});
+  }else patch({Range:min===max?'{'+min+'}':'['+min+','+max+']'});
  };
  const addPoint=()=>{const result=insertPoint(curve);if(result){patch({Curve:result.data});setPoint(result.index);}};
  const deletePoint=()=>{patch({Curve:removePoint(curve,point)});setPoint(point-1);};
@@ -151,11 +136,11 @@ function BindingEditor({row,catalog,post,patch,changeType}:any){
   <div className="effect-binding-source">
    <label>{t('分支名')}<select aria-label={t('分支名')} value={source.Branch||''} onChange={event=>{
     const name=event.target.value,available=branches.find((branch:any)=>branch.name===name)?.interfaces||[];
-    setSource({Branch:name,Interface:available.includes(source.Interface)?source.Interface:available[0]||'',Params:[]});
+    setSource({Branch:name,Interface:available.includes(source.Interface)?source.Interface:available[0]||'',Params:{}});
    }}><option value="" disabled>{t('请选择分支')}</option>{source.Branch&&!branches.some((branch:any)=>branch.name===source.Branch)&&<option>{source.Branch}</option>}
     {branches.map((branch:any)=><option key={branch.name}>{branch.name}</option>)}</select></label>
    <label>{t('接口名')}<select aria-label={t('接口名')} value={source.Interface||''} disabled={!source.Branch}
-    onChange={event=>setSource({Interface:event.target.value,Params:[]})}>
+    onChange={event=>setSource({Interface:event.target.value,Params:{}})}>
     <option value="" disabled>{t('请选择接口')}</option>{source.Interface&&!methods.includes(source.Interface)&&<option>{source.Interface}</option>}
     {methods.map((method:string)=><option key={method}>{method}</option>)}</select></label>
    <div className="effect-binding-object"><label htmlFor={objectId}>{t('对象下标')}</label>
@@ -195,13 +180,14 @@ function BindingEditor({row,catalog,post,patch,changeType}:any){
     </fieldset>
    </aside>
   </div>
-  <details className="effect-binding-options"><summary>{t('调用参数')} ({source.Params?.length||0})</summary>
-   <DraftPreview.Provider value={null}><CallParams value={source.Params||[]} onChange={(Params:any[])=>setSource({Params})}/></DraftPreview.Provider></details>
+  <details className="effect-binding-options"><summary>{t('调用参数')} ({Object.keys(source.Params??{}).length})</summary>
+   <CallParams value={source.Params} method={source.Interface} onChange={(Params:any)=>setSource({Params})}/></details>
   {row.Curve?.ParentType==='CubicHermiteSpline'&&<details className="effect-binding-options"><summary>{t('曲线参数')}</summary>
    <CurveEditor compact data={row.Curve} onChange={curve=>patch({Curve:privateEffectCurve(curve)})}/></details>}
   {post&&<details className="effect-binding-options"><summary>{t('通道设置')}</summary><div className="effect-advanced-fields">
-   <label>{t('平滑时间')}<input type="number" min="0" step="any" value={row.SmoothTime??0}
-    onChange={event=>patch({SmoothTime:event.target.valueAsNumber||0})}/></label>
+   <div>{t('平滑时间')}<NumericInput single name={t('平滑时间')} min={0} step={0.01} value={{Value:row.SmoothTime??0}}
+    validate={(_:string,n:number)=>Number.isFinite(n)&&n>=0?'':t('数值不能小于')+' 0'}
+    onChange={({Value}:any)=>patch({SmoothTime:Value})}/></div>
     <label>{t('生效条件')}<select value={row.Reachability||'Always'} onChange={event=>patch({Reachability:event.target.value})}>
      <option value="Always">{t('始终')}</option><option value="WhenViewpoint">{t('当前视点')}</option></select></label>
   </div></details>}

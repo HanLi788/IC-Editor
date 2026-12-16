@@ -61,10 +61,9 @@ dialog.effect-binding-dialog {
 .effect-binding-dialog .effect-index-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 8px; }
 .effect-boundaries { display:grid; gap:6px; }
 .effect-boundary-expression { display:grid; grid-template-columns:4em minmax(0,1fr); align-items:center; gap:3px 8px; }
-.effect-boundary-expression input { min-width:0; }
-.effect-boundary-expression input::placeholder { color:var(--text-muted); opacity:.85; }
-.effect-boundary-feedback { grid-column:2; display:grid; gap:2px; font-size:.9em; color:var(--danger); overflow-wrap:anywhere; }
-.effect-boundary-feedback code { font:inherit; color:var(--text-muted); }
+.effect-binding-inspector { min-width:0; }
+.effect-boundary-expression .formatted-box { min-height:2.25rem; }
+.effect-boundary-expression .format-trigger { width:2.1rem; }
 .effect-index-list { grid-template-rows:repeat(5,auto); grid-auto-flow:column; }
 .effect-index-list label,.effect-binding-dialog .effect-filter-choice { display:flex; align-items:center; gap:6px; padding:3px; }
 .effect-index-list label:has(:disabled) { color:var(--text-dim); }
@@ -72,7 +71,7 @@ dialog.effect-binding-dialog {
 .effect-binding-options { margin:0 15px 9px; border:1px solid var(--line); border-radius:4px; }
 .effect-binding-options > summary { cursor:pointer; padding:6px 9px; }
 .effect-binding-options > :not(summary) { margin:0 9px 9px; }
-.effect-binding-options .call-params > button { margin-block-start:5px; }
+.effect-binding-options .parameter-field { margin-block-start:5px; width:auto; }
 .effect-advanced-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
 .effect-binding-error { color:var(--danger); margin:8px 15px; }
 .effect-mapping-error { display:grid; place-items:center; aspect-ratio:824/470; min-height:13rem; border:1px solid var(--line); color:var(--text-muted); }

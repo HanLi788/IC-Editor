@@ -69,7 +69,7 @@ function standardAsset(type, name, snapshot, options={}) {
     if (!branch?.interfaces.includes(options.method) || !options.filter) throw Error('请选择托管分支、接口和实例筛选');
     const output=catalog.outputs.find(item=>item.name===options.output);
     if (!output) throw Error('请选择输出通道');
-    return {...meta,Source:{Branch:branch.name,Interface:options.method,Filter:options.filter,Params:[]},Domain:'{0}',
+    return {...meta,Source:{Branch:branch.name,Interface:options.method,Filter:options.filter,Params:{}},Domain:'{0}',
       Outputs:{[output.name]:{Type:output.type,Range:'{0}',...(output.component?{Reference:'World'}:{})}}};
   }
   if (type==='Filter') {
