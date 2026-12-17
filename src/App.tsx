@@ -312,7 +312,7 @@ function Workbench({pane}:{pane?:PaneControls}){
  });
  const quickAction=(command:string,icon:string,label:string,shortcut:string,enabled:boolean,caption=false)=>
   <IconButton icon={icon} label={t(label)} title={t(label)+' ('+shortcut+')'} disabled={disabled||workspaceLoading||!enabled}
-   onClick={()=>commands.current[command]?.()}>{caption&&<>{t(label)} <kbd>{shortcut}</kbd></>}</IconButton>;
+   onClick={()=>commands.current[command]?.()}>{caption&&<><span className="action-caption">{t(label)}</span><kbd>{shortcut}</kbd></>}</IconButton>;
  const actions=(workbenchActive||pane)&&<div className="chrome-actions" role="group" aria-label={t('编辑操作')}>
   {quickAction('undo','undo','撤销','Ctrl+Z',!debugRoot&&doc?.canUndo)}{quickAction('redo','redo','重做','Ctrl+Shift+Z',!debugRoot&&doc?.canRedo)}
   <span aria-hidden="true"/>{quickAction('save','save','保存','Ctrl+S',!debugRoot&&!!doc)}{quickAction('save-all','saveAll','全部保存','Ctrl+Shift+S',!!pane||!!session.docs.length)}

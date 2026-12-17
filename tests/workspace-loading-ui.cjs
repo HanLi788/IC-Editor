@@ -3,7 +3,7 @@ const {fixture}=require('./framework-fixture.cjs');
 (async()=>{
  const first=await fixture(),second=await fixture(),packaged=process.argv.includes('--packaged'),prefix=packaged?'packaged-':'';
  const settings=path.join(first.storage,'settings.json');
- await fs.mkdir(first.storage,{recursive:true});await fs.writeFile(settings,JSON.stringify({recent:[]}));
+ await fs.mkdir(first.storage,{recursive:true});await fs.writeFile(settings,JSON.stringify({recent:[],theme:'graphite'}));
  const env={...process.env,CAMERA_EDITOR_TEST_DATA:first.storage};delete env.ELECTRON_RUN_AS_NODE;
  const app=await electron.launch(packaged?{executablePath:path.resolve('release/win-unpacked/IC-Editor.exe'),env}:{args:[path.resolve('.')],env}),main=await app.firstWindow(),errors=[];
  main.setDefaultTimeout(30000);main.on('pageerror',error=>errors.push(error.message));
@@ -30,7 +30,7 @@ const {fixture}=require('./framework-fixture.cjs');
   assert.equal((await state()).project,null);
 
   const missing=path.join(first.workspaceRoot,'MissingWorkspace');
-  await fs.writeFile(settings,JSON.stringify({recent:[missing]}));
+  await fs.writeFile(settings,JSON.stringify({recent:[missing],theme:'graphite'}));
   await main.reload();
   await main.locator('.home-path').waitFor();
   assert.equal(await main.locator('.home-path').getAttribute('title'),missing);

@@ -9,7 +9,10 @@
 .window-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chrome-menu-strip{display:flex;justify-content:space-between;align-items:stretch;height:max(24px,2rem);padding:0 3px;background:#212121;border-bottom:1px solid #383d42}
 .chrome-menubar,.chrome-actions{display:flex;align-items:stretch}
-.chrome-actions{align-items:center;gap:2px}
+.chrome-actions{flex:1;justify-content:flex-end;align-items:center;gap:2px;container-type:inline-size}
+@container (width < 18rem){
+ .chrome-actions:lang(en) .action-caption{display:none}
+}
 .chrome-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:100%;min-width:26px;padding:0 5px;color:inherit;background:transparent;border:0;box-shadow:none}
 .chrome-actions button:enabled:is(:hover,:focus-visible){background:var(--surface-hover)}
 .chrome-actions button:disabled{opacity:.4}
@@ -23,11 +26,19 @@
 }
 .chrome-menubar button:hover,.chrome-menubar button:focus-visible,.chrome-menubar button[aria-expanded=true]{background:#3c4955}
 .chrome-menubar button:disabled{opacity:.45}
+.chrome-root>button[aria-expanded=true]{anchor-name:--menu-trigger}
 .chrome-popup{
- position:absolute;top:100%;left:0;z-index:1;padding:3px;min-width:160px;width:max-content;
+ position:fixed;position-anchor:--menu-trigger;top:anchor(bottom);left:anchor(left);position-try-fallbacks:--menu-edge;
+ z-index:1;padding:3px;min-width:160px;width:max-content;
  background:#272b30;border:1px solid #535b64;border-radius:3px;box-shadow:0 4px 14px #0006;
 }
-.chrome-row>.chrome-popup{top:-4px;left:calc(100% - 1px)}
+.chrome-row>button[aria-expanded=true]{anchor-name:--submenu-trigger}
+.chrome-row>.chrome-popup{
+ position-anchor:--submenu-trigger;
+ top:calc(anchor(top) - 4px);left:calc(anchor(right) - 1px);
+ position-try-fallbacks:flip-inline,--menu-edge;
+}
+@position-try --menu-edge{left:auto;right:3px}
 .chrome-row>button{display:grid;grid-template-columns:15px 1fr auto;gap:6px;width:100%;min-height:25px;padding:2px 8px}
 .chrome-row kbd{margin-left:14px;font-size:1rem;color:#bbc3cb}
 .chrome-divider{height:1px;margin:3px 6px;background:#474c52}

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>IC-Editor · 外观概念</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--b);color:var(--x);font:15px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif}
+main{max-width:1656px;margin:auto;padding:0 clamp(16px,3.5vw,48px) 22px}h1,h2,p,figure{margin:0}
+header,nav,footer,.right,.themes,.colors,.actions,.info{display:flex;align-items:center;flex-wrap:wrap}
+header,footer,.info,.actions{justify-content:space-between;gap:18px}
+header{min-height:76px;padding:13px 0;border-bottom:1px solid var(--l)}
+h1{font:600 21px/1.4 "Segoe UI",sans-serif;display:flex;align-items:center;gap:11px}
+h1 span{color:var(--m);font:400 15px/1.4 "Microsoft YaHei UI",sans-serif;padding-left:15px;margin-left:4px;border-left:1px solid var(--l)}
+svg{width:25px;height:25px;stroke:var(--a);fill:none;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+button,a{color:inherit;font:inherit;cursor:pointer;text-decoration:none}
+button{border:none;border-radius:3px;background:none;padding:7px 15px;white-space:nowrap}
+button:focus-visible,a:focus-visible{outline:2px solid var(--a);outline-offset:3px}
+button[aria-pressed=true]{background:var(--s);color:var(--x)}button:hover{background:color-mix(in srgb,var(--s) 64%,transparent)}
+.themes{gap:6px}
+.themes button{display:flex;gap:9px;align-items:center}.themes i{width:13px;height:13px;background:var(--chip);border:1px solid #869ca969;border-radius:50%}
+header a,footer a,.actions a{color:var(--a);font-size:14px}a:hover{text-decoration:underline;text-underline-offset:.25em}
+.info{padding:22px 0 21px}
+h2{font-family:"STZhongsong","SimSun",serif;font-size:38px;font-weight:400;line-height:1.4;margin-bottom:4px;letter-spacing:3px}
+body[data-theme=tech] h2{font:600 35px/1.4 "Microsoft YaHei UI",sans-serif}
+p,footer{color:var(--m);font-size:14px}
+.colors{gap:10px}.colors span{display:grid;gap:8px;text-align:center;font:13px Consolas,monospace;color:var(--m)}
+.colors i{height:22px;width:67px;outline:1px solid color-mix(in srgb,var(--x) 25%,transparent);outline-offset:-1px;background:var(--chip)}
+.actions{margin-bottom:13px;gap:10px}
+nav{gap:3px}nav button{padding:6px 12px;color:var(--m);font-size:14px}nav button[aria-pressed=true]{color:var(--a);background:none;box-shadow:inset 0 -2px var(--a);border-radius:0}
+.actions nav{margin-left:-12px}
+.right{gap:21px}#screen{display:block;outline:1px solid var(--l);outline-offset:-1px;cursor:zoom-in}
+#screen img{display:block;width:100%;height:auto}footer{padding:18px 0;gap:15px}footer div{display:flex;align-items:center;gap:24px}
+figure{max-width:1560px;margin:0 auto}
+body[data-mode=overview] .info,body[data-mode=overview] nav,body[data-mode=overview] #poster,body[data-mode=overview] #land{display:none}
+body[data-mode=overview] .actions{justify-content:flex-end;margin:12px 0}
+@media(max-width:840px){header{gap:10px;padding:17px 0 10px}.themes{gap:3px}.themes button{font-size:14px;padding:6px 11px}.info{gap:14px;padding:12px 0 16px}h2{font-size:30px}.colors{gap:6px}.colors i{width:clamp(30px,13vw,65px)}.colors span{font-size:11px}nav button{padding:6px 9px}.actions nav{margin-left:-9px}footer p{display:none}.actions .right{margin-left:auto}}
+@media(max-width:490px){.colors{width:100%;flex-wrap:nowrap;justify-content:space-between}.colors span{font-size:10px}.colors i{width:100%}nav{gap:2px}.themes button{padding:7px 9px}.right{gap:16px}.actions a,nav button{font-size:13px}nav button{padding:6px}.actions nav{margin-left:-6px}}
+</style></head>
+<body><main>
+<header><h1><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="13" rx="2"/><path d="M16 10l6-3v11l-6-3M6 3h4l2 3"/></svg>IC-Editor <span>外观概念</span></h1>
+<div class="themes" role="group" aria-label="对比主题"><button id="overview">三套对照</button></div></header>
+<div class="info"><div aria-live="polite"><h2></h2><p id="note"></p></div><div class="colors" aria-label="主题色板"></div></div>
+<div class="actions"><nav aria-label="界面场景"></nav><div class="right">
+<a id="land" target="_blank" rel="noopener">意象原画 ↗</a>
+<a id="poster" target="_blank" rel="noopener">主题图板 ↗</a>
+<a id="full" target="_blank" rel="noopener">查看原图 ↗</a></div></div>
+<figure><a id="screen" target="_blank" rel="noopener"><img id="visual" alt="三套主题对比图" src="overview.png"></a></figure>
+<footer><p>按 1、2、3 切换主题，按 ← → 切换场景，按 0 返回对照图。</p><div><a href="art-prompts.txt" target="_blank" rel="noopener">意象图生成提示词</a><span>概念预览</span></div></footer>
+</main>
+<script>
+const themes=[{"id":"dusk","n":"黄昏","h":"暮紫区分面板，珊瑚橙标出选中项与曲线，浅杏色留给数值。","c":["#1C1B35","#302B4C","#473A60","#FF9675","#FFD49F","#F5EDF9"],"b":"#1C1B35","x":"#F5EDF9","m":"#C8BEDC","a":"#FF9675","s":"#65405C","l":"#4A4365"},{"id":"snow","n":"初雪","h":"雾蓝铺底，白色留给可编辑的数值，冰川蓝标出当前焦点。","c":["#DDE9F4","#F2F6FB","#FFFFFF","#BBD9F0","#226296","#20354C"],"b":"#DDE9F4","x":"#20354C","m":"#405D78","a":"#226296","s":"#BBD9F0","l":"#BCCFE0"},{"id":"tech","n":"科技","h":"碳黑压低背景亮度，薄荷青描出曲线，橙色定位控制点。","c":["#0A1013","#111C20","#203438","#1B4743","#64EBC3","#FFAF70"],"b":"#0A1013","x":"#E0F0EE","m":"#A3BCBE","a":"#64EBC3","s":"#1B4743","l":"#2A3D40"}];
+const scenes=[['home','首页'],['smooth','平滑通道'],['curve','贝塞尔曲线'],['effect','后处理效果'],['mapping','接口绑定']];
+const el=s=>document.querySelector(s),body=document.body;
+let cur=-1,scene=0;
+const change=(i,j)=>{location.hash=(i<0?'overview':themes[i].id)+'/'+scenes[j][0]};
+el('#overview').onclick=()=>change(-1,scene);
+themes.forEach((t,i)=>{const b=document.createElement('button');b.innerHTML='<i aria-hidden="true"></i>'+t.n;b.style.setProperty('--chip',t.a);b.onclick=()=>change(i,scene);el('.themes').append(b)});
+scenes.forEach(([key,label],i)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>change(cur,i);el('nav').append(b)});
+function draw(){
+ const [id,view]=location.hash.slice(1).split('/');cur=themes.findIndex(t=>t.id===id);
+ scene=Math.max(0,scenes.findIndex(([key])=>key===view));const all=cur<0;
+ const t=all?{id:'overview',n:'三套对照',h:'',b:'#15181e',x:'#f4f4f7',m:'#bac2cf',s:'#363c49',l:'#39404d',a:'#c0d5ed',c:[]}:themes[cur];
+ body.dataset.mode=all?'overview':'scene';body.dataset.theme=t.id;
+ for(const k of ['b','x','m','s','l','a'])body.style.setProperty('--'+k,t[k]);
+ document.querySelectorAll('.themes button').forEach((b,i)=>b.setAttribute('aria-pressed',String(cur===i-1)));
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===scene)));
+ el('h2').textContent=t.n;el('#note').textContent=t.h;
+ el('.colors').innerHTML=t.c.map(c=>'<span><i style="--chip:'+c+'"></i>'+c+'</span>').join('');
+ const file=all?'overview.png':t.id+'-'+scenes[scene][0]+'.png';
+ el('#visual').src=file;el('#screen').href=file;el('#full').href=file;
+ el('#visual').alt=all?'黄昏、初雪和科技三套主题对照':t.n+' · '+scenes[scene][1]+'概念图';
+ el('#poster').href=t.id+'-board.png';el('#land').href=t.id+'-art.png';
+ document.title='IC-Editor · '+t.n+(all?'':' · '+scenes[scene][1]);
+}
+addEventListener('hashchange',draw);
+addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return;
+ if(/^[0-3]$/.test(e.key))change(Number(e.key)-1,scene);
+ if(cur>=0&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();change(cur,(scene+(e.key==='ArrowRight'?1:-1)+scenes.length)%scenes.length)}
+});draw();
+</script></body></html>

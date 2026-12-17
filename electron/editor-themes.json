@@ -1,0 +1,6 @@
+{
+  "graphite": {"zh":"石墨","en":"Graphite","scheme":"dark","title":"#20252a","canvas":"#242628"},
+  "glaze": {"zh":"青瓷朱印","en":"Celadon Seal","scheme":"light","title":"#21433d","canvas":"#e7efeb"},
+  "amber": {"zh":"琥珀暗房","en":"Amber Darkroom","scheme":"dark","title":"#211a23","canvas":"#251e28"},
+  "tech": {"zh":"科技","en":"Tech","scheme":"dark","title":"#080e10","canvas":"#0b1215","illustrated":true}
+}

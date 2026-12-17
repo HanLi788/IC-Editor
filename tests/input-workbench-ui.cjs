@@ -10,7 +10,7 @@ const {startGame} = require('./game-host.cjs');
   const workspace=fixtureProject.workspaceRoot;
   fixtureProject.close();
   await fs.mkdir(fixtureProject.storage,{recursive:true});
-  await fs.writeFile(path.join(fixtureProject.storage,'settings.json'),JSON.stringify({recent:[workspace]}));
+  await fs.writeFile(path.join(fixtureProject.storage,'settings.json'),JSON.stringify({recent:[workspace],theme:'graphite'}));
   const env={...process.env,CAMERA_EDITOR_TEST_DATA:fixtureProject.storage};
   delete env.ELECTRON_RUN_AS_NODE;
   const app=await electron.launch(process.argv.includes('--packaged')?

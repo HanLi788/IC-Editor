@@ -1,7 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import type {KeyboardEvent as ReactKeyEvent,ReactNode} from 'react';
 import Icon from './Icon';
-import {t} from './i18n';
+import {t,useLanguage} from './i18n';
+import {useEditorTheme} from './editorTheme';
+import themes from '../electron/editor-themes.json';
 import {DialogShelf} from './DialogShelf';
 
 export type MenuEntry={
@@ -17,6 +19,7 @@ function adjacent(items:MenuEntry[],item:MenuEntry,step:number){
 export default function WindowChrome({title,menu,disabled,onError,onHome,actions}:{
  actions?:ReactNode;onHome?:()=>void;title:string;menu:MenuEntry[];disabled:boolean;onError:(error:unknown)=>void;
 }){
+ const language=useLanguage(),theme=themes[useEditorTheme() as keyof typeof themes];
  const [opened,setOpened]=useState('');
  const bar=useRef<HTMLDivElement>(null),previousFocus=useRef<HTMLElement|null>(null);
  function rememberFocus(){
@@ -107,7 +110,9 @@ export default function WindowChrome({title,menu,disabled,onError,onHome,actions
   })}</div>;
  }
  return <div className="window-chrome">
-  <div className="window-title"><Icon name="camera" size={15}/><span>{title}</span></div>
+  <div className="window-title"><Icon name="camera" size={15}/><span>{title}</span>
+   {theme&&'illustrated' in theme&&theme.illustrated&&<small className="window-theme">{theme[language]}</small>}
+  </div>
   <DialogShelf/>
   {!!menu.length&&<div className="chrome-menu-strip"><div ref={bar} className="chrome-menubar" role="menubar" onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))close();}}>
    {onHome&&<button className="chrome-home" aria-label={t('返回首页')} title={t('返回首页')} disabled={disabled} onClick={()=>{close();onHome();}}><Icon name="home"/></button>}

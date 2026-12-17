@@ -49,15 +49,18 @@ function describeMenu(items,prefix=''){
 let workspaceLoading=false;
 const windows=new Map();
 let language='zh',rebuildMenu=()=>{};
-const themes={
-  graphite:{zh:'默认石墨',en:'Graphite (default)',title:'#20252a',canvas:'#242628'},
-  atlas:{zh:'航测蓝图',en:'Survey Blueprint',title:'#0c2136',canvas:'#132840'},
-  glaze:{zh:'青瓷朱印',en:'Celadon Seal',title:'#21433d',canvas:'#e7efeb'},
-  amber:{zh:'琥珀暗房',en:'Amber Darkroom',title:'#211a23',canvas:'#251e28'}
-};
-let currentTheme='graphite';
+const themes=require('./editor-themes.json');
+const defaultTheme='tech';
+let currentTheme=defaultTheme;
 const knownTheme=id=>typeof id==='string'&&Object.hasOwn(themes,id);
-const titleOverlay=()=>({color:themes[currentTheme].title,symbolColor:'#e4e7ea',height:30});
+function setCurrentTheme(id){
+  currentTheme=id;
+  nativeTheme.themeSource=themes[id].scheme;
+}
+function titleOverlay(){
+  const {title,symbols='#e4e7ea'}=themes[currentTheme];
+  return {color:title,symbolColor:symbols,height:30};
+}
 let fontSettings=Font.defaults(),fontInstalled=[],preferencesQueue=Promise.resolve();
 const ui=(zh,en)=>language==='en'?en:zh;
 const runtimeRoot=path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),'runtime');
@@ -65,7 +68,11 @@ const runtime=()=>path.join(runtimeRoot,'lua54.exe');
 const debuggerSession=new DebuggerSession(runtime(),path.join(app.getPath('userData'),'debugger.json'),
   (name,payload)=>send(main,'debugger-'+name,payload));
 const settingsPath=()=>path.join(app.getPath('userData'),'settings.json');
-async function settings(){try{return JSON.parse(await fs.readFile(settingsPath(),'utf8'));}catch{return {recent:[]};}}
+async function settings(){
+  let prefs;
+  try{prefs=JSON.parse(await fs.readFile(settingsPath(),'utf8'));}catch{prefs={recent:[]};}
+  return {...prefs,theme:knownTheme(prefs?.theme)?prefs.theme:defaultTheme};
+}
 async function writeSettings(value){await fs.mkdir(app.getPath('userData'),{recursive:true});await fs.writeFile(settingsPath(),JSON.stringify(value,null,2));}
 function preferences(patch,recent){
  const job=preferencesQueue.catch(()=>{}).then(async()=>{
@@ -87,8 +94,7 @@ function preferences(patch,recent){
   }
   await writeSettings(s);
   if(patch.theme&&currentTheme!==patch.theme){
-    currentTheme=patch.theme;
-    nativeTheme.themeSource=currentTheme==='glaze'?'light':'dark';
+    setCurrentTheme(patch.theme);
     for(const {win} of windows.values())if(!win.isDestroyed()){
       win.setTitleBarOverlay(titleOverlay());
       win.setBackgroundColor(themes[currentTheme].canvas);
@@ -256,7 +262,7 @@ function createWindow(){
   };
   win.on('close',event=>{if(forceClose)return;event.preventDefault();send(win,'command','quit');});
   win.on('closed',()=>{for(const [id,m]of windows)if(m.win===win){documents?.preview?.release(id);windows.delete(id);}});
-  win.loadFile(path.join(__dirname,'..','dist','index.html'));return win;
+  win.loadFile(path.join(__dirname,'..','dist','index.html'),{query:{theme:currentTheme}});return win;
 }
 function queueOpen(run){
  const task=opening.then(run);
@@ -323,8 +329,7 @@ const paneMethods=new Set(['bootstrap','session-state','snapshot','ensure','open
 function handle(name,fn){handlers.set(name,fn);ipcMain.handle('editor:'+name,(event,...args)=>{const meta=windows.get(event.sender.id);if(!meta||event.senderFrame!==event.sender.mainFrame)throw Error('非法 IPC 来源');if(workspaceLoading&&!['bootstrap','session-state','settings','finish-close','external','flushed'].includes(name))throw Error('正在加载工作区，请稍后再试');return fn(meta,...args);});}
 app.whenReady().then(async()=>{
   const [prefs,installed]=await Promise.all([settings(),Font.installedFonts()]);
-  currentTheme=knownTheme(prefs.theme)?prefs.theme:'graphite';
-  nativeTheme.themeSource=currentTheme==='glaze'?'light':'dark';
+  setCurrentTheme(prefs.theme);
   fontInstalled=installed;fontSettings=Font.normalizeFonts(prefs.fonts,installed);language=prefs.language==='en'?'en':'zh';
   Menu.setApplicationMenu(null);
   main=createWindow();
@@ -614,15 +619,39 @@ app.whenReady().then(async()=>{
   });
   rebuildMenu=()=>{
     const themeMenu={label:ui('主题','Theme'),submenu:Object.entries(themes).map(([id,theme])=>({
-      label:ui(theme.zh,theme.en),type:'radio',checked:id===currentTheme,click:()=>preferences({theme:id})
+      label:ui(theme.zh,theme.en)+(id===defaultTheme?ui('（默认）',' (default)'):''),
+      type:'radio',checked:id===currentTheme,click:()=>preferences({theme:id})
     }))};
+    const updateFonts=fonts=>preferences({fonts}).catch(error=>broadcast('error',error.message));
+    const fontMenu={label:ui('字体','Font'),submenu:[
+      {label:ui('基础字号','Base font size'),submenu:Font.sizes.map(size=>({
+        label:size+' px',type:'radio',checked:fontSettings.size===size,click:()=>updateFonts({size})
+      }))},
+      {type:'separator'},
+      ...Object.entries(Font.families).map(([key,choices])=>({
+        label:key==='chinese'?ui('中文字体','Chinese font'):ui('西文字体','Western font'),
+        submenu:[
+          ...choices.map(family=>({
+            label:key==='chinese'?ui(Font.chineseNames[family],family):family,
+            type:'radio',checked:fontSettings[key].family===family,enabled:fontInstalled.includes(family),
+            click:()=>updateFonts({[key]:{family}})
+          })),
+          {type:'separator'},
+          {label:ui('斜体','Italic'),type:'checkbox',checked:fontSettings[key].italic,
+            click:item=>updateFonts({[key]:{italic:item.checked}})}
+        ]
+      })),
+      {type:'separator'},
+      {label:ui('恢复默认字体','Restore default fonts'),click:()=>updateFonts(Font.normalizeFonts(undefined,fontInstalled))}
+    ]};
     const debugging=!!debuggerSession.root;
     const assetCommand=name=>({command:name,enabled:assetWorkbenchOpen,click:command(name)});
     menuItems=[
     {label:ui('文件','File'),submenu:[{label:ui('打开工作区…','Open workspace…'),accelerator:'CmdOrCtrl+O',click:command('open')},{label:ui('新建资产','New asset'),...assetCommand('new-asset'),enabled:assetWorkbenchOpen&&(!!split||!project?.current?.inputLive)},{label:ui('保存','Save'),accelerator:'CmdOrCtrl+S',...assetCommand('save')},{label:ui('全部保存','Save all'),accelerator:'CmdOrCtrl+Shift+S',...assetCommand('save-all')},{type:'separator'},{label:ui('查看恢复副本','Recovery copies'),click:()=>shell.openPath(path.join(app.getPath('userData'),'recovery'))},{label:ui('关闭当前标签','Close current tab'),accelerator:'CmdOrCtrl+W',...assetCommand('close-tab')},{role:'quit',label:ui('退出','Exit')}]},
     {label:ui('编辑','Edit'),submenu:[{label:ui('撤销','Undo'),accelerator:'CmdOrCtrl+Z',...assetCommand('undo')},{label:ui('重做','Redo'),accelerator:'CmdOrCtrl+Shift+Z',...assetCommand('redo')},{type:'separator'},{role:'cut',label:ui('剪切','Cut')},{role:'copy',label:ui('复制','Copy')},{role:'paste',label:ui('粘贴','Paste')},{role:'selectAll',label:ui('全选','Select all')}]},
     {label:ui('视图','View'),submenu:[{label:ui('主工作区','Main workspace'),click:()=>main.focus()},{label:ui('重置布局','Reset layout'),...assetCommand('reset-layout')},assetWorkbenchOpen?{label:ui('详情全屏','Expand asset details'),type:'checkbox',accelerator:'F11',...assetCommand('detail-fullscreen')}:{role:'togglefullscreen',label:ui('全屏','Full screen')},{role:'toggleDevTools',label:ui('开发者工具','Developer tools')}]},
-    {label:ui('外观','Appearance'),submenu:[themeMenu,{type:'separator'},{label:ui('基础字号','Base font size'),submenu:Font.sizes.map(size=>({label:size+' px',type:'radio',checked:fontSettings.size===size,click:()=>preferences({fonts:{size}}).catch(error=>broadcast('error',error.message))}))},{type:'separator'},...Object.entries(Font.families).map(([key,choices])=>({label:key==='chinese'?ui('中文字体','Chinese font'):ui('西文字体','Western font'),submenu:[...choices.map(family=>({label:key==='chinese'?ui(Font.chineseNames[family],family):family,type:'radio',checked:fontSettings[key].family===family,enabled:fontInstalled.includes(family),click:()=>preferences({fonts:{[key]:{family}}}).catch(error=>broadcast('error',error.message))})),{type:'separator'},{label:ui('斜体','Italic'),type:'checkbox',checked:fontSettings[key].italic,click:item=>preferences({fonts:{[key]:{italic:item.checked}}}).catch(error=>broadcast('error',error.message))}]})),{type:'separator'},{label:ui('恢复默认字体','Restore default fonts'),click:()=>preferences({fonts:Font.normalizeFonts(undefined,fontInstalled)}).catch(error=>broadcast('error',error.message))}]},
+    themeMenu,
+    fontMenu,
     {label:ui('工具','Tools'),submenu:debugging&&!split?
       [{label:ui('调试器设置','Debugger settings'),click:()=>send(main,'command','debugger-settings')}]:
       [{label:ui('校验项目与草稿','Validate project and drafts'),accelerator:'F7',...assetCommand('validate')},

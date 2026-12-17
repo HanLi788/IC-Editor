@@ -44,7 +44,7 @@ async function main() {
     await entry.waitFor();
     assert.equal(await entry.isDisabled(), true);
     assert.equal(app.windows().length, 1);
-    assert.deepEqual(await menu.locator('.chrome-root > button').allTextContents(), ['文件', '编辑', '视图', '外观', '工具', '语言']);
+    assert.deepEqual(await menu.locator('.chrome-root > button').allTextContents(), ['文件', '编辑', '视图', '主题', '字体', '工具', '语言']);
     await menu.getByRole('menuitem', { name: '工具', exact: true }).click();
     await menu.getByRole('menuitem', { name: '调试器设置', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '调试器设置' });

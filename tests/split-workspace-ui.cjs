@@ -18,8 +18,7 @@ const {fixture}=require('./framework-fixture.cjs');
   const button=(host,name)=>host.getByRole('button',{name,exact:true});
   async function setTheme(label,id){
    const menu=page.getByRole('menubar');
-   await menu.getByRole('menuitem',{name:'外观',exact:true}).click();
-   await menu.getByRole('menuitem',{name:'主题'}).hover();
+   await menu.getByRole('menuitem',{name:'主题',exact:true}).click();
    await menu.getByRole('menuitemradio',{name:label,exact:true}).click();
    await page.waitForFunction(id=>(document.documentElement.dataset.editorTheme||'graphite')===id,id);
   }
@@ -102,18 +101,18 @@ const {fixture}=require('./framework-fixture.cjs');
   await pane('debugger').locator('.debug-workbench').waitFor();
   for(const id of ['input','gameplay','post'])await pane(id).getByRole('tab',{selected:true}).waitFor();
   assert.equal(await page.getByRole('menubar').count(),1);
-  await setTheme('航测蓝图','atlas');
+  await setTheme('琥珀暗房','amber');
   const menuThemeIcon=(id)=>pane(id).locator('.split-pane-heading>.ui-icon').evaluate(el=>getComputedStyle(el).color);
   assert.notEqual(await menuThemeIcon('input'),await menuThemeIcon('post'));
   const handle=grid.locator('.split-handle');
   const handleColor=()=>handle.evaluate(el=>getComputedStyle(el,'::after').backgroundColor);
   const baseHandle=await handleColor();
   await handle.hover();
-  const atlasHover=await handleColor();
-  assert.notEqual(atlasHover,baseHandle);
-  await setTheme('默认石墨','graphite');
+  const amberHover=await handleColor();
+  assert.notEqual(amberHover,baseHandle);
+  await setTheme('石墨','graphite');
   await handle.hover();
-  assert.notEqual(await handleColor(),atlasHover);
+  assert.notEqual(await handleColor(),amberHover);
   assert.equal(await page.locator('.folder-host,.browser-host').count(),0);
   const focus=id=>pane(id).locator('.split-pane-heading b').click();
   const openAsset=async(id,file)=>{

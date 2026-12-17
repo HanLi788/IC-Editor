@@ -1,49 +1,3 @@
-:root[data-editor-theme="atlas"] {
-  color-scheme: dark;
-  --canvas: #132840;
-  --surface: #1a3550;
-  --surface-raised: #244765;
-  --surface-header: #2a4e69;
-  --surface-inset: #10253b;
-  --surface-hover: #284e68;
-  --control-top: #23445d;
-  --control-bottom: #1b3854;
-  --control-edge: #587a92;
-  --line: #365671;
-  --line-dark: #0c2034;
-  --text: #edf5fc;
-  --text-muted: #b5cad9;
-  --text-dim: #91afc1;
-  --accent: #75ddf3;
-  --accent-muted: #6db5d3;
-  --selection: #2b5969;
-  --selection-text: #f3fffe;
-  --warning: #f6c775;
-  --danger: #f59891;
-  --link: #a9d5ff;
-  --status-online: #71d6a7;
-  --scrollbar-thumb: #6589a0;
-  --overlay-ink: #071827;
-  --debug-cursor-a: #ffd28d;
-  --debug-cursor-b: #83e2f5;
-  --debug-event: #f58e92;
-  --debug-series-colors: #ff9b92 #77d7f5 #80dcaf #f6c775 #bda8f3 #7adad7;
-  --title-surface: #0c2136;
-  --launch-surface: #1c4963;
-  --camera-ink: #72d4cb;
-  --folder-ink: #e9bc71;
-  --effect-ink: #bca7f0;
-  --collaboration-green: #62cf9d;
-  --nav-surface: #101f38;
-  --edit-surface: #192f47;
-  --metadata-surface: #23415a;
-  --heading-surface: #2c4e65;
-  --field-surface: #102737;
-  --heading-ink: #9de3ed;
-  --value-ink: #eaf4ce;
-  --tool-ink: #a7c7dc;
-}
-
 :root[data-editor-theme="glaze"] {
   color-scheme: light;
   --canvas: #e7efeb;
@@ -212,13 +166,6 @@
   :root[data-editor-theme] button.split-launch:enabled { animation:none }
 }
 
-:root[data-editor-theme="atlas"] {
-  .home-modules,.debug-workbench .entry-screen {
-    background-image:linear-gradient(90deg,#76cbe514 1px,transparent 1px),linear-gradient(#76cbe514 1px,transparent 1px); background-size:32px 32px;
-  }
-  button.home-module { border-radius:2px; background:linear-gradient(100deg,var(--surface-raised),var(--surface) 48%,#17374f); box-shadow:inset 2px 0 var(--module-ink) }
-  .home-module-icon { border-radius:2px; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--module-ink) 55%,transparent) }
-}
 :root[data-editor-theme="glaze"] {
   --control-face:#fcfdf9;
   --raised-edge:inset 0 1px #ffffffb0;

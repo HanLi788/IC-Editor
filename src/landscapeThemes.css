@@ -1,0 +1,142 @@
+:root[data-editor-theme="tech"] {
+  color-scheme: dark;
+  --canvas: #0b1215;
+  --surface: #142024;
+  --surface-raised: #1a2a2f;
+  --surface-header: #1f3336;
+  --surface-inset: #091214;
+  --surface-hover: #20373a;
+  --control-top: #1b2b30;
+  --control-bottom: #16252a;
+  --control-edge: #3c575b;
+  --line: #2a3d40;
+  --line-dark: #05090b;
+  --text: #e0f0ee;
+  --text-muted: #a3bcbe;
+  --text-dim: #8aa7ab;
+  --accent: #64ebc3;
+  --accent-muted: #388e7f;
+  --selection: #1b4743;
+  --selection-text: #dffff5;
+  --warning: #ffb578;
+  --danger: #ff848b;
+  --link: #86d2f5;
+  --status-online: #86e4b1;
+  --scrollbar-thumb: #42696a;
+  --overlay-ink: #000408;
+  --title-surface: #080e10;
+  --launch-surface: #112725;
+  --camera-ink: #62dfc7;
+  --folder-ink: #ebb27c;
+  --effect-ink: #a0b4f9;
+  --nav-surface: #0a1013;
+  --edit-surface: #111c20;
+  --metadata-surface: #17262b;
+  --heading-surface: #203438;
+  --field-surface: #0a1316;
+  --heading-ink: #91e6ce;
+  --value-ink: #a4f6df;
+  --tool-ink: #b0cbcb;
+  --debug-cursor-a: #ffaf70;
+  --debug-cursor-b: #64ebc3;
+  --debug-event: #ff848b;
+  --debug-series-colors: #64ebc3 #ffaf70 #86d2f5 #ff909d #c1adff #d8dd8d;
+  --home-veil: #030a0ca6;
+  --home-fade: #040d0f59;
+  --home-face: #0c1c1fc9;
+  --home-edge: #375654b3;
+  --home-focus: #12322fed;
+  --on-accent: #102923;
+  --curve-point: #ffaf70;
+  --home-landscape: url('./assets/home/tech.png');
+  --control-face:var(--surface-raised);
+  --collaboration-green:var(--status-online);
+  --inset-edge:none;
+  --raised-edge:none;
+  --panel-shadow:0 12px 48px color-mix(in srgb,var(--overlay-ink) 34%,transparent);
+  --modal-backdrop:color-mix(in srgb,var(--overlay-ink) 56%,transparent);
+
+  .window-chrome { color:var(--text) }
+  .window-title .ui-icon { color:var(--accent) }
+  .window-theme { margin-inline-start:6px; color:var(--text-muted); font-size:.95em; font-weight:400; white-space:nowrap }
+  .home-layout {
+    --home-icon-size:max(46px,2.6rem);
+    --home-entry-height:max(80px,4.5rem);
+    --home-module-width:clamp(325px,27%,420px);
+    --home-card-radius:1px;
+  }
+  .home-layout:lang(en) { --home-module-width:clamp(380px,30%,480px) }
+  .home-modules {
+    align-content:safe center;
+    grid-template-columns:minmax(0,1fr);
+    grid-auto-rows:minmax(var(--home-entry-height),max-content);
+    padding:16px 4.7%;
+    background-image:linear-gradient(90deg,var(--home-veil),var(--home-fade) 19%,transparent 54%),var(--home-landscape);
+    background-size:cover;
+    background-position:center,70% 62%;
+    background-repeat:no-repeat;
+  }
+  button.home-module {
+    width:min(100%,max(var(--home-module-width),24rem));
+    padding:12px 19px 12px 14px;
+    gap:9px;
+    background:var(--home-face);
+    border-color:var(--home-edge);
+    backdrop-filter:blur(13px);
+    box-shadow:none;
+  }
+  .home-module-title { color:var(--text); font-size:1.5rem; font-weight:500; letter-spacing:.06em; padding-inline-start:5px; min-width:0; white-space:normal; overflow-wrap:anywhere }
+  .home-module-title::before { content:none }
+  .home-module-icon { background:none; box-shadow:none }
+  .home-module-icon .ui-icon { width:72%; height:72% }
+  button.home-module:enabled:is(:hover,:focus-visible) {
+    background:var(--home-focus);
+    border-color:var(--accent);
+    box-shadow:inset 3px 0 var(--accent);
+    .home-arrow { color:var(--accent) }
+    .home-module-title { font-weight:600 }
+  }
+  button.split-launch {
+    color:var(--selection-text);
+    font-size:1.15rem;
+    letter-spacing:.1em;
+  }
+  button.split-launch:enabled { animation:none }
+  button.split-launch:enabled:is(:hover,:focus-visible) {
+    color:var(--on-accent);
+    background:var(--accent);
+  }
+
+  .home-debugger,.home-debugger .icon-debug-wave { --module-ink:var(--curve-point) }
+  .home-post,.home-post .icon-post-layers { --module-ink:#9bc4d8 }
+  .file-tab.active { box-shadow:inset 0 2px var(--accent); background:#1c3435 }
+  .detail-table-heading,.detail-lane>header { background:#192d30 }
+  .folder-row.selected,.detail-hierarchy :is([aria-pressed=true],[data-selected=true]) {
+    background:var(--selection);
+    box-shadow:inset 3px 0 var(--accent);
+    color:var(--selection-text);
+  }
+  input:is([type=checkbox],[type=radio]) { accent-color:var(--accent) }
+  .detail-main table tbody tr:nth-child(even) :is(td,th[scope=row]) {
+    background:color-mix(in srgb,var(--table-body) 96%,var(--heading-ink));
+  }
+  .detail-main .effect-channel-list tbody tr[data-written=true] :is(td,th[scope=row]),
+  .detail-main table tbody tr:has(input:focus) :is(td,th[scope=row]) {
+    background:color-mix(in srgb,var(--selection) 53%,var(--table-body));
+  }
+  .detail-main table tbody tr:has(input:focus) > :first-child { box-shadow:inset 2px 0 var(--accent) }
+  .detail-main .effect-channel-list tbody tr td.post-channel-description {
+    color:color-mix(in srgb,var(--text-muted) 62%,var(--text));
+  }
+  .effect-channel-bind[data-bound=true],.effect-binding-card[aria-pressed=true] { color:var(--heading-ink); border-color:var(--accent-muted) }
+  .effect-channel-bind:enabled:hover { border-color:var(--accent); color:var(--accent) }
+  .effect-binding-header { color:var(--heading-ink) }
+  .effect-binding-dialog .primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600 }
+  .effect-binding-dialog .primary:enabled:hover { background:color-mix(in srgb,var(--accent) 85%,var(--text)) }
+  .mapping-handle { stroke:var(--curve-point); stroke-width:2 }
+  .effect-mapping-plot { background:#081012 }
+  .mapping-rectangle { fill:#15413b3b }
+  .mapping-path { stroke-width:2.8; filter:drop-shadow(0 0 3px #60ffc344) }
+  .number-box,.browser-tile { border-radius:1px }
+  .number-box input,.mapping-rulers text,.curve-editor>svg text { font-variant-numeric:tabular-nums }
+}
